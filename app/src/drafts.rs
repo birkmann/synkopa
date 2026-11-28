@@ -39,6 +39,14 @@ impl Drafts {
     }
 
     pub fn list(&self) -> std::io::Result<Vec<Draft>> {
+        let active = self.active.lock();
+        let mut rows = self.read_all()?;
+        rows.retain(|row| Some(row.id.as_str()) != active.as_deref());
+        rows.truncate(3);
+        Ok(rows)
+    }
+
+    fn read_all(&self) -> std::io::Result<Vec<Draft>> {
         let entries = match fs::read_dir(&self.dir) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
             result => result?,
@@ -59,13 +67,34 @@ impl Drafts {
         Ok(rows)
     }
 
-    pub fn keep(&self, engine: &Engine, opening: Option<&str>) -> Result<(), String> {
+    pub fn keep(&self, engine: &Engine) -> Result<(), String> {
+        self.with_snapshot(engine, &mut self.active.lock(), None, || Ok(()))
+    }
+
+    /// Keep the outgoing project before replacing it. Retention only runs after a successful
+    /// open, so a missing, invalid or stale target cannot evict an existing draft.
+    pub fn switch<T>(&self, engine: &Engine, opening: Option<&str>, load: impl FnOnce() -> Result<T, String>) -> Result<Option<T>, String> {
+        let mut active = self.active.lock();
+        if opening.is_some() && opening == active.as_deref() {
+            return Ok(None);
+        }
+        let result = self.with_snapshot(engine, &mut active, opening, load)?;
+        *active = opening.map(str::to_owned);
+        Ok(Some(result))
+    }
+
+    fn with_snapshot<T>(
+        &self,
+        engine: &Engine,
+        active: &mut Option<String>,
+        opening: Option<&str>,
+        load: impl FnOnce() -> Result<T, String>,
+    ) -> Result<T, String> {
         let state = engine.state();
         if state.path.is_some() || !state.dirty {
-            return Ok(());
+            return load();
         }
-        let mut active = self.active.lock();
-        let id = active.get_or_insert_with(|| {
+        let id = active.clone().unwrap_or_else(|| {
             static SEQ: AtomicU64 = AtomicU64::new(0);
             let time = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
             format!("{time}-{}-{}", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed))
@@ -76,15 +105,35 @@ impl Drafts {
         let lock =
             File::options().create(true).truncate(false).write(true).open(self.dir.join("drafts.lock")).map_err(|e| e.to_string())?;
         lock.lock().map_err(|e| e.to_string())?;
-        let path = self.path(id)?;
+        let path = self.path(&id)?;
+        let existed = path.try_exists().map_err(|e| e.to_string())?;
         engine.save_copy(&path).map_err(|e| e.to_string())?;
         let details = Details { bpm: state.project.bpm, tracks: state.project.tracks.len() };
         if let Ok(bytes) = serde_json::to_vec(&details) {
             let _ = fs::write(path.with_extension("json"), bytes);
         }
-        let rows = self.list().map_err(|e| e.to_string())?;
+        let result = match load() {
+            Ok(result) => result,
+            Err(error) => {
+                if !existed {
+                    if let Err(e) = self.remove(&id) {
+                        log::warn!("could not remove unused draft {id}: {e}");
+                    }
+                }
+                return Err(error);
+            }
+        };
+        if let Err(e) = self.prune(&id, opening) {
+            log::warn!("could not prune recent drafts: {e}");
+        }
+        *active = Some(id);
+        Ok(result)
+    }
+
+    fn prune(&self, kept: &str, opening: Option<&str>) -> Result<(), String> {
+        let rows = self.read_all().map_err(|e| e.to_string())?;
         let excess = rows.len().saturating_sub(3);
-        for row in rows.iter().rev().filter(|r| r.id != *id && Some(r.id.as_str()) != opening).take(excess) {
+        for row in rows.iter().rev().filter(|r| r.id != kept && Some(r.id.as_str()) != opening).take(excess) {
             self.remove(&row.id)?;
         }
         Ok(())
@@ -98,10 +147,6 @@ impl Drafts {
         }
         let _ = fs::remove_file(path.with_extension("json"));
         Ok(())
-    }
-
-    pub fn switched(&self, id: Option<String>) {
-        *self.active.lock() = id;
     }
 
     pub fn named(&self) {
@@ -127,27 +172,54 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let drafts = Drafts::new(dir.path().into());
         let e = Engine::new(Project::empty(), Arc::new(NoPlugins));
-        drafts.keep(&e, None).unwrap();
+        drafts.keep(&e).unwrap();
         assert!(drafts.list().unwrap().is_empty());
         for bpm in [91.0, 92.0, 93.0, 94.0] {
             e.apply(&[Op::SetBpm { bpm }], false, None).unwrap();
-            drafts.keep(&e, None).unwrap();
-            drafts.switched(None);
-            e.new_project(Project::empty()).unwrap();
+            drafts.switch(&e, None, || e.new_project(Project::empty()).map_err(|e| e.to_string())).unwrap();
         }
         let reopened = Drafts::new(dir.path().into());
         let rows = reopened.list().unwrap();
         assert_eq!(rows.len(), 3);
         assert!(rows.iter().all(|r| r.details.as_ref().unwrap().bpm != 91.0));
         let id = &rows[2].id;
-        reopened.open(&e, id, e.revision()).unwrap();
+        reopened.switch(&e, Some(id), || reopened.open(&e, id, e.revision())).unwrap();
         assert!(e.state().path.is_none());
         assert!(e.state().dirty);
         assert_eq!(e.state().project.bpm, rows[2].details.as_ref().unwrap().bpm);
-        reopened.switched(Some(id.clone()));
-        reopened.keep(&e, None).unwrap();
-        assert_eq!(reopened.list().unwrap().len(), 3);
+        reopened.keep(&e).unwrap();
+        assert_eq!(reopened.list().unwrap().len(), 2);
         reopened.named();
         assert_eq!(reopened.list().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn failed_open_keeps_all_three_closed_drafts() {
+        let dir = tempfile::tempdir().unwrap();
+        let drafts = Drafts::new(dir.path().into());
+        let e = Engine::new(Project::empty(), Arc::new(NoPlugins));
+        for bpm in [91.0, 92.0, 93.0] {
+            e.apply(&[Op::SetBpm { bpm }], false, None).unwrap();
+            drafts.switch(&e, None, || e.new_project(Project::empty()).map_err(|e| e.to_string())).unwrap();
+        }
+        let ids = || drafts.list().unwrap().into_iter().map(|r| r.id).collect::<Vec<_>>();
+        let before = ids();
+        e.apply(&[Op::SetBpm { bpm: 94.0 }], false, None).unwrap();
+        let missing = dir.path().join("missing.synkopa");
+        let revision = e.revision();
+        assert!(drafts.switch(&e, None, || e.open_at_revision(&missing, Some(revision)).map_err(|e| e.to_string())).is_err());
+        assert_eq!(ids(), before);
+        assert_eq!(drafts.read_all().unwrap().len(), 3);
+        assert_eq!(e.revision(), revision);
+        assert_eq!(e.project().bpm, 94.0);
+
+        let oldest = before.last().unwrap();
+        assert!(drafts.switch(&e, Some(oldest), || drafts.open(&e, oldest, revision - 1)).is_err());
+        assert_eq!(ids(), before);
+        assert!(drafts.switch(&e, Some(oldest), || drafts.open(&e, oldest, revision)).unwrap().is_some());
+        assert_eq!(e.project().bpm, 91.0);
+        assert!(!ids().contains(oldest));
+        assert_eq!(drafts.read_all().unwrap().len(), 3);
+        assert!(drafts.switch::<()>(&e, Some(oldest), || panic!("already the open project")).unwrap().is_none());
     }
 }

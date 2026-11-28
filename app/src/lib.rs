@@ -962,9 +962,15 @@ fn take_project_open_requests(requests: State<'_, ProjectOpenRequests>) -> Vec<S
 async fn project_new(app: St<'_>, demo: Option<bool>) -> R<StateDto> {
     // clear crash recovery only once the reset really happened: a refused reset (recording)
     // must keep the still-unsaved project's recovery copy, like open/save do
-    app.engine.new_project(if demo.unwrap_or(false) { Project::demo() } else { Project::empty() }).map_err(es)?;
+    let a = app.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        a.drafts.switch(&a.engine, None, || {
+            a.engine.new_project(if demo.unwrap_or(false) { Project::demo() } else { Project::empty() }).map_err(es)
+        })
+    })
+    .await
+    .map_err(es)??;
     app.recovery.clear();
-    app.drafts.switched(None);
     Ok(app.engine.state())
 }
 
@@ -985,14 +991,11 @@ async fn project_open(
     let revision = if_revision.unwrap_or_else(|| app.engine.revision());
     if let Some(id) = draft_id {
         let a = app.inner().clone();
-        let warnings = tauri::async_runtime::spawn_blocking(move || -> R<Vec<String>> {
-            a.drafts.keep(&a.engine, Some(&id))?;
-            let warnings = a.drafts.open(&a.engine, &id, revision)?;
-            a.drafts.switched(Some(id));
-            Ok(warnings)
-        })
-        .await
-        .map_err(es)??;
+        let warnings =
+            tauri::async_runtime::spawn_blocking(move || a.drafts.switch(&a.engine, Some(&id), || a.drafts.open(&a.engine, &id, revision)))
+                .await
+                .map_err(es)??;
+        let Some(warnings) = warnings else { return Ok(json!({ "cancelled": true })) };
         app.recovery.clear();
         return Ok(open_reply(app.engine.state(), warnings));
     }
@@ -1005,13 +1008,12 @@ async fn project_open(
     let Some(path) = path else { return Ok(json!({ "cancelled": true })) };
     let a = app.inner().clone();
     let p2 = path.clone();
-    let warnings = tauri::async_runtime::spawn_blocking(move || -> R<Vec<String>> {
-        a.drafts.keep(&a.engine, None)?;
-        a.engine.open_at_revision(&p2, Some(revision)).map_err(es)
+    let warnings = tauri::async_runtime::spawn_blocking(move || {
+        a.drafts.switch(&a.engine, None, || a.engine.open_at_revision(&p2, Some(revision)).map_err(es))
     })
     .await
     .map_err(es)??;
-    app.drafts.switched(None);
+    let Some(warnings) = warnings else { return Ok(json!({ "cancelled": true })) };
     app.recovery.clear();
     let mut s = app.settings.lock();
     s.remember(&path.display().to_string());
@@ -1103,13 +1105,14 @@ async fn recovery_write(app: St<'_>) -> R<bool> {
 
 #[tauri::command]
 async fn draft_list(app: St<'_>) -> R<Vec<drafts::Draft>> {
-    app.drafts.list().map_err(es)
+    let a = app.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || a.drafts.list().map_err(es)).await.map_err(es)?
 }
 
 #[tauri::command]
 async fn draft_keep(app: St<'_>) -> R<()> {
     let a = app.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || a.drafts.keep(&a.engine, None)).await.map_err(es)?
+    tauri::async_runtime::spawn_blocking(move || a.drafts.keep(&a.engine)).await.map_err(es)?
 }
 
 /// Unsaved projects left behind by a Synkopa that crashed or was killed, newest first.
@@ -1122,8 +1125,10 @@ async fn recovery_list(app: St<'_>) -> R<Vec<recovery::Orphan>> {
 #[tauri::command]
 async fn recovery_restore(app: St<'_>, id: String) -> R<Value> {
     let a = app.inner().clone();
-    let warnings = tauri::async_runtime::spawn_blocking(move || a.recovery.restore(&a.engine, &id)).await.map_err(es)??;
-    app.drafts.switched(None);
+    let warnings = tauri::async_runtime::spawn_blocking(move || a.drafts.switch(&a.engine, None, || a.recovery.restore(&a.engine, &id)))
+        .await
+        .map_err(es)??
+        .unwrap_or_default();
     Ok(open_reply(app.engine.state(), warnings))
 }
 

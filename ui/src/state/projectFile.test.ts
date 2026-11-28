@@ -377,9 +377,25 @@ describe('recent unnamed drafts', () => {
     expect(store.S.project.bpm).toBe(102);
     await editTempo(109);
     expect(await A.closeWindowGuarded()).toBe(true);
+    expect((await mock.draftList()).map(r => r.details.bpm)).toEqual([105, 104]);
+    expect(await A.projectNew()).toBe(true);
     expect((await mock.draftList()).map(r => r.details.bpm)).toEqual([109, 105, 104]);
+    await A.projectOpen(undefined, rows[2].id);
+    expect(store.S.project.bpm).toBe(109);
     expect(await A.projectSave()).toBe(true);
     expect((await mock.draftList()).map(r => r.details.bpm)).toEqual([105, 104]);
+  });
+
+  it('does not evict closed sketches when opening a missing draft fails', async () => {
+    for (const bpm of [101, 102, 103]) {
+      await editTempo(bpm);
+      expect(await A.projectNew()).toBe(true);
+    }
+    const rows = await mock.draftList();
+    await editTempo(104);
+    await A.projectOpen(undefined, '999');
+    expect(await mock.draftList()).toEqual(rows);
+    expect(store.S.project.bpm).toBe(104);
   });
 
   it('keeps the project open when writing the final snapshot fails', async () => {

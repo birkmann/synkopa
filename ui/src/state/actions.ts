@@ -240,14 +240,14 @@ export function toggleMonitor() {
 export async function undo() { if (!S.canUndo) return say(t('d.act.noUndo')); flushNotebook(); endWheelGestures(); acceptReply(await enqueue(() => be().undo())); say(t('d.act.undone')); }
 export async function redo() { if (!S.canRedo) return say(t('d.act.noRedo')); flushNotebook(); endWheelGestures(); acceptReply(await enqueue(() => be().redo())); say(t('d.act.redone')); }
 /** Ask about unsaved changes; false = the user cancelled (or the save failed). */
-export async function guardUnsaved(what: string): Promise<boolean> {
+export async function guardUnsaved(what: string, { archiveDraft = true } = {}): Promise<boolean> {
   if (U.openingProject) { say(t('d.act.guard.opening')); return false; }
   flushNotebook();
   const a = await confirmUnsaved(what);
   if (a === 'busy') { say(t('d.act.guard.busy')); return false; }
   if (a === 'cancel') return false;
   if (a === 'save') return projectSave(false);
-  if (S.dirty && !S.path) {
+  if (archiveDraft && S.dirty && !S.path) {
     try { await enqueue(() => be().draftKeep()); }
     catch (e) { say(t('d.act.savefail', { err: String(e) })); return false; }
   }
@@ -257,7 +257,7 @@ export async function guardUnsaved(what: string): Promise<boolean> {
 export async function projectNew(demo = false): Promise<boolean> {
   endWheelGestures();
   if (U.openingProject || inGesture()) { say(t('d.act.guard.busy')); return false; }
-  if (!(await guardUnsaved(t(demo ? 'd.act.guard.demo' : 'd.act.guard.new')))) return false;
+  if (!(await guardUnsaved(t(demo ? 'd.act.guard.demo' : 'd.act.guard.new'), { archiveDraft: false }))) return false;
   try {
     acceptReply(await enqueue(() => be().projectNew(demo)));
     afterProjectLoad();
@@ -359,10 +359,11 @@ export async function offerRecovery() {
     const a = await confirmRecover(r.savedMs, S.path, r.project ?? null);
     if (a === 'later') return;
     if (a === 'discard') { await be().recoveryDiscard(r.id).catch(e => say(t('d.act.err', { err: String(e) }))); continue; }
-    if (!(await guardUnsaved(t('d.act.guard.open')))) return;
+    if (!(await guardUnsaved(t('d.act.guard.open'), { archiveDraft: false }))) return;
     try {
       const res = await enqueue(() => be().recoveryRestore(r.id));
       acceptReply(res.state); afterProjectLoad();
+      void refreshRecent();
       say(res.warnings.length ? t('d.act.openedwarn', { path: r.project ?? t('d.ui.unnamed'), n: res.warnings.length, first: res.warnings[0] })
         : r.project ? t('d.act.recoveredNamed', { name: r.project.split(/[\\/]/).pop()! }) : t('d.act.recovered'));
       offerRelink();

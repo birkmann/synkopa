@@ -2153,7 +2153,7 @@ export class MockBackend implements Backend {
   private draftSeq = 0;
 
   async draftList() {
-    return [...this.drafts].reverse().map(([id, { savedMs, project }]) => ({
+    return [...this.drafts].reverse().filter(([id]) => id !== this.activeDraft).map(([id, { savedMs, project }]) => ({
       id, savedMs, details: { bpm: project.bpm, tracks: project.tracks.length },
     }));
   }
@@ -2170,6 +2170,7 @@ export class MockBackend implements Backend {
   async projectNew(demo?: boolean) {
     // like the engine: a refused reset (recording) keeps the project and its recovery copy
     if (this.rec) throw new Error('recording: stop it first');
+    await this.draftKeep();
     this.activeDraft = undefined;
     this.resetTo(demo ? demoProject() : emptyProject(), null); this.recovery = null; return this.dto();
   }
@@ -2177,15 +2178,16 @@ export class MockBackend implements Backend {
   dismissNextDialog = false;
   private dialog(): boolean { const ok = !this.dismissNextDialog; this.dismissNextDialog = false; return ok; }
   async projectOpen(path?: string, ifRevision?: number, draftId?: string): Promise<OpenResult> {
+    if (draftId && draftId === this.activeDraft) return { cancelled: true };
     if (path == null && !draftId && !this.dialog()) return { cancelled: true };
     // the engine's `open_at_revision`: a take in progress first, then the approved revision
     if (this.rec) throw new Error('recording: stop it first');
     if (ifRevision != null && ifRevision !== this.revision) throw new Error(`${ERR_REVISION_CONFLICT} project changed`);
     if (path != null && this.gone.has(path)) throw new Error(`could not open ${path}: the file is not there`);
+    const draft = draftId ? this.drafts.get(draftId) : undefined;
+    if (draftId && !draft) throw new Error('draft no longer exists');
     await this.draftKeep(draftId);
-    if (draftId) {
-      const draft = this.drafts.get(draftId);
-      if (!draft) throw new Error('draft no longer exists');
+    if (draft) {
       this.resetTo(structuredClone(draft.project), null);
       this.activeDraft = draftId;
       this.recovery = null;
@@ -2261,6 +2263,7 @@ export class MockBackend implements Backend {
   async recoveryRestore(id: string) {
     const o = this.orphans.get(id);
     if (!o) throw new Error(`no recovered project \`${id}\``);
+    await this.draftKeep();
     this.orphans.delete(id);
     this.activeDraft = undefined;
     this.resetTo(o.project, o.path);

@@ -285,7 +285,7 @@ function saveBrowserOpen() {
  */
 const [lib, setLib] = createStore<{
   kits: Kit[]; folders: string[]; open: Record<string, boolean>; files: Record<string, LibFile[] | undefined>; errs: Record<string, string | undefined>;
-  gopen: Record<string, boolean | undefined>; sopen: Record<string, boolean | undefined>; q: string; sel: string | null;
+  gopen: Record<string, boolean | undefined>; sopen: Record<string, boolean | undefined>; q: string; sel: { key: string; path: string } | null;
   progress: Record<string, LibraryProgress | undefined>; loaded: boolean; error: string | null;
   /** the list was cut off at the folder walk's cap (the note under the list says so) */
   trunc: Record<string, boolean | undefined>;
@@ -346,6 +346,7 @@ const flats: Record<string, FlatItem[]> = {};
 const reveals: Record<string, (path: string) => void> = {};
 const [walkTick, bumpWalk] = createSignal(0, { equals: false });
 let walk: { f: LibFile; k: string }[] = [];
+const rowSelected = (key: string, path: string) => lib.sel?.key === key && lib.sel.path === path;
 const revealAt = (i: number) => {
   const r = walk[i]; if (!r) return;
   if (r.k === 'recent') {
@@ -366,20 +367,20 @@ function startPreview(f: LibFile) {
 function onListKey(e: KeyboardEvent) {
   if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return; // Shift+arrows nudge clips: not this list's
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    const cur = walk.findIndex(r => r.f.path === lib.sel);
+    const cur = walk.findIndex(r => rowSelected(r.k, r.f.path));
     e.preventDefault(); e.stopPropagation();
     if (e.key === 'ArrowUp' && cur <= 0) { searchEl?.focus(); return; }
     const i = stepIndex(walk.length, cur, e.key === 'ArrowDown' ? 1 : -1);
     if (i < 0) return;
     const r = walk[i];
-    setLib('sel', r.f.path);
+    setLib('sel', { key: r.k, path: r.f.path });
     revealAt(i);
     startPreview(r.f);
   } else if (e.key === 'Escape' && U.previewing) {
     e.preventDefault(); e.stopPropagation();
     void be().previewStop(); setU('previewPath', null);
   } else if (e.key === 'Enter' && lib.sel) {
-    const r = walk.find(x => x.f.path === lib.sel);
+    const r = walk.find(x => rowSelected(x.k, x.f.path));
     if (!r) return;
     e.preventDefault(); e.stopPropagation();
     void addSamplerFiles([r.f]);
@@ -483,14 +484,14 @@ const Glyph = (props: { g: MenuGlyph; size: number }) => (
   <svg width={props.size} height={props.size} viewBox={props.g.vb} fill="currentColor" aria-hidden="true"><path fill-rule={props.g.eo ? 'evenodd' : 'nonzero'} d={props.g.d} /></svg>
 );
 
-function FileRow(props: { f: LibFile; sub: boolean }) {
+function FileRow(props: { f: LibFile; k: string; sub: boolean }) {
   const f = props.f, color = GROUP_COLOR.get(f.group);
   return (
-    <div class={['fitem', { playing: U.previewing && U.previewPath === f.path, sel: lib.sel === f.path, sub: props.sub }]} data-path={f.path} title={t('d.br.file.tip')}
-      onContextMenu={e => { e.preventDefault(); setLib('sel', f.path); openMenu(e.clientX, e.clientY, [{ t: 'title', label: f.name }, { t: 'item', label: t('d.br.addsampler'), title: t('d.br.addsampler.tip'), act: () => void addSamplerFiles([f]) }], 90); }}
+    <div class={['fitem', { playing: U.previewing && U.previewPath === f.path, sel: rowSelected(props.k, f.path), sub: props.sub }]} data-path={f.path} title={t('d.br.file.tip')}
+      onContextMenu={e => { e.preventDefault(); setLib('sel', { key: props.k, path: f.path }); openMenu(e.clientX, e.clientY, [{ t: 'title', label: f.name }, { t: 'item', label: t('d.br.addsampler'), title: t('d.br.addsampler.tip'), act: () => void addSamplerFiles([f]) }], 90); }}
       onPointerDown={e => {
         if (e.button !== 0) return;
-        e.preventDefault(); setLib('sel', f.path); listEl?.focus({ preventScroll: true });
+        e.preventDefault(); setLib('sel', { key: props.k, path: f.path }); listEl?.focus({ preventScroll: true });
         // FL: the press itself plays the sample, from the top every time (a second click never stops it; Esc does)
         startPreview(f);
         dragGhost(e, f.name, color ?? '#47b8a8', () => {}, (x, y, alt) => dropFiles([f], x, y, alt), sampleOver);
@@ -566,7 +567,7 @@ function FileList(props: { k: string }) {
                   <For each={slice()}>
                     {it => it.kind === 'ghead'
                       ? <GroupHead k={props.k} g={it.g!} open={!!it.open} />
-                      : <FileRow f={it.f!} sub={!!it.sub} />}
+                      : <FileRow f={it.f!} k={props.k} sub={!!it.sub} />}
                   </For>
                 </div>
               )}
@@ -624,8 +625,7 @@ function LibraryTab() {
     if (stdShown() && secOpen('std')) push(STD);
     for (const k of kits()) if (k.installed && isOpen('k:' + k.id)) push('k:' + k.id);
     for (const f of folders()) if (secOpen('folders') && isOpen('f:' + f)) push('f:' + f);
-    const seen = new Set<string>();
-    walk = out.filter(r => { if (seen.has(r.f.path)) return false; seen.add(r.f.path); return true; });
+    walk = out;
   });
   const install = (k: Kit) => {
     setLib('progress', k.id, { id: k.id, done: 0, total: k.bytes });
@@ -722,7 +722,7 @@ function LibraryTab() {
               <span class="hmeta">{recentSamples().length}</span>
             </button>
             <Show when={recentOpen()}>
-              <div class="flist"><For each={recentSamples()}>{f => <FileRow f={f} sub={false} />}</For></div>
+              <div class="flist"><For each={recentSamples()}>{f => <FileRow f={f} k="recent" sub={false} />}</For></div>
             </Show>
           </div>
         </Show>

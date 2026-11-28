@@ -297,3 +297,17 @@ fn tempo_follow_refuses_a_change_outside_stretch_limits() {
     assert!(e.apply(&[Op::SetBpm { bpm: before.bpm * 2.0 }], false, None).is_err());
     assert_eq!(e.project(), before);
 }
+
+#[test]
+fn tempo_increase_refuses_to_move_an_audio_tail_outside_the_playlist() {
+    let (e, clip) = engine_with_clip("tempo-playlist-end");
+    let edge = Clip { id: 70_000, start: wave_engine::model::TOTAL_BEATS - 3.0, len: 2.0, ..clip.clone() };
+    put(&e, edge).unwrap();
+    let before = e.project();
+    assert!(e.apply(&[Op::SetBpm { bpm: before.bpm * 2.0 }], false, None).unwrap_err().to_string().contains("beyond the Playlist"));
+    assert_eq!(e.project(), before);
+    e.apply(&[Op::SetBpm { bpm: before.bpm * 1.5 }], false, None).unwrap();
+    let after = e.project();
+    let c = after.clips.iter().find(|c| c.id == 70_000).unwrap();
+    assert_eq!(c.start + c.len, wave_engine::model::TOTAL_BEATS);
+}

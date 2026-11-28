@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Clip, Project } from '../api/types';
+import { TOTAL_BEATS, type Clip, type Project } from '../api/types';
 import { tempoClipChanges } from './tempoFollow';
 
 const clip = (followTempo: boolean): Clip => ({ id: 1, track: 0, start: 4, len: 4, offset: 1, kind: 'audio', ref: 9, muted: false, gain: 0, fadeIn: 0, fadeOut: 0, pan: 0, norm: false, rev: false, followTempo });
@@ -19,5 +19,11 @@ describe('constant tempo edits', () => {
   });
   it('rejects a tempo outside the stretch range rather than losing part of the recording', () => {
     expect(() => tempoClipChanges(project({ ...clip(true), stretch: 0.25 }), 160)).toThrow('tempo change exceeds stretch range');
+  });
+  it('allows a clip to end at the Playlist boundary and rejects an increase past it', () => {
+    const c = { ...clip(false), start: TOTAL_BEATS - 5 };
+    expect(tempoClipChanges(project(c), 100)[0][1].len).toBe(5);
+    expect(() => tempoClipChanges(project(c), 120)).toThrow('beyond the Playlist');
+    expect(c.len).toBe(4);
   });
 });

@@ -39,3 +39,26 @@ test('Recent lists used samples rather than previews, newest first, and survives
   await recent.getByRole('button').click();
   await expect(recent.locator('.fitem').first()).toHaveAttribute('data-path', first!);
 });
+
+test('the keyboard follows the selected Library row when its sample also appears in Recent', async ({ app }) => {
+  const browser = app.locator('.browser');
+  await browser.getByRole('button', { name: 'LIBRARY', exact: true }).click();
+  const standard = browser.locator('.bhead.tog').filter({ hasText: 'Standard library' });
+  if (await standard.getAttribute('aria-expanded') === 'false') await standard.click();
+  const files = standard.locator('xpath=following-sibling::*[1]');
+  const group = files.locator('.grow').first();
+  if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+  const first = files.locator('.fitem').first();
+  await first.click({ button: 'right' });
+  await app.getByText('Add as sampler channel', { exact: true }).click();
+
+  const recent = browser.locator('.brecent .fitem').first();
+  await expect(recent).toHaveAttribute('data-path', (await first.getAttribute('data-path'))!);
+  await first.click();
+  await expect(first).toHaveClass(/\bsel\b/);
+  await expect(recent).not.toHaveClass(/\bsel\b/);
+  await app.keyboard.press('ArrowDown');
+  await expect(files.locator('.fitem').nth(1)).toHaveClass(/\bsel\b/);
+  await app.keyboard.press('ArrowUp');
+  await expect(first).toHaveClass(/\bsel\b/);
+});

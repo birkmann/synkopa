@@ -1077,10 +1077,14 @@ pub fn apply(p: &mut Project, op: &Op) -> Result<Dirty, OpError> {
             // At a constant tempo, preserve that span in both playback modes.
             if p.tempo_points.is_empty() && p.bpm != *bpm {
                 let ratio = *bpm / p.bpm;
-                for c in p.clips.iter().filter(|c| c.kind == ClipKind::Audio && c.follow_tempo) {
-                    let stretch = c.stretch / ratio;
-                    if !(crate::model::STRETCH_MIN - 1e-9..=crate::model::STRETCH_MAX + 1e-9).contains(&stretch) {
-                        return Err(OpError::Invalid(format!("clip {}: tempo change exceeds stretch range", c.id)));
+                for c in p.clips.iter().filter(|c| c.kind == ClipKind::Audio) {
+                    if c.follow_tempo {
+                        let stretch = c.stretch / ratio;
+                        if !(crate::model::STRETCH_MIN - 1e-9..=crate::model::STRETCH_MAX + 1e-9).contains(&stretch) {
+                            return Err(OpError::Invalid(format!("clip {}: tempo change exceeds stretch range", c.id)));
+                        }
+                    } else if ratio > 1.0 && c.start + c.len * ratio > TOTAL_BEATS + 1e-9 {
+                        return Err(OpError::Invalid(format!("clip {}: tempo change would extend audio beyond the Playlist", c.id)));
                     }
                 }
                 for c in p.clips.iter_mut().filter(|c| c.kind == ClipKind::Audio) {
