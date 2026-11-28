@@ -4,6 +4,40 @@ What changed in each release of Synkopa (called WAVE up to 0.9.21). The newest v
 shown in the app after an update and is published as the release notes (see
 `docs/releasing.md`). Write for musicians: what you can do now, not how it works inside.
 
+## 0.9.38 — 2026-11-28
+
+### Added
+
+- **Recent drafts.** Find your last three unnamed sketches in **File → Open recent**. Each
+  entry shows when you left the sketch, its tempo and track count. Reopen one to keep working.
+- **Recent samples and Collapse all.** Library remembers up to 30 samples you added to a
+  project. Click the double arrow beside search to clear the query and collapse all sections.
+- **Fit View in the Playlist and Piano roll.** Click the four-corner button or press
+  **Shift+4** to fit the full song in the Playlist or the full pattern and its note range in
+  the Piano roll. Both views have wider vertical zoom scrollbars.
+- **Follow project tempo for audio clips.** Turn it on in the Sample editor to keep an audio
+  clip the same length in beats when you change the project BPM. Turn it off to keep the clip
+  the same length in seconds. Both settings keep the same part of the source audio.
+
+### Changed
+
+- **Easier editing.** The body of a Playlist clip has wider grips for trimming. Knobs respond
+  to horizontal drags, and **Ctrl+A** (**Cmd+A** on macOS) selects the current channel's notes
+  in the Piano roll.
+- **Less redraw work while editing.** Moving a Playlist clip of the current pattern keeps
+  the docked Piano roll steady. Repeating the same note selection leaves its canvas unchanged.
+- The website links directly to the latest Windows and macOS installers when available.
+
+### Fixed
+
+- **Windows recording with WASAPI.** Capture has more headroom. When the driver reports the
+  timing of dropped input, Synkopa keeps the gap in the take so later audio stays in time
+  and softens clicks at its edges. Driver-reported gaps count under **Input dropouts**.
+- A failed project switch preserves saved drafts, and selecting an already open draft
+  preserves its undo history.
+- Synkopa refuses a tempo change that would extend an audio clip beyond the Playlist.
+- The Library arrow keys follow the selected row when the same sample also appears in Recent.
+
 ## 0.9.37 — 2026-11-27
 
 ### Added
