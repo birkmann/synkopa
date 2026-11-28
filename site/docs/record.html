@@ -108,6 +108,7 @@
             <li><strong>Through Synkopa.</strong> Click the headphones button in the toolbar, or choose <strong>View → Monitor input</strong>. Your voice plays through the track you record on, with the effects on its mixer insert. Effects that add delay (Vocal Rider, Pitch Correct, Denoiser, Limiter, De-esser) are skipped while you monitor. The recording itself is always your clean input.</li>
           </ul>
           <p>If your voice sounds late when monitoring through Synkopa, choose a smaller <strong>Buffer</strong> in <strong>Settings → Audio</strong>: 128 or 256 samples works for most recording. If you then hear clicks, or the <strong>Underruns</strong> or <strong>Input dropouts</strong> count rises, go one size up. Switch back to a larger buffer for mixing.</p>
+          <p>On Windows with WASAPI, <strong>Input dropouts</strong> also includes gaps reported by the capture driver. When the driver provides usable timing, Synkopa keeps the gap in the take so the rest stays in time, and fades its edges to soften clicks. If you hear a missing part when you play the take back, record that part again.</p>
 
           <h3>Make takes land on the beat</h3>
           <p>Your audio driver does not always report its full delay, so takes can land a few milliseconds late. Measure it once for each device and buffer setting.</p>

@@ -6086,6 +6086,7 @@ dependencies = [
  "rtrb",
  "serde",
  "serde_json",
+ "tempfile",
  "wave-engine",
  "windows-sys 0.61.2",
 ]

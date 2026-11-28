@@ -1013,8 +1013,9 @@ Projects without `comps` open unchanged (`#[serde(default)]`).
   the engine lands the take.
   * *Round trip, per callback* (`wave-audio-io`): output playback − callback
     (cpal) + the age of the input frame played first in this callback. Each
-    input packet publishes `origin` = its capture instant − frames pushed
-    before it, so input frame *i* was captured at `origin + i/rate`; the
+    input packet publishes `origin` = its capture instant − its frame
+    position (including known missing frames) divided by the sample rate.
+    Input frame *i* was captured at `origin + i/rate`; the
     output callback knows which frame it plays (the jitter buffer's read
     position) and its own instant, so the age needs no ring-backlog guess and
     holds for any packet phase, packet size and a separate input device. Used
@@ -1080,6 +1081,11 @@ Projects without `comps` open unchanged (`#[serde(default)]`).
   skips to the target and fades in. Counted in `AudioStatus.inputUnderruns`
   / `inputOverruns`; `inputDriftPpm` is the followed clock difference. The
   cost is a little more input latency (~2 input periods) for monitoring.
+  WASAPI requests at least 50 ms of capture endpoint capacity. A WASAPI
+  discontinuity with a usable QPC gap advances the capture frame position
+  by the missing duration. The jitter buffer fades the edges inside the
+  gap and accounts for time it already played while waiting for input.
+  Device-wide overload notifications from other hosts do not mark capture gaps.
 * **Latency while recording.** Plugin delay compensation (PDC) delays every
   non-master insert to the slowest one (`pdc`), so one long look-ahead effect
   (the vocal Rider, ≈ 1.6 s on Long) delays all playback. Live input must not

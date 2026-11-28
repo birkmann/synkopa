@@ -1,5 +1,5 @@
 //! Input jitter buffer: turns input packets that arrive on their own schedule (and, with a
-//! separate input device, on their own clock) into a gap-free stream for the output
+//! separate input device, on their own clock) into a time-aligned stream for the output
 //! callback.
 //!
 //! Before: the output callback took whatever input had arrived and padded the rest of the
@@ -21,6 +21,9 @@
 //!   2 ms, the buffer refills (with a larger margin) and the input fades back in. Overflow
 //!   (the output stalled): fade out, skip to the target, fade in. Both are counted in the
 //!   audio status (`inputUnderruns`, `inputOverruns`) and never produce a hard jump.
+//! - **Driver discontinuities** carry a frame position. Missing frames retain their
+//!   place in the take, with fades inside the gap. If the output already went quiet,
+//!   it resumes at the position that would have played without the interruption.
 
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::OnceLock;
@@ -38,11 +41,40 @@ const KP: f64 = 1e-5;
 const SETTLE: u32 = 50;
 const MAX_CORR: f64 = 1e-3;
 
-/// Counters for the audio status ("przerwy w wejściu"), written by the output callback.
+#[derive(Clone, Copy)]
+pub(crate) struct CaptureFrame {
+    pub index: u64,
+    pub sample: f32,
+}
+
+/// Conceal a gap using only missing frames, leaving the captured samples intact.
+struct Gap {
+    start: u64,
+    from: f32,
+}
+
+impl Gap {
+    fn sample(&self, index: u64, next: CaptureFrame, fade: u32) -> f32 {
+        let offset = index - self.start + 1;
+        let length = next.index - self.start;
+        let fade = u64::from(fade);
+        if length < 2 * fade {
+            let mix = offset as f32 / (length + 1) as f32;
+            return self.from + mix * (next.sample - self.from);
+        }
+        let out = 1.0 - offset.min(fade) as f32 / fade as f32;
+        let into = fade.saturating_sub(next.index - index - 1) as f32 / fade as f32;
+        self.from * out + next.sample * into
+    }
+}
+
+/// Counters for the audio status ("przerwy w wejściu").
 #[derive(Debug, Default)]
 pub(crate) struct IoStats {
     pub underruns: AtomicU32,
     pub overruns: AtomicU32,
+    /// Capture discontinuities reported by the device driver.
+    pub capture_xruns: AtomicU32,
     /// Measured clock difference input vs output in ppm (f32 bits): the steering correction.
     pub drift_ppm: AtomicU32,
 }
@@ -51,6 +83,7 @@ impl IoStats {
     pub fn reset(&self) {
         self.underruns.store(0, Relaxed);
         self.overruns.store(0, Relaxed);
+        self.capture_xruns.store(0, Relaxed);
         self.drift_ppm.store(0f32.to_bits(), Relaxed);
     }
 }
@@ -118,8 +151,13 @@ enum Mode {
 
 pub(crate) struct JitterBuf {
     buf: [f32; HIST],
-    /// Frames taken from the ring so far; frame `i` sits in `buf[i % HIST]`.
+    /// Next input position to fill; earlier frames sit in `buf[i % HIST]`.
     have: u64,
+    pending: Option<CaptureFrame>,
+    gap: Option<Gap>,
+    last_input: f32,
+    /// Output frames already rendered while waiting for the missing input.
+    starved: u64,
     /// Read position (absolute input frame, fractional) of the next output frame.
     x: f64,
     mode: Mode,
@@ -139,6 +177,8 @@ pub(crate) struct JitterBuf {
     /// Extra backlog for jitter, frames; grows after every underrun.
     margin: f64,
     max_margin: f64,
+    /// Margin to add if starvation required rebuffering.
+    refill_extra: f64,
     /// Input periods kept in reserve: 2 for independent streams (WASAPI, CoreAudio…), 1 for
     /// ASIO, whose input buffer arrives in step with each output callback.
     periods: usize,
@@ -151,6 +191,10 @@ impl JitterBuf {
         Self {
             buf: [0.0; HIST],
             have: 0,
+            pending: None,
+            gap: None,
+            last_input: 0.0,
+            starved: 0,
             x: 0.0,
             mode: Mode::Priming,
             fade_in: 0,
@@ -165,6 +209,7 @@ impl JitterBuf {
             deadband: rate as f64 * 0.001,
             margin: rate as f64 * 0.002,
             max_margin: rate as f64 * 0.05,
+            refill_extra: 0.0,
             periods: periods.max(1),
         }
     }
@@ -182,23 +227,47 @@ impl JitterBuf {
     }
 
     /// Frames buffered ahead of the read position.
-    pub fn fill(&self, ring_frames: usize) -> f64 {
+    pub fn fill(&self, end: u64) -> f64 {
         if self.mode == Mode::Priming {
-            ring_frames as f64
+            end.saturating_sub(self.have) as f64
         } else {
-            self.have as f64 - self.x + ring_frames as f64
+            end as f64 - self.x
         }
     }
 
-    fn take(&mut self, ring: &mut rtrb::Consumer<f32>) -> bool {
-        match (ring.pop(), ring.pop()) {
-            (Ok(l), _) => {
-                self.buf[(self.have % HIST as u64) as usize] = l;
-                self.have += 1;
-                true
-            }
-            _ => false,
+    fn take(&mut self, ring: &mut rtrb::Consumer<CaptureFrame>) -> bool {
+        let Some(next) = self.pending.or_else(|| ring.pop().ok()) else { return false };
+        let sample = if next.index > self.have {
+            self.pending = Some(next);
+            let gap = self.gap.get_or_insert(Gap { start: self.have, from: self.last_input });
+            gap.sample(self.have, next, self.fade)
+        } else {
+            self.pending = None;
+            self.gap = None;
+            next.sample
+        };
+        self.buf[(self.have % HIST as u64) as usize] = sample;
+        self.last_input = sample;
+        self.have += 1;
+        true
+    }
+
+    fn skip_before(&mut self, ring: &mut rtrb::Consumer<CaptureFrame>, first: u64) {
+        if first <= self.have {
+            return;
         }
+        self.pending = self.pending.filter(|next| next.index >= first);
+        // Only inspect frames already queued. Virtual gaps require no loop even when long.
+        for _ in 0..ring.slots() {
+            if ring.peek().map_or(true, |next| next.index >= first) {
+                break;
+            }
+            let _ = ring.pop();
+        }
+        self.have = first;
+        self.gap = None;
+        self.buf.fill(0.0);
+        self.last_input = 0.0;
     }
 
     fn interp(&self) -> f32 {
@@ -219,32 +288,60 @@ impl JitterBuf {
 
     /// Fills `out` (mono) for one output callback. `n_ref`: the callback size the backlog
     /// is planned for (max of this callback and the nominal buffer); `packet`: the input
-    /// period in frames.
-    pub fn pull(&mut self, ring: &mut rtrb::Consumer<f32>, out: &mut [f32], n_ref: usize, packet: usize, stats: &IoStats) {
+    /// period in frames. `end` is the position after the last captured frame.
+    pub fn pull(
+        &mut self,
+        ring: &mut rtrb::Consumer<CaptureFrame>,
+        out: &mut [f32],
+        n_ref: usize,
+        packet: usize,
+        end: u64,
+        stats: &IoStats,
+    ) {
         let n = out.len();
         let n_ref = n_ref.max(n);
         let packet_unknown = packet == 0;
         let packet = packet.max(1);
-        let ring_frames = ring.slots() / 2;
         let target = self.target(n_ref, packet);
         if self.mode == Mode::Priming && packet_unknown {
             out.fill(0.0); // no packet seen yet: its size sets the target
             return;
         }
+        let recovering_gap = self.mode == Mode::Priming
+            && self.starved > 0
+            && self.pending.or_else(|| ring.peek().ok().copied()).is_some_and(|next| next.index > self.have);
         match self.mode {
-            Mode::Priming if ring_frames as f64 >= target => {
+            Mode::Priming if recovering_gap => {
+                let step = 1.0 + self.corr;
+                let on_time = self.x + self.starved as f64 * step;
+                let latest = end as f64 - n as f64 * step - (TAPS - CENTRE) as f64;
+                if latest >= self.x {
+                    // This callback already played part of the gap as silence. Consume
+                    // only the portion still due, with enough lead to render this block.
+                    self.x = on_time.min(latest);
+                    self.skip_before(ring, self.x.floor() as u64 - CENTRE as u64);
+                    self.mode = Mode::Running;
+                    self.fade_in = self.fade;
+                    self.starved = 0;
+                    self.refill_extra = 0.0;
+                }
+            }
+            Mode::Priming if self.fill(end) >= target + self.refill_extra => {
                 // start reading at the first new frame; older history is faded in over
                 self.x = self.have as f64 + CENTRE as f64;
                 // (CENTRE frames of look-behind come from the ring too: start a little later)
-                self.fill_s = self.fill(ring_frames);
+                self.fill_s = self.fill(end);
                 self.mode = Mode::Running;
                 self.fade_in = self.fade;
                 self.anchor = f64::NAN;
                 self.settle = 0;
                 self.settle_sum = 0.0;
+                self.starved = 0;
+                self.margin += self.refill_extra;
+                self.refill_extra = 0.0;
             }
             Mode::Running => {
-                let fill = self.fill(ring_frames);
+                let fill = self.fill(end);
                 if fill > target + (4 * n_ref.max(packet)) as f64 + self.max_margin {
                     stats.overruns.fetch_add(1, Relaxed);
                     self.mode = Mode::FadeOut { left: self.fade, hold: false };
@@ -273,10 +370,16 @@ impl JitterBuf {
         }
         for o in out.iter_mut() {
             match self.mode {
-                Mode::Priming => *o = 0.0,
+                Mode::Priming => {
+                    *o = 0.0;
+                    if self.starved > 0 {
+                        self.starved += 1;
+                    }
+                }
                 Mode::FadeOut { left, hold: true } => {
                     *o = self.last * left as f32 / self.fade as f32;
-                    self.step_fade(left, true, ring, target);
+                    self.starved += 1;
+                    self.step_fade(left, true, ring, target, end);
                 }
                 Mode::Running | Mode::FadeOut { hold: false, .. } => {
                     let need = self.x.floor() as u64 + (TAPS - CENTRE) as u64;
@@ -284,8 +387,9 @@ impl JitterBuf {
                     if self.have < need {
                         // the input stopped delivering: fade out what was playing, refill
                         stats.underruns.fetch_add(1, Relaxed);
-                        self.margin = (self.margin + n_ref as f64 / 4.0).min(self.max_margin);
+                        self.refill_extra = (self.max_margin - self.margin).min(n_ref as f64 / 4.0);
                         self.mode = Mode::FadeOut { left: self.fade, hold: true };
+                        self.starved = 1;
                         *o = self.last;
                         continue;
                     }
@@ -296,7 +400,7 @@ impl JitterBuf {
                     }
                     if let Mode::FadeOut { left, .. } = self.mode {
                         y *= left as f32 / self.fade as f32;
-                        self.step_fade(left, false, ring, target);
+                        self.step_fade(left, false, ring, target, end);
                     }
                     self.last = y;
                     *o = y;
@@ -306,7 +410,7 @@ impl JitterBuf {
         }
     }
 
-    fn step_fade(&mut self, left: u32, hold: bool, ring: &mut rtrb::Consumer<f32>, target: f64) {
+    fn step_fade(&mut self, left: u32, hold: bool, ring: &mut rtrb::Consumer<CaptureFrame>, target: f64, end: u64) {
         if left > 1 {
             self.mode = Mode::FadeOut { left: left - 1, hold };
             return;
@@ -317,13 +421,9 @@ impl JitterBuf {
             return;
         }
         // overflow: skip ahead so the backlog is back at the target, then fade in
-        let excess = (self.fill(ring.slots() / 2) - target).floor().max(0.0) as u64;
-        for _ in 0..excess {
-            if !self.take(ring) {
-                break;
-            }
-        }
-        self.x += excess as f64;
+        let excess = (self.fill(end) - target).floor().max(0.0);
+        self.x += excess;
+        self.skip_before(ring, self.x.floor() as u64 - CENTRE as u64);
         self.mode = Mode::Running;
         self.fade_in = self.fade;
     }
@@ -335,7 +435,7 @@ mod tests {
 
     #[test]
     fn a_shared_clock_passes_the_input_through_untouched() {
-        let (mut tx, mut rx) = rtrb::RingBuffer::<f32>::new(1 << 16);
+        let (mut tx, mut rx) = rtrb::RingBuffer::new(1 << 15);
         let src: Vec<f32> = (0..200_000).map(|i| ((i * 7919) % 1000) as f32 / 1000.0 - 0.5).collect();
         let mut jb = JitterBuf::new(48000, 2);
         let stats = IoStats::default();
@@ -343,13 +443,12 @@ mod tests {
         for _ in 0..300 {
             // exactly one callback of input per callback, in 480-frame packets
             while fed < out.len() + 512 + 1500 {
-                for &v in &src[fed..fed + 480] {
-                    let _ = tx.push(v);
-                    let _ = tx.push(v);
+                for (index, &sample) in src.iter().enumerate().skip(fed).take(480) {
+                    tx.push(CaptureFrame { index: index as u64, sample }).unwrap();
                 }
                 fed += 480;
             }
-            jb.pull(&mut rx, &mut o, 512, 480, &stats);
+            jb.pull(&mut rx, &mut o, 512, 480, fed as u64, &stats);
             out.extend_from_slice(&o);
         }
         assert_eq!(stats.underruns.load(Relaxed), 0);

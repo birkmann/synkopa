@@ -32,3 +32,4 @@ cpal = { workspace = true, features = ["jack", "realtime-dbus"] }
 
 [dev-dependencies]
 serde_json.workspace = true
+tempfile = "3"
