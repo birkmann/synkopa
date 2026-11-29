@@ -78,7 +78,8 @@ export const MODEL = { clean: 0, ladder: 1, cascade: 2, bite: 3 } as const;
 
 /** Small-signal magnitude (dB) of the synth's filter at `f` Hz: model, mode (LP12, LP24, BP, HP,
  * notch), cutoff, resonance 0..1 and the high pass after the voices (≤ 20.5 Hz = off). Mirrors
- * `poly::analog` (loop gain 4.2·res, Cascade's bass compensation, Bite's damping 2 − 2.16·res) and
+ * `poly::analog` (loop gains Ladder 4.8·res, Cascade 4.6·res with bass make-up 1 + 0.7·k in the
+ * low-pass modes, Bite 2.6·res of band feedback) and
  * the Clean SVF; the analog models' saturation only caps the peak, so the curve is what a quiet
  * signal meets. The cutoff of Ladder and Cascade is the frequency the resonance sings at: with
  * four poles they are 12 dB down there, like the transistor ladder. */
@@ -95,18 +96,20 @@ export function filterDb(model: number, mode: number, fc: number, res: number, h
   let mag2: number;
   if (model === MODEL.ladder || model === MODEL.cascade) {
     // display: just under the self-oscillation threshold, so the peak stays finite
-    const k = Math.min(4.2 * res, 3.96);
-    const comp = model === MODEL.cascade ? 1 + 0.8 * k : 1;
+    const k = Math.min((model === MODEL.cascade ? 4.6 : 4.8) * res, 3.96);
+    const comp = model === MODEL.cascade && mode <= 1 ? 1 + 0.7 * k : 1;
     const a = div(one, add(one, s)), a2 = mul(a, a), a3 = mul(a2, a), a4 = mul(a2, a2);
     const u = div([comp, 0], add(one, sc(k, a4)));
     const tap: C = mode === 0 ? a2 : mode === 2 ? sc(4, add(a2, sc(-2, a3), a4)) : mode === 3 ? add(one, sc(-2, a), a2) : mode === 4 ? add(one, sc(-2, a), sc(2, a2)) : a4;
     mag2 = abs2(mul(tap, u));
   } else if (model === MODEL.bite) {
-    const k = Math.max(2 - 2.16 * res, 0.06);
-    const s2 = mul(s, s), den = add(s2, sc(k, s), one);
-    const num: C = mode === 2 ? s : mode === 3 ? s2 : mode === 4 ? add(s2, one) : one;
-    let h = div(num, den);
-    if (mode === 1) h = mul(h, div(one, add(s2, sc(1 / 0.5412, s), one)));
+    // two one-poles with positive feedback of their band a(1 − a): u = x / (1 − k·a(1 − a))
+    const k = Math.min(2.6 * res, 1.97);
+    const a = div(one, add(one, s)), a2 = mul(a, a), band = add(a, sc(-1, a2));
+    const u = div(one, add(one, sc(-k, band)));
+    const tap: C = mode === 2 ? sc(2, band) : mode === 3 ? add(one, sc(-2, a), a2) : mode === 4 ? add(one, sc(-2, a), sc(2, a2)) : a2;
+    let h = mul(tap, u);
+    if (mode === 1) { const s2 = mul(s, s); h = mul(h, div(one, add(s2, sc(1 / 0.5412, s), one))); }
     mag2 = abs2(h);
   } else {
     // the Clean SVF (LP24: a fixed Butterworth pair, then the resonant one)

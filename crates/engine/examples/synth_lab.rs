@@ -30,6 +30,7 @@ fn main() {
         "clickdbg" => clickdbg(&args[1]),
         "demos" => demos(Path::new(args.get(1).map(String::as_str).unwrap_or("synth_demos"))),
         "filters" => filters(),
+        "sweep" => sweep(Path::new(args.get(1).map(String::as_str).unwrap_or("synth_sweep"))),
         "analog" => analog(Path::new(args.get(1).map(String::as_str).unwrap_or("synth_analog"))),
         _ => eprintln!("usage: synth_lab alias|filters|levels|clicks|cpu|demos <dir>|analog <dir>"),
     }
@@ -545,6 +546,65 @@ fn filters() {
             }
             println!("| {name} | {res} | {drive} | {} |", row.join(" | "));
         }
+    }
+}
+
+/// Resonance sweeps like the ones u-he publishes for Diva's filters: a saw at F#1 (46 Hz) held
+/// for 12.5 s at 100 % resonance while the cutoff falls from 18 kHz to 60 Hz (1.3–6 s) and
+/// rises back (7–12 s), log-linear. One WAV per model and mode.
+fn sweep(dir: &Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    let cut = |t: f32| -> f32 {
+        let (hi, lo) = (18000f32.ln(), 60f32.ln());
+        let x = if t < 1.3 {
+            hi
+        } else if t < 6.0 {
+            hi + (lo - hi) * (t - 1.3) / 4.7
+        } else if t < 7.0 {
+            lo
+        } else {
+            lo + (hi - lo) * ((t - 7.0) / 5.0).min(1.0)
+        };
+        x.exp()
+    };
+    for (model, mode, name) in [
+        (0.0, 1.0, "clean_lp24"),
+        (0.0, 3.0, "clean_hp"),
+        (1.0, 1.0, "ladder_lp24"),
+        (1.0, 0.0, "ladder_lp12"),
+        (2.0, 1.0, "cascade_lp24"),
+        (2.0, 3.0, "cascade_hp"),
+        (3.0, 0.0, "bite_lp12"),
+        (3.0, 3.0, "bite_hp"),
+    ] {
+        let mut p = wave_engine::poly::params::defaults();
+        p[ix::O1_WAVE] = tables::SAW as f32;
+        p[ix::O1_LEVEL] = 80.0;
+        p[ix::FLT_MODEL] = model;
+        p[ix::FLT_TYPE] = mode;
+        p[ix::FLT_RES] = 100.0;
+        p[ix::FLT_CUTOFF] = cut(0.0);
+        p[ix::AMP_R] = 300.0;
+        p[ix::V_MODE] = 1.0;
+        let mut s = SynthInst::new(1, p, SR);
+        s.note(0, (12.5 * SR) as u32, 30, 0.8, Dest::Click);
+        let (mut l, mut r) = (vec![], vec![]);
+        let step = 256usize;
+        let total = (13.5 * SR) as usize;
+        let mut done = 0;
+        while done < total {
+            s.set_param(ix::FLT_CUTOFF, cut(done as f32 / SR));
+            let (mut a, mut b) = (vec![0f32; step], vec![0f32; step]);
+            s.render_into(&mut a, &mut b, 120.0);
+            l.extend(a);
+            r.extend(b);
+            done += step;
+        }
+        let x: Vec<f32> = l.iter().zip(&r).flat_map(|(a, b)| [*a, *b]).collect();
+        let pk = x.iter().fold(0f32, |m, v| m.max(v.abs()));
+        let x: Vec<f32> = x.iter().map(|v| v * 0.28 / pk.max(1e-9)).collect();
+        wave_engine::sources::write_wav(&dir.join(format!("ours_{name}.wav")), &x, SR as u32).unwrap();
+        println!("{name}: raw peak {pk:.3}");
     }
 }
 

@@ -904,8 +904,8 @@ impl Voice {
             if analog {
                 // drive and the analog model together at 2× (one up/down conversion)
                 let fc = oct.exp2().clamp(16.0, max_fc_an);
-                let cf = analog::Coef::new(model, (PI * fc * inv_sr * 0.5).tan(), res);
                 let mode = self.ftype;
+                let cf = analog::Coef::new(model, mode, (PI * fc * inv_sr * 0.5).tan(), res);
                 let (os, an) = (&mut self.os, &mut self.an);
                 let [an0, an1] = an;
                 let [os0, os1] = os;

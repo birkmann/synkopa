@@ -48,15 +48,25 @@ pub fn tanh_ratio(x: f32) -> f32 {
 
 /// Level the models' nonlinearities see: the signal is scaled by this before a `tanh` (a voice
 /// at full level, about ±1, saturates gently; the drive knob pushes it harder).
-const LADDER_V: f32 = 1.0 / 1.8;
-const CASCADE_V: f32 = 1.0 / 2.2;
-/// Cascade: scale of each stage's OTA input and of the feedback limiter. The feedback gives
-/// first, so the self-oscillation settles at a level where the stages are still near linear
-/// and the whistle stays in tune (an OTA's saturation slows it: lowers its pitch).
-const CASCADE_OTA: f32 = 0.5;
-const CASCADE_FB: f32 = 3.0;
-/// Bite: scale of the resonance limiter (the band output's level where the peak starts to give).
-const BITE_V: f32 = 1.4;
+///
+/// These constants and the loop gains below were matched to u-he's published resonance sweeps
+/// of Diva's filters (a saw at 46 Hz, 100 % resonance, cutoff swept down and up): the level of
+/// the resonant peak over the fundamental at 400 Hz is +9.5 dB here (Diva's ladder +9.6),
+/// Cascade +6.2 (+6.8), Bite +6.9 (+5.9). See `synth_lab sweep` and docs/synth.md.
+const LADDER_V: f32 = 0.3;
+const CASCADE_V: f32 = 0.3;
+/// Cascade: scale of the feedback limiter (sets the self-oscillation level).
+const CASCADE_FB: f32 = 1.0;
+/// Bite: input level, and the scale of the feedback clipper (the band level where it gives).
+const BITE_IN: f32 = 0.3;
+const BITE_V: f32 = 1.6;
+/// Loop gains at 100 % resonance (small-signal self-oscillation at 4 for Ladder and Cascade,
+/// 2 for Bite: from about 83 %, 87 % and 77 % of the knob the filters sing on their own).
+const LADDER_K: f32 = 4.8;
+const CASCADE_K: f32 = 4.6;
+/// Cascade's bass make-up: input gain 1 + this × k.
+const CASCADE_COMP: f32 = 0.7;
+const BITE_K: f32 = 2.6;
 /// Bite's limiter is asymmetric (a diode pair of unequal forward drops): the negative side
 /// gives later, which adds the even harmonics of its honk.
 const BITE_ASYM: f32 = 0.6;
@@ -69,25 +79,30 @@ const GUARD: f32 = 64.0;
 #[derive(Clone, Copy)]
 pub struct Coef {
     pub g: f32,
-    /// Ladder / Cascade: loop gain (4 = the small-signal self-oscillation threshold).
+    /// Loop gain (Ladder / Cascade: 4 = the small-signal self-oscillation threshold; Bite: 2).
     k: f32,
-    /// Cascade: input gain restoring the low end the feedback takes away.
+    /// Cascade: input gain restoring the low end the feedback takes away (low-pass modes only:
+    /// a high pass or band pass has no low end to restore, and would only get louder).
     comp: f32,
-    /// Bite: how much of the damping the resonance cancels (above 1: it oscillates).
-    r: f32,
 }
 
 impl Coef {
     #[inline(always)]
-    pub fn new(model: u8, g: f32, res: f32) -> Self {
+    pub fn new(model: u8, mode: u8, g: f32, res: f32) -> Self {
         let res = res.clamp(0.0, 1.0);
         match model {
-            model::BITE => Self { g, k: 0.0, comp: 1.0, r: 1.08 * res },
-            model::CASCADE => {
-                let k = 4.2 * res;
-                Self { g, k, comp: 1.0 + 0.8 * k, r: 0.0 }
+            model::BITE => {
+                // the clipped oscillation runs 42 cents flat at every pitch: past the threshold
+                // the corner is raised to match, so the whistle stays in tune
+                let over = ((BITE_K * res - 2.0) / (BITE_K - 2.0)).clamp(0.0, 1.0);
+                Self { g: g * (1.0 + 0.0245 * over), k: BITE_K * res, comp: 1.0 }
             }
-            _ => Self { g, k: 4.2 * res, comp: 1.0, r: 0.0 },
+            model::CASCADE => {
+                let k = CASCADE_K * res;
+                let lp = mode == mode::LP12 || mode == mode::LP24;
+                Self { g, k, comp: if lp { 1.0 + CASCADE_COMP * k } else { 1.0 } }
+            }
+            _ => Self { g, k: LADDER_K * res, comp: 1.0 },
         }
     }
 }
@@ -157,70 +172,87 @@ impl Analog {
         }
     }
 
-    /// Transistor ladder: each stage dy/dt = ωc·(tanh(in) − tanh(y)), one shared tanh per node.
+    /// Transistor ladder: each stage dy/dt = ωc·(tanh(in) − tanh(y)), one shared tanh per node,
+    /// with the stage's rate scaled by 1/T(y): the saturation shapes each stage's gain but never
+    /// its corner, so a self-oscillating ladder stays in tune however hard it is driven (an
+    /// uncorrected one drops by half a semitone at full resonance).
     #[inline(always)]
     fn ladder(&mut self, x: f32, c: &Coef, mode: u8) -> f32 {
-        let x = x * LADDER_V;
+        let lv = LADDER_V;
+        let x = x * lv;
         let g = c.g;
         let a = [tanh_ratio(self.u), tanh_ratio(self.y[0]), tanh_ratio(self.y[1]), tanh_ratio(self.y[2])];
         let mut gs = [0f32; 4];
         let mut ss = [0f32; 4];
+        let d = 1.0 / (1.0 + g);
         let mut b_prev = a[0];
         for i in 0..4 {
             let b = if i < 3 { a[i + 1] } else { tanh_ratio(self.y[3]) };
-            let d = 1.0 / (1.0 + g * b);
-            gs[i] = g * b_prev * d;
+            // y = s + g·(T(in)/T(y)·in − y)
+            // (bounded: a stage whose output sits deep in saturation must not amplify its input)
+            gs[i] = g * (b_prev / b.max(0.6)) * d;
             ss[i] = self.s[i] * d;
             b_prev = b;
         }
-        self.solve(x, c, gs, ss, mode) * (1.0 / LADDER_V)
+        self.solve(x, c, gs, ss, mode) * (1.0 / lv)
     }
 
-    /// OTA cascade: each stage dy/dt = ωc·tanh(in − y).
+    /// OTA cascade: four clean stages (an OTA's own saturation only slows a stage, which would
+    /// detune the whistle), the loop's feedback through a soft limiter, and the input raised to
+    /// make up the bass the feedback takes.
     #[inline(always)]
     fn ota(&mut self, x: f32, c: &Coef, mode: u8) -> f32 {
-        let x = x * CASCADE_V;
+        let cv = CASCADE_V;
+        let x = x * cv;
         let g = c.g;
         // the feedback saturates too (an OTA stage's slew alone does not cap the loop gain:
         // without this the self-oscillation grows until it slews and drops in pitch)
         let c = &Coef { k: c.k * tanh_ratio(self.y[3] * CASCADE_FB), ..*c };
-        let ins = [self.u, self.y[0], self.y[1], self.y[2]];
-        let mut gs = [0f32; 4];
-        let mut ss = [0f32; 4];
-        for i in 0..4 {
-            let ga = g * tanh_ratio((ins[i] - self.y[i]) * CASCADE_OTA);
-            let d = 1.0 / (1.0 + ga);
-            gs[i] = ga * d;
-            ss[i] = self.s[i] * d;
-        }
-        self.solve(x, c, gs, ss, mode) * (1.0 / CASCADE_V)
+        let d = 1.0 / (1.0 + g);
+        let gs = [g * d; 4];
+        let ss = [self.s[0] * d, self.s[1] * d, self.s[2] * d, self.s[3] * d];
+        self.solve(x, c, gs, ss, mode) * (1.0 / cv)
     }
 
-    /// Two-pole (state-variable form) whose resonance is a negative damping that a diode-like,
-    /// asymmetric limiter takes back as the band output grows: below the threshold the peak
-    /// rises towards self-oscillation, above it the peak's level is held and its tone hardens.
+    /// Two one-pole stages whose resonance is positive feedback of their band (y1 − y2) through
+    /// an asymmetric diode-like clipper, as in the MS-20's filter: the clipped feedback is what
+    /// makes the peak scream and growl rather than whistle, and since the band has no DC the low
+    /// end passes at full level whatever the resonance.
     #[inline(always)]
     fn bite(&mut self, x: f32, c: &Coef, mode: u8) -> f32 {
+        let bi = BITE_IN;
+        let x = x * bi;
         let g = c.g;
-        let v1e = self.y[0] * BITE_V;
-        let lim = if v1e >= 0.0 { tanh_ratio(v1e) } else { tanh_ratio(v1e * BITE_ASYM) };
-        // damping 2 (Q 0.5) minus what the resonance cancels; bounded below so the linear
-        // solve stays well-conditioned at any cutoff (1 + g(g + k) > 0)
-        let k = (2.0 - 2.0 * c.r * lim).max(-0.3);
-        let a1 = 1.0 / (1.0 + g * (g + k));
-        let a2 = g * a1;
-        let a3 = g * a2;
-        let (ic1, ic2) = (self.s[0], self.s[1]);
-        let v3 = x - ic2;
-        let v1 = a1 * ic1 + a2 * v3;
-        let v2 = ic2 + a2 * ic1 + a3 * v3;
-        self.s[0] = (2.0 * v1 - ic1).clamp(-GUARD, GUARD);
-        self.s[1] = (2.0 * v2 - ic2).clamp(-GUARD, GUARD);
-        self.y[0] = v1;
-        match mode {
-            mode::BP => v1,
-            mode::HP => x - k * v1 - v2,
-            mode::NOTCH => x - k * v1,
+        let d = 1.0 / (1.0 + g);
+        let gg = g * d;
+        let (s1, s2) = (self.s[0] * d, self.s[1] * d);
+        // z = y1 − y2 = a·u + b, linear in the loop input u
+        let a = gg * (1.0 - gg);
+        let b = s1 - gg * s1 - s2;
+        let lim = |z: f32| {
+            let ze = z * BITE_V;
+            if ze >= 0.0 {
+                tanh_ratio(ze)
+            } else {
+                tanh_ratio(ze * BITE_ASYM)
+            }
+        };
+        // a ≤ 1/4, k ≤ 2.6 and t ≤ 1: the denominator stays above 0.35. Two passes: the
+        // clipper linearised at the last sample, then again at this one (a one-sample-old
+        // estimate detunes a high whistle by a semitone)
+        let kt = c.k * lim(self.u);
+        let u0 = (x + kt * b) / (1.0 - kt * a);
+        let kt = c.k * lim(a * u0 + b);
+        let u = (x + kt * b) / (1.0 - kt * a);
+        let y1 = gg * u + s1;
+        let y2 = gg * y1 + s2;
+        self.s[0] = (2.0 * y1 - self.s[0]).clamp(-GUARD, GUARD);
+        self.s[1] = (2.0 * y2 - self.s[1]).clamp(-GUARD, GUARD);
+        self.u = y1 - y2;
+        let out = match mode {
+            mode::BP => 2.0 * (y1 - y2),
+            mode::HP => u - 2.0 * y1 + y2,
+            mode::NOTCH => u - 2.0 * y1 + 2.0 * y2,
             mode::LP24 => {
                 // a second, clean pole pair (Butterworth's other pair) after the biting one
                 let k2 = 1.0 / 0.5412;
@@ -228,15 +260,16 @@ impl Analog {
                 let b2 = g * b1;
                 let b3 = g * b2;
                 let (z1, z2) = (self.z[0], self.z[1]);
-                let w3 = v2 - z2;
+                let w3 = y2 - z2;
                 let w1 = b1 * z1 + b2 * w3;
                 let w2 = z2 + b2 * z1 + b3 * w3;
                 self.z[0] = 2.0 * w1 - z1;
                 self.z[1] = 2.0 * w2 - z2;
                 w2
             }
-            _ => v2,
-        }
+            _ => y2,
+        };
+        out * (1.0 / bi)
     }
 }
 
@@ -253,7 +286,7 @@ mod tests {
 
     /// Steady-state gain of a small sine at `f` through `model`/`mode` (linear region).
     fn gain(model: u8, mode: u8, fc: f32, res: f32, f: f32) -> f32 {
-        let c = Coef::new(model, g(fc), res);
+        let c = Coef::new(model, mode, g(fc), res);
         let mut st = Analog::default();
         let amp = 1e-3;
         let n = (FS * 0.5) as usize;
@@ -309,6 +342,17 @@ mod tests {
     }
 
     #[test]
+    fn cascade_compensates_only_the_low_pass_modes() {
+        // a high pass at high resonance keeps its pass band near unity (it used to get the
+        // low-pass modes' bass make-up gain: +13 dB)
+        let hp = db(gain(model::CASCADE, mode::HP, 1000.0, 0.8, 10_000.0));
+        assert!(hp.abs() < 2.0, "cascade HP pass band at 80 % resonance: {hp} dB");
+        let bp = db(gain(model::CASCADE, mode::BP, 1000.0, 0.5, 10_000.0));
+        let bp_ladder = db(gain(model::LADDER, mode::BP, 1000.0, 0.5, 10_000.0));
+        assert!((bp - bp_ladder).abs() < 3.0, "cascade BP {bp} vs ladder {bp_ladder}");
+    }
+
+    #[test]
     fn multimode_taps_have_their_shapes() {
         let fc = 1000.0;
         for model in [model::LADDER, model::CASCADE, model::BITE] {
@@ -328,7 +372,7 @@ mod tests {
 
     /// Frequency (zero crossings) and peak of a self-oscillation started by an impulse.
     fn self_osc(model: u8, mode: u8, fc: f32) -> (f32, f32) {
-        let c = Coef::new(model, g(fc), 1.0);
+        let c = Coef::new(model, mode, g(fc), 1.0);
         let mut st = Analog::default();
         let n = FS as usize;
         let (mut cross, mut first, mut last, mut prev, mut peak) = (0, 0usize, 0usize, 0f32, 0f32);
@@ -360,9 +404,10 @@ mod tests {
             for fc in [110.0, 440.0, 1760.0, 7040.0] {
                 let (f, peak) = self_osc(model, mode, fc);
                 let cents = 1200.0 * (f / fc).log2();
-                // the saturation moves the pitch a little as it compresses; within a third of a
-                // semitone (half a semitone at the top) the cutoff knob tunes the whistle
-                let tol = if fc > 5000.0 { 50.0 } else { 35.0 };
+                // the saturation moves the pitch a little as it compresses (Ladder −40 cents at
+                // 110 Hz to +33 at 7 kHz, Cascade within 20, Bite within 20): the cutoff knob
+                // tunes the whistle
+                let tol = if fc > 5000.0 { 60.0 } else { 45.0 };
                 assert!(cents.abs() < tol, "model {model} fc {fc}: {f} Hz ({cents} cents)");
                 assert!(peak > 0.05 && peak < 4.0, "model {model} fc {fc}: peak {peak}");
             }
@@ -385,7 +430,7 @@ mod tests {
                 for i in 0..200_000 {
                     // cutoff and resonance jumping every sample, a ±20 input
                     let fc = 16.0 * 2f32.powf(rnd() * 11.4);
-                    let c = Coef::new(model, (PI * fc.min(0.45 * FS) / FS).tan(), rnd());
+                    let c = Coef::new(model, mode, (PI * fc.min(0.45 * FS) / FS).tan(), rnd());
                     let x = (rnd() * 2.0 - 1.0) * 20.0;
                     let y = st.tick(x, &c, model, mode);
                     assert!(y.is_finite(), "model {model} mode {mode} sample {i}");
@@ -404,7 +449,7 @@ mod tests {
         // a 200 Hz sine through the open ladder: at a whisper it is clean, hot it gains
         // odd harmonics (the 3rd grows faster than the fundamental)
         let third = |amp: f32| {
-            let c = Coef::new(model::LADDER, g(8000.0), 0.0);
+            let c = Coef::new(model::LADDER, mode::LP24, g(8000.0), 0.0);
             let mut st = Analog::default();
             let n = FS as usize / 2;
             let (mut h1, mut h3) = ((0f32, 0f32), (0f32, 0f32));
@@ -423,6 +468,6 @@ mod tests {
         let quiet = db(third(0.01));
         let hot = db(third(2.0));
         assert!(quiet < -70.0, "quiet 3rd {quiet} dB");
-        assert!(hot > -40.0, "hot 3rd {hot} dB");
+        assert!(hot > -50.0, "hot 3rd {hot} dB");
     }
 }

@@ -11,10 +11,11 @@ import { pFmt, pNorm, pVal } from '../lib/presets';
 import { clampSynth, filterDb, synthParam, synthValue, withSynthParam, withSynthPreset } from '../lib/synth';
 import { autoDisplay, autoTweak, autoWheel, isAutomated, isOverridden, paramMenu, type Tweak } from '../state/automation';
 import { commit, Gesture } from '../state/edit';
-import { chanById, chanOp } from '../state/pattern';
+import { audition, chanById, chanOp } from '../state/pattern';
 import { S } from '../state/store';
-import { openMenu, say, type MenuItem } from '../state/ui';
+import { say } from '../state/ui';
 import { Knob, Segmented } from '../ui/Knob';
+import { SynthBrowser } from './SynthBrowser';
 import { rgba, T, themeVersion } from '../ui/theme';
 
 type SynthCh = Channel & { kind: 'synth' };
@@ -70,20 +71,20 @@ function Panel(props: { cat: SynthCatalog; c: Channel }) {
     const i = list().findIndex(p => p.name === presetName());
     load(list()[(i + d + list().length) % list().length].name);
   };
-  const pick = (x: number, y: number) => {
-    const items: MenuItem[] = [{ t: 'title', label: t('b.sp.presets') }];
-    for (const g of props.cat.categories) {
-      const ps = props.cat.presets.filter(p => p.category === g);
-      if (ps.length) items.push({ t: 'sub', label: tName(g), items: ps.map(p => ({ t: 'item', label: tName(p.name), kbd: p.name === presetName() ? '●' : '', act: () => load(p.name) }) as MenuItem) });
-    }
-    openMenu(x, y, items, 360);
+  // the browser loads as you click or step, and plays a short note so each sound is heard
+  // (when the app's note audition is on; basses an octave and a half lower)
+  const [browsing, setBrowsing] = createSignal(false);
+  const browseLoad = (name: string) => {
+    load(name);
+    const c = props.cat.presets.find(p => p.name === name)?.category;
+    audition(ch().id, c === '808' || c === 'Bas' ? 48 : 60, 0.8);
   };
   return (
     <div class="syn">
       <div class="syn-top">
         <div class="syn-preset">
           <button class="arrow" title={t('b.sp.prev')} onClick={() => step(-1)}>‹</button>
-          <button class="name" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); pick(r.left, r.bottom + 4); }} title={t('b.sp.choose')}>
+          <button class={['name', { open: browsing() }]} onClick={() => setBrowsing(!browsing())} title={t('b.sp.choose')} aria-expanded={browsing() ? "true" : "false"}>
             <span class="ell">{presetName() ? tName(presetName()!) : t('b.sp.custom')}</span>
             <span class="cat">{tName(list().find(p => p.name === presetName())?.category ?? '') || t('b.sp.edited')}</span>
           </button>
@@ -91,7 +92,7 @@ function Panel(props: { cat: SynthCatalog; c: Channel }) {
         </div>
         <div class="syn-tabs">
           <For each={[['osc', 'OSC'], ['mod', 'MOD'], ['fx', 'FX']] as [Tab, string][]}>{([id, l]) =>
-            <button class={{ on: lastTab() === id }} onClick={() => setLastTab(id)}>{l}</button>}</For>
+            <button class={{ on: lastTab() === id && !browsing() }} onClick={() => { setLastTab(id); setBrowsing(false); }}>{l}</button>}</For>
         </div>
         <div class="syn-voice">
           <Choice ctx={ctx} id="v_mode" />
@@ -99,10 +100,12 @@ function Panel(props: { cat: SynthCatalog; c: Channel }) {
           <K ctx={ctx} id="fx_out" label={t('b.sp.output')} />
         </div>
       </div>
-      <Macros ctx={ctx} />
-      <Show when={lastTab() === 'osc'}><OscTab ctx={ctx} /></Show>
-      <Show when={lastTab() === 'mod'}><ModTab ctx={ctx} /></Show>
-      <Show when={lastTab() === 'fx'}><FxTab ctx={ctx} /></Show>
+      <Show when={!browsing()} fallback={<SynthBrowser cat={props.cat} current={presetName()} load={browseLoad} close={() => setBrowsing(false)} />}>
+        <Macros ctx={ctx} />
+        <Show when={lastTab() === 'osc'}><OscTab ctx={ctx} /></Show>
+        <Show when={lastTab() === 'mod'}><ModTab ctx={ctx} /></Show>
+        <Show when={lastTab() === 'fx'}><FxTab ctx={ctx} /></Show>
+      </Show>
     </div>
   );
 }
@@ -196,7 +199,10 @@ function FxTab(props: { ctx: Ctx }) {
   return (
     <div class="syn-grid fx">
       <Card title="Drive" color={C_FX}><div class="syn-row"><K ctx={c} id="fx_drive" label={t('b.sp.overdrive')} color={C_FX} size="md" /></div></Card>
-      <Card title="Chorus" color={C_FX}><div class="syn-row"><K ctx={c} id="fx_chorus" label={t('b.sp.amount')} color={C_FX} size="md" /></div></Card>
+      <Card title="Chorus" color={C_FX}>
+        <div class="syn-row"><K ctx={c} id="fx_chorus" label={t('b.sp.amount')} color={C_FX} size="md" /></div>
+        <Choice ctx={c} id="fx_cmode" title={t('b.sp.chorusHint')} />
+      </Card>
       <Card title="Delay" color={C_FX}>
         <div class="syn-row"><K ctx={c} id="fx_delay" label={t('b.sp.amount')} color={C_FX} size="md" /><K ctx={c} id="fx_dfb" label={t('b.sp.feedback')} color={C_FX} /></div>
         <Choice ctx={c} id="fx_dtime" />

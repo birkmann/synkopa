@@ -73,3 +73,18 @@ describe('filter response (the panel plot)', () => {
     expect(at(MODEL.clean, 1, 0, 400, 400)).toBeCloseTo(-3, 0);
   });
 });
+
+describe('preset browser search', () => {
+  it('finds by name, category and filter model, best match first', async () => {
+    const { searchPresets, presetModel } = await import('../views/SynthBrowser');
+    const names = (q: string) => searchPresets(cat, cat.presets, q).map(p => p.name);
+    expect(names('ladder')).toEqual(expect.arrayContaining(['Ladder Bass', 'Ladder Lead', 'Melodic Bass']));
+    expect(names('ladder')[0]).toMatch(/^Ladder/); // a name match ranks above a model match
+    expect(names('pad analog')).toContain('Analog Pad');
+    expect(names('pad analog')).not.toContain('Pad Warm'); // every word must match
+    expect(names('bass mono').every(n => cat.presets.find(p => p.name === n)!.params.v_mode !== 0)).toBe(true);
+    expect(names('zzz')).toEqual([]);
+    expect(presetModel(cat, cat.presets.find(p => p.name === 'Analog Pad')!)).toBe('Cascade');
+    expect(presetModel(cat, cat.presets.find(p => p.name === 'Pad Warm')!)).toBeNull();
+  });
+});

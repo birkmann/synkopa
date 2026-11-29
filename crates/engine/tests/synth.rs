@@ -753,3 +753,38 @@ fn analog_models_play_every_mode_cleanly_under_heavy_modulation() {
         }
     }
 }
+
+#[test]
+fn chorus_types_widen_the_sound_and_switch_without_clicks() {
+    let sr = SR as f32;
+    let mut p = params::defaults();
+    p[ix::O1_WAVE] = tables::SAW as f32;
+    p[ix::FLT_CUTOFF] = 3000.0;
+    p[ix::FX_CHORUS] = 60.0;
+    let side = |l: &[f32], r: &[f32]| {
+        let (s, m): (f64, f64) =
+            l.iter().zip(r).fold((0.0, 0.0), |(s, m), (a, b)| (s + ((a - b) as f64).powi(2), m + ((a + b) as f64).powi(2)));
+        10.0 * (s / m).log10()
+    };
+    for mode in 0..3 {
+        p[ix::FX_CMODE] = mode as f32;
+        let (l, r) = note_of(&p, 1, 57, 1.0);
+        let w = side(&l[4800..], &r[4800..]);
+        assert!(w > -20.0, "chorus type {mode} is stereo: side/mid {w:.1} dB");
+    }
+    // switching types on a held chord crossfades
+    p[ix::FX_CMODE] = 0.0;
+    let mut s = SynthInst::new(1, p, sr);
+    for k in [48, 55, 60, 64] {
+        s.note(0, (2.0 * sr) as u32, k, 0.8, Dest::Click);
+    }
+    let (mut l, mut r) = lab::run(&mut s, 0.6, sr);
+    for mode in [1.0, 2.0, 0.0] {
+        p[ix::FX_CMODE] = mode;
+        s.set_patch(&p);
+        let (a, b) = lab::run(&mut s, 0.4, sr);
+        l.extend(a);
+        r.extend(b);
+    }
+    assert_eq!(clicks(&l, &r), 0);
+}

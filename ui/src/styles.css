@@ -1417,6 +1417,23 @@ select option { background: var(--bg4); color: var(--fg); }
 .syn-preset .arrow { width: 24px; height: 30px; border: 1px solid var(--line2); border-radius: 5px; background: var(--bg1); color: var(--fg2); cursor: pointer; font-size: 14px; }
 .syn-preset .name { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 210px; height: 30px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 5px; background: var(--viz); color: var(--fg-hi); font: 600 12.5px var(--sans); cursor: pointer; text-align: left; line-height: 1.1; }
 .syn-preset .name .cat { font: 500 10px var(--mono); color: #a78bfa; text-transform: uppercase; letter-spacing: .06em; }
+.syn-preset .name.open { border-color: #a78bfa; }
+.synb { display: flex; flex-direction: column; min-height: 0; height: 560px; }
+.synb-hd { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line2); }
+.synb-hd .fxp-search { max-width: 420px; height: 30px; }
+.synb-keys { flex: 1; font: 500 11px var(--sans); color: var(--fg5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.synb-keys kbd { margin-left: 6px; }
+.synb-body { flex: 1; display: flex; min-height: 0; }
+.synb-list { flex: 1; overflow: auto; padding: 6px 8px; }
+.synb-row { position: relative; display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 36px 0 10px; border-radius: 5px; cursor: pointer; color: var(--fg2); font: 500 13px var(--sans); }
+.synb-row:hover { background: var(--line2); color: var(--fg-hi); }
+.synb-row.on { background: var(--sel-bg); color: var(--fg-hi); box-shadow: inset 2px 0 0 #a78bfa; }
+.synb-row .nm { flex: 1; min-width: 0; }
+.synb-row .tags { display: flex; gap: 4px; flex: none; }
+.synb-row .tag { padding: 1px 6px; border-radius: 4px; background: var(--line2); color: var(--fg4); font: 500 10px var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.synb-row .tag.cat { color: #a78bfa; }
+.synb-row .fxp-star { top: 5px; right: 6px; }
+.synb-row:hover .fxp-star, .synb-row.on .fxp-star { opacity: 1; }
 .syn-tabs { display: flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--bg0); }
 .syn-tabs button { min-width: 52px; height: 26px; border: 0; border-radius: 4px; background: transparent; color: var(--fg4); font: 700 11px var(--sans); letter-spacing: .1em; cursor: pointer; }
 .syn-tabs button.on { background: var(--bg6); color: var(--fg-hi); box-shadow: inset 0 -2px 0 #a78bfa; }

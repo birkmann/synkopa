@@ -70,6 +70,7 @@ pub const FILTERS: &[&str] = &["LP 12", "LP 24", "BP", "HP", "Notch"];
 /// Filter models (see `analog`): the linear SVF, then the three saturating analog models.
 pub const MODELS: &[&str] = &["Clean", "Ladder", "Cascade", "Bite"];
 pub const PHASES: &[&str] = &["Reset", "Free"];
+pub const CHORUSES: &[&str] = &["Classic", "Juno", "Ensemble"];
 /// High pass at or below this (its minimum, 20 Hz) is off: the voices' sum is untouched.
 pub const HPF_OFF: f32 = 20.5;
 pub const MODES: &[&str] = &["Poly", "Mono", "Legato"];
@@ -166,6 +167,7 @@ params! {
     V_GLIDE = p("v_glide", "Glide", 0.0, 2000.0, 0.0, "ms", false);
     FX_DRIVE = p("fx_drive", "Drive", 0.0, 100.0, 0.0, "%", false);
     FX_CHORUS = p("fx_chorus", "Chorus", 0.0, 100.0, 0.0, "%", false);
+    FX_CMODE = choice("fx_cmode", "Chorus type", 0.0, CHORUSES);
     FX_DELAY = p("fx_delay", "Delay", 0.0, 100.0, 0.0, "%", false);
     FX_DTIME = choice("fx_dtime", "Delay time", 3.0, DELAY_TIMES);
     FX_DFB = p("fx_dfb", "Feedback", 0.0, 90.0, 35.0, "%", false);

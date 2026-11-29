@@ -43,14 +43,28 @@ notch; key tracking, env and LFO amounts in octaves) in one of four models → a
 run with the drive inside the same 2× oversampler, cutoff up to 0.9·fs. Each tanh is linearised
 around the previous sub-sample (tanh(x) ≈ x·T(x̂), T = tanh(x)/x from a [5/4] Padé, 0.1 %), which
 leaves one linear equation per sample, solved exactly: fixed cost, no iteration, tuned resonance
-at any cutoff. Ladder: four transistor-ladder stages (tanh per node), loop gain 4.2·res, bass
-lost as resonance rises (DC 1/(1+k)). Cascade: four OTA stages (tanh of each stage's input
-difference) with 0.8·k bass compensation and a saturating feedback, so its self-oscillation stays
-in tune (an OTA's own slew lowers the pitch). Bite: a two-pole SVF whose damping 2 − 2.16·res
-is given back by an asymmetric diode-like limiter on the band output (the peak screams, then is
-held). The modes are tap mixes of the ladder stages (Oberheim Xpander style: BP = 4(y2 − 2y3 +
-y4), HP = u − 2y1 + y2, notch = u − 2y1 + 2y2) or the SVF outputs. Self-oscillation at full
-resonance, 110 Hz–7 kHz at 96 kHz: Ladder −18 to 0 cents, Cascade −8 to +4, Bite −4 to +38.
+at any cutoff. **Ladder**: four transistor-ladder stages (tanh per node), loop gain 4.8·res, bass
+lost as resonance rises (DC 1/(1+k)); each stage's rate is scaled by 1/T(y), so saturation shapes
+the stages' gain but never their corner and a driven self-oscillation stays in tune. **Cascade**:
+four clean stages (an OTA's own saturation only slows a stage, i.e. detunes the whistle), the
+feedback through a soft limiter, loop gain 4.6·res and 0.7·k bass make-up in the low-pass modes.
+**Bite**: two one-pole stages with positive feedback of their band (y1 − y2) through an asymmetric
+diode-like clipper (MS-20 style): the clipped feedback screams, and the band has no DC so the low
+end passes at full level; loop gain 2.6·res, the clipper linearised twice per sub-sample, and the
+corner raised 2.5 % past the threshold to cancel the clipped oscillation's flatness. The modes are
+tap mixes of the stages (Oberheim Xpander style: BP = 4(y2 − 2y3 + y4), HP = u − 2y1 + y2, notch
+= u − 2y1 + 2y2; Bite: 2·band, the same HP/notch taps). Self-oscillation at full resonance,
+110 Hz–7 kHz at 96 kHz: Ladder −40 to +33 cents, Cascade 0 to +19, Bite −18 to 0.
+
+**Matched to Diva.** u-he publishes resonance sweeps of Diva's filters (a saw at 46 Hz, 100 %
+resonance, cutoff swept down and back up). `synth_lab sweep DIR` renders the same test, and the
+level of the resonant peak over the fundamental where the peak sits at 400 Hz was matched:
+Ladder +9.0 dB (Diva ladder +9.6), Cascade +6.2 (Diva cascade +6.8), Bite +6.9 (Diva Bite rev 1
++5.9). An audio model's A/B listening of these sweeps judged the earlier, weaker versions as
+"never self-oscillating" (Cascade) and "a glassy whistle, not a scream" (Bite); some of its later
+notes (ours "too loud", "thin at the bottom of the sweep") contradicted the measurements (ours is
+louder at the bottom, its peaks less prominent) and were not followed.
+
 The four-pole models are 12 dB down at the cutoff (the cutoff is where the resonance sings),
 so they read darker than Clean at the same knob. **Analog**: each of the 16 voice slots is a
 *voice card* with fixed offsets seeded by the channel id (osc 1/2 tune ±9 cents, cutoff ±0.3 oct,
@@ -59,7 +73,19 @@ in rotation, so repeated notes move through the cards, and a render repeats exac
 moves each voice's osc 1, osc 2 and cutoff towards a new random target every 0.35 s (τ 0.5 s;
 ±8 cents, ±0.12 oct at 100 %), from its own random stream so patches without drift keep their
 noise. **Phase Free** starts every oscillator, unison copy and the sub at a random phase. The
-summed voices pass a 12 dB Butterworth **HPF** (20 Hz = bypassed) before the effects. Envelopes: exponential (Redmon-style overshoot targets) amp and mod
+summed voices pass a 12 dB Butterworth **HPF** (20 Hz = bypassed) before the effects.
+**Chorus types**: Classic (two voices per side, quadrature), Juno (one voice per side, a 0.6 Hz
+triangle moving the sides in opposite directions around 3.5 ms) and Ensemble (three voices per
+side 120° apart, slow 0.6 Hz + fast 6.1 Hz modulation, string-machine style); a type change
+crossfades the wet signal over 30 ms.
+
+## Preset browser (`ui/src/views/SynthBrowser.tsx`)
+
+Clicking the preset name opens the browser in place of the tabs: search (every word must match
+the name, category, filter model, "analog", "mono"/"poly"; name matches rank first), a category
+rail with counts, Favourites (localStorage `wave.synth.fav`), one row per preset with category,
+filter model and Mono tags. A click loads and plays a preview note (when note audition is on);
+↑↓ load the previous/next row; Enter, a double click or Done closes. Envelopes: exponential (Redmon-style overshoot targets) amp and mod
 ADSRs. Two LFOs (sine/tri/saw/square/S&H, Hz or tempo sync) with **Rise**: each voice fades the
 LFO's depth in over the rise time from its note's start (delayed vibrato; a legato slide keeps
 counting). 8-slot mod matrix (sources: mod env, LFO 1/2, velocity, wheel, random, key,
@@ -115,7 +141,7 @@ note-offs before note-ons at the same sample).
 - Loudness (one 2 s note at velocity 100, C3 for 808/basses, C4 otherwise; trims set by
   measurement): −19 LUFS (808, bass, pads) / −18 LUFS (others) within ±0.1, true peak ≤ −3 dBTP;
   polyphonic presets 12 dB lower (the chord headroom).
-  Factory bank: 58 presets (the 50 before the analog models), reviewed by ear over three rounds (an audio model's listening notes
+  Factory bank: 70 presets (the 50 before the analog models), reviewed by ear over three rounds (an audio model's listening notes
   on rendered demos per category; final round 8.5/10, nothing below 7.5).
   Short, peaky presets (plucks, arps, mallets, FX hits) hit the true-peak ceiling first and
   read lower in LUFS (`synth_lab levels` lists them); integrated loudness of a decaying single
