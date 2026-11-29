@@ -111,7 +111,7 @@ function Body(props: { w: Win; c: Channel }) {
   const setPos = (x: number, y: number) => setWin(v => v && { ...v, x, y });
   const plugin = () => { const x = c(); return x.kind === 'plugin' ? x.plugin : undefined; };
   return (
-    <div class="win chanwin" data-channel-window={c().id} style={{ left: props.w.x + 'px', top: props.w.y + 'px', width: props.w.w + 'px', 'z-index': outerZ(props.w.z) }}
+    <div class="win chanwin" data-channel-window={c().id} style={{ left: props.w.x + 'px', top: props.w.y + 'px', width: props.w.w + 'px', 'max-height': `calc(100vh - ${props.w.y + 8}px)`, 'z-index': outerZ(props.w.z) }}
       ref={captureOn('pointerdown', chanFront)}>
       <div class="winhd" onPointerDown={e => moveWindow(e, () => props.w, setPos)} title={t('b.cw.headTip')}
         onDblClick={e => { if (!(e.target as HTMLElement).closest('button, select, input')) showInsert(chanHeardInsert(c()) ?? 0); }}>
@@ -125,8 +125,10 @@ function Body(props: { w: Win; c: Channel }) {
         <button class="closebtn" title={t('b.cw.close')} onClick={closeChannelWindow}>×</button>
       </div>
       {/* the body behind an error boundary: a failure shows in the window, whose title bar still moves and closes it */}
+      {/* on a screen too short for the whole window, the body scrolls under a title bar that stays put */}
+      <div class="chbody">
       <PanelBoundary name={t('d.ui.pn.chan')}>
-        <Show when={c().kind === 'synth'}><SynthPanel c={c()} /></Show>
+        <Show when={c().kind === 'synth'}><SynthPanel c={c()} side={<><ChannelLevelKnobs channel={c()} /><ChannelRootKnob channel={c()} /></>} /></Show>
         <Show when={c().kind === 'keys' && c()}>{k => <KeysPanel c={k() as Extract<Channel, { kind: 'keys' }>} />}</Show>
         <Show when={c().kind === 'musicbox' && c()}>{k => <MusicBoxPanel c={k() as Extract<Channel, { kind: 'musicbox' }>} />}</Show>
         {/* keyed by the plugin class: a replaced instrument gets a fresh list, an edit elsewhere keeps its editor open */}
@@ -134,8 +136,9 @@ function Body(props: { w: Win; c: Channel }) {
           {_cid => <PluginBody id={c().id} plugin={plugin()} instrument />}
         </Show>
         {/* Synkopa Instruments puts the channel's level and pan beside its own knobs */}
-        <Show when={c().kind !== 'keys'}>
-          <div class="chknobs"><ChannelLevelKnobs channel={c()} /><Show when={c().kind === 'synth'}><ChannelRootKnob channel={c()} /></Show></div>
+        {/* the synth draws these in its own knob strip */}
+        <Show when={c().kind !== 'keys' && c().kind !== 'synth'}>
+          <div class="chknobs"><ChannelLevelKnobs channel={c()} /></div>
         </Show>
         <Show when={c().kind !== 'synth'}>
           <Show when={c().kind === 'keys'} fallback={
@@ -148,6 +151,7 @@ function Body(props: { w: Win; c: Channel }) {
           </Show>
         </Show>
       </PanelBoundary>
+      </div>
     </div>
   );
 }

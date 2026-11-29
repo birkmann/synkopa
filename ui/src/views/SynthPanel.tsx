@@ -39,16 +39,17 @@ const C_OSC = '#a78bfa', C_FLT = '#f59e0b', C_ENV = '#34d399', C_LFO = '#60a5fa'
 type Tab = 'osc' | 'mod' | 'fx';
 const [lastTab, setLastTab] = createSignal<Tab>('osc');
 
-export function SynthPanel(props: { c: Channel }) {
+/** `side`: the channel's own knobs (level, pan, root), drawn in the synth's knob strip. */
+export function SynthPanel(props: { c: Channel; side?: JSX.Element }) {
   const cat = () => S.catalog?.synth as SynthCatalog | undefined;
   return (
     <Show when={cat()} fallback={<div class="note" style={{ padding: '14px' }}>{t('b.sp.unavailable')}</div>}>
-      {c => <Panel cat={c()} c={props.c} />}
+      {c => <Panel cat={c()} c={props.c} side={props.side} />}
     </Show>
   );
 }
 
-function Panel(props: { cat: SynthCatalog; c: Channel }) {
+function Panel(props: { cat: SynthCatalog; c: Channel; side?: JSX.Element }) {
   const ch = () => (chanById(props.c.id) ?? props.c) as SynthCh;
   const target = (id: string) => ({ kind: 'synth' as const, chanId: ch().id, param: id });
   const v = (id: string) => autoDisplay(target(id)) ?? synthValue(props.cat, ch().synth, id);
@@ -96,12 +97,18 @@ function Panel(props: { cat: SynthCatalog; c: Channel }) {
         </div>
         <div class="syn-voice">
           <Choice ctx={ctx} id="v_mode" />
+        </div>
+      </div>
+      {/* one strip for every knob that is not part of the sound's design: macros, voice, the channel's level */}
+      <div class="syn-strip">
+        <Macros ctx={ctx} />
+        <div class="syn-sgrp push">
           <K ctx={ctx} id="v_glide" label="Glide" />
           <K ctx={ctx} id="fx_out" label={t('b.sp.output')} />
         </div>
+        <Show when={props.side}><div class="syn-sgrp">{props.side}</div></Show>
       </div>
       <Show when={!browsing()} fallback={<SynthBrowser cat={props.cat} current={presetName()} load={browseLoad} close={() => setBrowsing(false)} />}>
-        <Macros ctx={ctx} />
         <Show when={lastTab() === 'osc'}><OscTab ctx={ctx} /></Show>
         <Show when={lastTab() === 'mod'}><ModTab ctx={ctx} /></Show>
         <Show when={lastTab() === 'fx'}><FxTab ctx={ctx} /></Show>
@@ -215,7 +222,7 @@ function FxTab(props: { ctx: Ctx }) {
 function Osc(props: { ctx: Ctx; n: 1 | 2 }) {
   const c = props.ctx, p = 'o' + props.n + '_';
   return (
-    <Card title={t('b.sp.osc', { n: props.n })} color={C_OSC} class={'osc' + props.n} head={<Choice ctx={c} id={p + 'wave'} bare />}
+    <Card title={t('b.sp.osc', { n: props.n })} color={C_OSC} class={'osc' + props.n} head={<><Choice ctx={c} id={p + 'wave'} bare /><Choice ctx={c} id={p + 'warp'} select /></>}
       dim={c.v(p + 'level') <= 0}>
       <Plot draw={(g, w, h) => drawOsc(g, w, h, c, props.n)}
         deps={() => [c.v(p + 'wave'), c.v(p + 'shape'), c.v(p + 'level'), c.v(p + 'warp'), c.v(p + 'wamt'), c.v('o1_coarse'), c.v('o2_coarse'), c.v('o2_fine'), c.v('o1_wave'), c.v('o2_wave'), c.v('uni_voices'), c.v('uni_detune')]} />
@@ -224,9 +231,6 @@ function Osc(props: { ctx: Ctx; n: 1 | 2 }) {
         <K ctx={c} id={p + 'shape'} label={c.v(p + 'wave') >= WT_FIRST ? t('b.sp.position') : t('b.sp.shape')} color={C_OSC} />
         <K ctx={c} id={p + 'coarse'} label={t('b.sp.coarse')} color={C_OSC} />
         <Show when={props.n === 2}><K ctx={c} id="o2_fine" label="Fine" color={C_OSC} /></Show>
-      </div>
-      <div class="syn-row syn-warp">
-        <Choice ctx={c} id={p + 'warp'} select />
         <div class={{ 'syn-off': c.v(p + 'warp') === 0 }} title={c.v(p + 'warp') === 0 ? t('b.sp.warpOff') : undefined}>
           <K ctx={c} id={p + 'wamt'} label={t('b.sp.warp')} color={C_OSC} />
         </div>

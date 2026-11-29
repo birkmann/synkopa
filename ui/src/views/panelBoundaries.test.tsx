@@ -343,7 +343,7 @@ describe('windows', () => {
       open: () => { if (!cw.chanWin()) cw.toggleChannelWindow(synth().id, true); },
       cause: { make: () => engineSends(p => { for (const c of p.channels!) if (c.kind === 'synth') (c.synth as { params: unknown }).params = null; }), undo: engineFixed },
       where: '.chanwin', frame: '.chanwin .winhd .closebtn', text: 'Channel window stopped because of an error',
-      ok: () => { expect(document.querySelector('.chanwin .chknobs')).not.toBeNull(); },
+      ok: () => { expect(document.querySelector('.chanwin .syn-strip .knob')).not.toBeNull(); expect(document.querySelector('.chanwin .chknobs')).toBeNull(); },
     });
     cw.closeChannelWindow(); settle();
   });
