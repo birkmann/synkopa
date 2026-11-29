@@ -9,8 +9,7 @@ test.describe('Transport', () => {
       return mock.programVolume();
     });
     const from = await centre(knob);
-    // 150 px is the whole travel: 30 px up = +20 % (whole-pixel steps: the pointer is locked, and
-    // a locked pointer reports its movement in whole pixels)
+    // 150 px is the whole travel: 30 px up = +20 %
     await drag(app, from, { x: from.x, y: from.y - 30 }, { steps: 6 });
     await expect.poll(current).toBeCloseTo(VOL_UNITY + 0.2, 5);
     await drag(app, from, { x: from.x, y: from.y + 60 }, { steps: 6 });

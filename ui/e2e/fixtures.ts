@@ -36,6 +36,10 @@ export const test = base.extend<{ app: Page }>({
   app: async ({ page }, use) => {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
+    // Knob drags lock the pointer. Under the lock a headless browser's synthetic mouse moves report
+    // unreliable movementY (whole pixels locally, dropped moves on CI's Linux), so the journeys drive
+    // the unlocked drag; the locked path is covered by the unit tests (ui/Knob.test.tsx).
+    await page.addInitScript(() => { delete (Element.prototype as { requestPointerLock?: unknown }).requestPointerLock; });
     await page.goto('/');
     // a fresh profile is offered the demo project; the journeys keep the sketch the mock starts with
     const welcome = page.getByRole('dialog', { name: 'Welcome to Synkopa' });
