@@ -1422,9 +1422,9 @@ select option { background: var(--bg4); color: var(--fg); }
 .syn-tabs button.on { background: var(--bg6); color: var(--fg-hi); box-shadow: inset 0 -2px 0 #a78bfa; }
 .syn-voice { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .syn-grid { display: grid; gap: 8px; padding: 10px; }
-.syn-grid.osc { grid-template-columns: 1fr 1fr 0.7fr; grid-template-areas: "o1 o2 sub" "flt flt uni" "amp amp uni"; }
+.syn-grid.osc { grid-template-columns: 1fr 1fr 0.7fr; grid-template-areas: "o1 o2 sub" "flt flt uni" "amp amp ana"; }
 .syn-grid.osc .osc1 { grid-area: o1; } .syn-grid.osc .osc2 { grid-area: o2; } .syn-grid.osc .sub { grid-area: sub; }
-.syn-grid.osc .flt { grid-area: flt; } .syn-grid.osc .uni { grid-area: uni; } .syn-grid.osc .amp { grid-area: amp; }
+.syn-grid.osc .flt { grid-area: flt; } .syn-grid.osc .uni { grid-area: uni; } .syn-grid.osc .amp { grid-area: amp; } .syn-grid.osc .ana { grid-area: ana; }
 .syn-grid.mod { grid-template-columns: 1.2fr 1fr 1fr; }
 .syn-grid.mod .matrix { grid-column: 1 / -1; }
 .syn-grid.fx { grid-template-columns: repeat(4, 1fr); }

@@ -184,7 +184,7 @@ fn the_catalog_lists_sections_and_complete_presets() {
     let ids: Vec<&str> = cat.synth.sections.iter().map(|s| s.id).collect();
     assert_eq!(
         ids,
-        ["osc1", "osc2", "subnoise", "unison", "filter", "ampenv", "modenv", "lfo1", "lfo2", "matrix", "voice", "fx", "macros"]
+        ["osc1", "osc2", "subnoise", "unison", "analog", "filter", "ampenv", "modenv", "lfo1", "lfo2", "matrix", "voice", "fx", "macros"]
     );
     assert!(cat.synth.presets.len() >= 30);
     let mut names: Vec<&str> = cat.synth.presets.iter().map(|p| p.name).collect();
@@ -254,6 +254,11 @@ fn stealing_retriggering_legato_and_preset_changes_do_not_click() {
         "Lead Sync",
         "EP FM",
         "Pad Motion",
+        "Ladder Bass",
+        "Melodic Bass",
+        "Bite Lead",
+        "Analog Pad",
+        "Analog Keys",
     ] {
         let i = all.iter().position(|p| p.name == name).unwrap();
         let (p, next) = (&all[i], &all[(i + 1) % all.len()]);
@@ -582,5 +587,169 @@ fn every_legacy_name_points_at_a_preset() {
     for (old, new) in presets::LEGACY_NAMES {
         assert!(presets::all().iter().any(|p| p.name == *new), "{old} → {new}");
         assert!(!presets::all().iter().any(|p| p.name == *old), "{old} is still a preset name");
+    }
+}
+
+/// One note of `patch` alone on instance `chan`, `secs` long.
+fn note_of(patch: &params::Patch, chan: Id, key: u8, secs: f32) -> (Vec<f32>, Vec<f32>) {
+    let sr = SR as f32;
+    let mut s = SynthInst::new(chan, *patch, sr);
+    s.note(0, (secs * sr) as u32, key, 0.8, Dest::Click);
+    lab::run(&mut s, secs + 0.3, sr)
+}
+
+/// Frequency of `x` over `[a, b)` seconds by rising zero crossings.
+fn pitch(x: &[f32], a: f32, b: f32) -> f32 {
+    let (a, b) = ((a * SR as f32) as usize, (b * SR as f32) as usize);
+    let (mut first, mut last, mut n) = (0usize, 0usize, 0usize);
+    for i in a + 1..b {
+        if x[i - 1] <= 0.0 && x[i] > 0.0 {
+            if n == 0 {
+                first = i;
+            }
+            last = i;
+            n += 1;
+        }
+    }
+    (n - 1) as f32 * SR as f32 / (last - first) as f32
+}
+
+fn sine_patch() -> params::Patch {
+    let mut p = params::defaults();
+    p[ix::O1_WAVE] = tables::SINE as f32;
+    p[ix::FLT_CUTOFF] = 20000.0;
+    p
+}
+
+#[test]
+fn analog_character_is_off_by_default_and_every_render_repeats() {
+    let d = params::defaults();
+    assert_eq!(d[ix::FLT_MODEL], 0.0);
+    assert_eq!(d[ix::AN_DRIFT], 0.0);
+    assert_eq!(d[ix::AN_VAR], 0.0);
+    assert_eq!(d[ix::AN_PHASE], 0.0);
+    assert!(d[ix::FLT_HPF] <= params::HPF_OFF);
+    // drift, variance, free phase and an analog model: the same channel renders the same twice
+    for name in ["Analog Pad", "Ladder Bass", "Bite Lead"] {
+        let p = presets::by_name(name).unwrap();
+        let k = p.probe_key();
+        let mut a = SynthInst::new(3, p.patch, SR as f32);
+        let mut b = SynthInst::new(3, p.patch, SR as f32);
+        for s in [&mut a, &mut b] {
+            for n in 0..4u32 {
+                s.note(n * 6000, 20000, k + 3 * n as u8, 0.8, Dest::Click);
+            }
+        }
+        assert_eq!(lab::run(&mut a, 1.5, SR as f32), lab::run(&mut b, 1.5, SR as f32), "{name}");
+    }
+}
+
+#[test]
+fn drift_wanders_slowly_within_a_few_cents() {
+    let mut p = sine_patch();
+    p[ix::V_MODE] = 1.0;
+    let (still, _) = note_of(&p, 1, 69, 4.0);
+    p[ix::AN_DRIFT] = 100.0;
+    let (moving, _) = note_of(&p, 1, 69, 4.0);
+    let cents = |f: f32| 1200.0 * (f / 440.0).log2();
+    let flat: Vec<f32> = (0..8).map(|i| cents(pitch(&still, 0.2 + 0.45 * i as f32, 0.6 + 0.45 * i as f32))).collect();
+    let wander: Vec<f32> = (0..8).map(|i| cents(pitch(&moving, 0.2 + 0.45 * i as f32, 0.6 + 0.45 * i as f32))).collect();
+    assert!(flat.iter().all(|c| c.abs() < 0.5), "no drift: {flat:?}");
+    let (lo, hi) = wander.iter().fold((f32::MAX, f32::MIN), |(a, b), &c| (a.min(c), b.max(c)));
+    assert!(hi - lo > 1.0, "drift moves the pitch: {wander:?}");
+    assert!(lo > -9.0 && hi < 9.0, "drift stays within ±9 cents: {wander:?}");
+}
+
+#[test]
+fn variance_gives_each_voice_card_its_own_tuning() {
+    // the same key struck repeatedly rotates through the voice cards
+    let mut p = sine_patch();
+    p[ix::AN_VAR] = 100.0;
+    let sr = SR as f32;
+    let tunings = |p: &params::Patch| {
+        let mut s = SynthInst::new(5, *p, sr);
+        for n in 0..6u32 {
+            s.note((n as f32 * 0.5 * sr) as u32, (0.4 * sr) as u32, 69, 0.8, Dest::Click);
+        }
+        let (l, _) = lab::run(&mut s, 3.2, sr);
+        (0..6).map(|n| 1200.0 * (pitch(&l, 0.5 * n as f32 + 0.05, 0.5 * n as f32 + 0.35) / 440.0).log2()).collect::<Vec<f32>>()
+    };
+    let spread = tunings(&p);
+    let (lo, hi) = spread.iter().fold((f32::MAX, f32::MIN), |(a, b), &c| (a.min(c), b.max(c)));
+    assert!(hi - lo > 2.0, "voices differ: {spread:?}");
+    assert!(lo > -10.0 && hi < 10.0, "within ±9 cents: {spread:?}");
+    // and it is the same every time (cards are fixed per channel)
+    assert_eq!(spread, tunings(&p));
+    p[ix::AN_VAR] = 0.0;
+    assert!(tunings(&p).iter().all(|c| c.abs() < 0.5));
+}
+
+#[test]
+fn free_phase_starts_each_note_somewhere_else() {
+    let mut p = params::defaults();
+    p[ix::O1_WAVE] = tables::SAW as f32;
+    let first = |p: &params::Patch| {
+        let sr = SR as f32;
+        let mut s = SynthInst::new(1, *p, sr);
+        s.note(0, 2400, 60, 0.8, Dest::Click);
+        s.note(9600, 2400, 60, 0.8, Dest::Click);
+        let (l, _) = lab::run(&mut s, 0.5, sr);
+        (l[200..600].to_vec(), l[9800..10200].to_vec())
+    };
+    let (a, b) = first(&p);
+    assert!(residual_db(&a, &b) < -40.0, "reset: both notes start alike");
+    p[ix::AN_PHASE] = 1.0;
+    let (a, b) = first(&p);
+    assert!(residual_db(&a, &b) > -10.0, "free: they start at different points");
+}
+
+#[test]
+fn the_high_pass_thins_the_bass_and_is_off_at_its_minimum() {
+    let mut p = params::defaults();
+    p[ix::O1_WAVE] = tables::SAW as f32;
+    let (base, _) = note_of(&p, 1, 36, 0.8);
+    p[ix::FLT_HPF] = 20.0;
+    assert_eq!(note_of(&p, 1, 36, 0.8).0, base, "20 Hz is off");
+    p[ix::FLT_HPF] = 400.0;
+    let (thin, _) = note_of(&p, 1, 36, 0.8);
+    let e = |x: &[f32]| x.iter().map(|v| (*v as f64).powi(2)).sum::<f64>();
+    assert!(e(&thin) < e(&base) * 0.5, "a 400 Hz high pass takes most of a C2 saw");
+}
+
+#[test]
+fn analog_models_play_every_mode_cleanly_under_heavy_modulation() {
+    let sr = SR as f32;
+    let ms = |x: f32| (x * sr / 1000.0) as u32;
+    for model in 1..=3 {
+        for mode in 0..5 {
+            let mut p = params::defaults();
+            p[ix::O1_WAVE] = tables::SAW as f32;
+            p[ix::O2_WAVE] = tables::SQUARE as f32;
+            p[ix::O2_LEVEL] = 60.0;
+            p[ix::FLT_MODEL] = model as f32;
+            p[ix::FLT_TYPE] = mode as f32;
+            p[ix::FLT_CUTOFF] = 800.0;
+            p[ix::FLT_RES] = 90.0;
+            p[ix::FLT_DRIVE] = 50.0;
+            p[ix::FLT_ENV] = 6.0;
+            p[ix::AN_DRIFT] = 100.0;
+            p[ix::AN_VAR] = 100.0;
+            p[ix::AN_PHASE] = 1.0;
+            p[ix::MOD_D] = 120.0;
+            // LFO 1 sweeping the cutoff over ±4 octaves at 8 Hz, resonance on the mod wheel
+            p[ix::L1_RATE] = 8.0;
+            p[ix::M1_SRC] = 2.0;
+            p[ix::M1_DST] = 7.0;
+            p[ix::M1_AMT] = 50.0;
+            let mut s = SynthInst::new(1, p, sr);
+            for n in 0..20u32 {
+                s.note(ms(40.0 * n as f32), ms(300.0), (36 + 3 * n) as u8, 0.9, Dest::Click);
+            }
+            let (l, r) = lab::run(&mut s, 1.5, sr);
+            assert!(l.iter().chain(&r).all(|v| v.is_finite()), "model {model} mode {mode}: not finite");
+            let pk = peak(&l).max(peak(&r));
+            assert!(pk < 8.0, "model {model} mode {mode}: peak {pk}");
+            assert!(pk > 1e-3, "model {model} mode {mode}: silent");
+        }
     }
 }

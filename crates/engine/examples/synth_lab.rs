@@ -5,6 +5,8 @@
 //!   cargo run --release -p wave-engine --example synth_lab -- clicks
 //!   cargo run --release -p wave-engine --example synth_lab -- cpu
 //!   cargo run --release -p wave-engine --example synth_lab -- demos <dir>
+//!   cargo run --release -p wave-engine --example synth_lab -- filters
+//!   cargo run --release -p wave-engine --example synth_lab -- analog <dir>
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -27,7 +29,9 @@ fn main() {
         "cpu" => cpu(),
         "clickdbg" => clickdbg(&args[1]),
         "demos" => demos(Path::new(args.get(1).map(String::as_str).unwrap_or("synth_demos"))),
-        _ => eprintln!("usage: synth_lab alias|levels|clicks|cpu|demos <dir>"),
+        "filters" => filters(),
+        "analog" => analog(Path::new(args.get(1).map(String::as_str).unwrap_or("synth_analog"))),
+        _ => eprintln!("usage: synth_lab alias|filters|levels|clicks|cpu|demos <dir>|analog <dir>"),
     }
 }
 
@@ -246,9 +250,21 @@ fn clicks() {
 }
 
 fn cpu() {
+    for (model, name) in [(0.0, "Clean"), (1.0, "Ladder"), (2.0, "Cascade"), (3.0, "Bite")] {
+        let mut patch = lab::heaviest_patch();
+        patch[ix::FLT_MODEL] = model;
+        if model > 0.0 {
+            patch[ix::AN_DRIFT] = 50.0;
+            patch[ix::AN_VAR] = 50.0;
+        }
+        cpu_run(patch, name);
+    }
+}
+
+fn cpu_run(patch: Patch, name: &str) {
     let block = 64usize;
     let secs = 10.0;
-    let mut s = lab::heaviest_instance(SR, secs);
+    let mut s = lab::heaviest_instance_with(patch, SR, secs);
     let (mut l, mut r) = (vec![0f32; block], vec![0f32; block]);
     let blocks = (secs * SR) as usize / block;
     let mut worst = 0f64;
@@ -269,7 +285,9 @@ fn cpu() {
     times.sort_by(|a, b| a.total_cmp(b));
     let budget = block as f64 / SR as f64 * 1e6;
     println!("voices sounding: {}", s.active_voices());
-    println!("16 voices × (2 osc × 7 unison), LP24 + drive, all FX, 48 kHz, 64-sample blocks:");
+    println!(
+        "16 voices × (2 osc × 7 unison), LP24 {name} + drive (analog models: drift and variance 50 %), all FX, 48 kHz, 64-sample blocks:"
+    );
     println!("  mean load {:.1} % of one core, median block {:.1} µs, p99 {:.1} µs, worst {:.1} µs (budget {:.0} µs = {:.1} %), worst after the first block {:.1} µs; first blocks µs: {}", total / secs as f64 * 100.0, times[times.len() / 2], times[times.len() * 99 / 100], worst, budget, worst / budget * 100.0, worst_after, first.join(", "));
 }
 
@@ -282,12 +300,16 @@ struct Song {
     hats: bool,
 }
 
-fn synth_chan(id: Id, preset: &str, root: u8) -> Channel {
+fn synth_chan(id: Id, preset: &str, root: u8, overrides: &[(&str, f64)]) -> Channel {
+    let mut synth = wave_engine::poly::preset_state(preset).unwrap();
+    for &(k, v) in overrides {
+        synth.params.insert(k.to_string(), v);
+    }
     Channel {
         id,
         name: preset.into(),
         color: "#9b7cf8".into(),
-        src: ChannelSrc::Synth { synth: wave_engine::poly::preset_state(preset).unwrap() },
+        src: ChannelSrc::Synth { synth },
         vol: VOL_UNITY,
         pan: 0.0,
         mute: false,
@@ -299,11 +321,16 @@ fn synth_chan(id: Id, preset: &str, root: u8) -> Channel {
 }
 
 fn render_song(preset: &str, song: &Song) -> Vec<f32> {
+    render_song_with(preset, song, &[])
+}
+
+/// [`render_song`] with some of the preset's parameters replaced.
+fn render_song_with(preset: &str, song: &Song, overrides: &[(&str, f64)]) -> Vec<f32> {
     let mut p = Project::empty();
     p.inserts[0].fx.clear();
     p.bpm = song.bpm;
     let id = p.alloc_id();
-    p.channels.push(synth_chan(id, preset, 60));
+    p.channels.push(synth_chan(id, preset, 60, overrides));
     let mut notes: Vec<Note> = song
         .notes
         .iter()
@@ -490,6 +517,55 @@ fn write_mp3(dir: &Path, name: &str, x: &[f32]) {
 
 fn slug(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect()
+}
+
+/// Alias SNR (≤ 20 kHz) of one held saw through each filter model, open-ish and resonant with
+/// drive, at C4 / C5 / C6 / C7: what the 2× oversampled models fold back.
+fn filters() {
+    println!("| model | res % | drive % | C4 | C5 | C6 | C7 |");
+    println!("|---|---|---|---|---|---|---|");
+    for (model, name) in [(0.0, "Clean"), (1.0, "Ladder"), (2.0, "Cascade"), (3.0, "Bite")] {
+        for (res, drive) in [(0.0, 0.0), (70.0, 35.0), (95.0, 60.0)] {
+            let mut row = vec![];
+            for k in [60u8, 72, 84, 96] {
+                let mut p = wave_engine::poly::params::defaults();
+                p[ix::O1_WAVE] = tables::SAW as f32;
+                p[ix::O1_LEVEL] = 80.0;
+                p[ix::FLT_MODEL] = model;
+                p[ix::FLT_TYPE] = if model == 3.0 { 0.0 } else { 1.0 };
+                p[ix::FLT_CUTOFF] = 2.0 * mtof(k as f64) as f32;
+                p[ix::FLT_RES] = res;
+                p[ix::FLT_DRIVE] = drive;
+                p[ix::V_MODE] = 1.0;
+                let mut s = SynthInst::new(1, p, SR);
+                s.note(0, (2.0 * SR) as u32, k, 0.8, Dest::Click);
+                let (l, _) = lab::run(&mut s, 2.0, SR);
+                let x = &l[(0.5 * SR) as usize..(1.5 * SR) as usize];
+                row.push(format!("{:.1}", lab::alias_snr(x, mtof(k as f64), SR as f64, 20000.0)));
+            }
+            println!("| {name} | {res} | {drive} | {} |", row.join(" | "));
+        }
+    }
+}
+
+/// The analog presets in their category's phrase, each followed by the same phrase with the
+/// analog character off (Clean filter, no drift or variance, phase reset): an A/B per preset.
+fn analog(dir: &Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    let flat: [(&str, f64); 4] = [("flt_model", 0.0), ("an_drift", 0.0), ("an_var", 0.0), ("an_phase", 0.0)];
+    for p in presets::all().iter().filter(|p| p.patch[ix::FLT_MODEL] != 0.0) {
+        let song = song_for(p.category);
+        let mut out = render_song(p.name, &song);
+        let len = out.len() as f32 / 2.0 / SR;
+        out.extend(std::iter::repeat_n(0.0, (SR * 0.5) as usize * 2));
+        out.extend(render_song_with(p.name, &song, &flat));
+        let pk = out.iter().fold(0f32, |m, v| m.max(v.abs()));
+        if pk > 0.97 {
+            out.iter_mut().for_each(|v| *v *= 0.97 / pk);
+        }
+        println!("{}: analog 0–{len:.1} s, flat from {:.1} s", p.name, len + 0.5);
+        write_mp3(dir, &slug(p.name), &out);
+    }
 }
 
 fn demos(dir: &Path) {

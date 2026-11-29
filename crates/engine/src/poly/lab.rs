@@ -154,7 +154,12 @@ pub fn heaviest_patch() -> Patch {
 
 /// An instance of [`heaviest_patch`] with 16 notes held for `secs`.
 pub fn heaviest_instance(sr: f32, secs: f32) -> SynthInst {
-    let mut s = SynthInst::new(1, heaviest_patch(), sr);
+    heaviest_instance_with(heaviest_patch(), sr, secs)
+}
+
+/// [`heaviest_instance`] playing `patch`.
+pub fn heaviest_instance_with(patch: Patch, sr: f32, secs: f32) -> SynthInst {
+    let mut s = SynthInst::new(1, patch, sr);
     for i in 0..16u32 {
         s.note(0, (secs * sr) as u32, (48 + i * 2) as u8, 0.8, Dest::Click);
     }

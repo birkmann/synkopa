@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { SYNTH_CATALOG as cat } from '../api/synthCatalog';
 import { emptyProject, mockCatalog } from '../api/mockData';
 import { applyPatternOp, PatternOpError } from './pattern';
-import { clampSynth, newSynthChannel, presetState, synthDefaults, synthParam, synthParams, synthValue, withSynthParam, withSynthPreset } from './synth';
+import { clampSynth, filterDb, MODEL, newSynthChannel, presetState, synthDefaults, synthParam, synthParams, synthValue, withSynthParam, withSynthPreset } from './synth';
 
 describe('synth catalog', () => {
   it('has the panel sections in order and complete presets', () => {
-    expect(cat.sections.map(s => s.id)).toEqual(['osc1', 'osc2', 'subnoise', 'unison', 'filter', 'ampenv', 'modenv', 'lfo1', 'lfo2', 'matrix', 'voice', 'fx', 'macros']);
+    expect(cat.sections.map(s => s.id)).toEqual(['osc1', 'osc2', 'subnoise', 'unison', 'analog', 'filter', 'ampenv', 'modenv', 'lfo1', 'lfo2', 'matrix', 'voice', 'fx', 'macros']);
     const n = synthParams(cat).length;
     expect(cat.presets.length).toBeGreaterThanOrEqual(30);
     for (const p of cat.presets) expect(Object.keys(p.params).length).toBe(n);
@@ -49,5 +49,27 @@ describe('synth channels', () => {
     const bad = structuredClone(c);
     if (bad.kind === 'synth') bad.synth.params.nope = 1;
     expect(() => applyPatternOp(p, { op: 'putChannel', channel: bad }, true)).toThrow(PatternOpError);
+  });
+});
+
+describe('filter response (the panel plot)', () => {
+  const at = (model: number, mode: number, res: number, f: number, hpf = 20) => filterDb(model, mode, 1000, res, hpf, f);
+  it('draws each model like the engine: four-pole ladder 12 dB down at the cutoff', () => {
+    expect(at(MODEL.clean, 1, 0, 50)).toBeCloseTo(0, 1);
+    expect(at(MODEL.ladder, 1, 0, 1000)).toBeCloseTo(-12, 0);
+    expect(at(MODEL.ladder, 0, 0, 1000)).toBeCloseTo(-6, 0);
+    // resonance: the ladder loses its bass, the cascade keeps it
+    expect(at(MODEL.ladder, 1, 0.8, 50)).toBeLessThan(-9);
+    expect(Math.abs(at(MODEL.cascade, 1, 0.8, 50))).toBeLessThan(3);
+    // a resonant peak at the cutoff for every model
+    for (const m of [MODEL.ladder, MODEL.cascade, MODEL.bite]) expect(at(m, 1, 0.85, 1000)).toBeGreaterThan(at(m, 1, 0.85, 300));
+    // modes: high pass lets highs through, notch has its hole
+    expect(at(MODEL.bite, 3, 0, 10000)).toBeGreaterThan(-1);
+    expect(at(MODEL.ladder, 4, 0, 1000)).toBeLessThan(-30);
+  });
+  it('multiplies in the high pass, off at 20 Hz', () => {
+    expect(at(MODEL.clean, 1, 0, 50, 20)).toBeCloseTo(at(MODEL.clean, 1, 0, 50), 6);
+    expect(at(MODEL.clean, 1, 0, 50, 400)).toBeLessThan(-25);
+    expect(at(MODEL.clean, 1, 0, 400, 400)).toBeCloseTo(-3, 0);
   });
 });
