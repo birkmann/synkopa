@@ -1872,9 +1872,12 @@ button.chip { color: var(--fg); }
 .seg.patsong > button.pat.on { color: var(--blue-hi); }
 .pkeys .w.on, .pkeys .b.on { background: var(--blue); }
 /* the Channel rack's mute is the same M as on tracks and mixer strips: lit = muted; S (amber) while soloed */
-.mini.m.rkm { width: 18px; height: 16px; flex: none; margin: 0 1px; font-size: 10px; }
-.mini.m.rkm.solo { background: var(--amber); color: var(--on-warm); border-color: transparent; }
-.mini.m.rkm.quiet { opacity: .45; }
+/* the Channel Rack's LED (FL): lit green while the channel plays, dark when it is muted or left out by a solo */
+.rkled { flex: none; width: 16px; height: 22px; margin: 0 1px; padding: 0; border: 0; border-radius: 4px; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.rkled > span { width: 7px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--fg5) 30%, var(--bg1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #000 25%, transparent); transition: background-color .06s, box-shadow .06s; }
+.rkled.on > span { background: var(--green); box-shadow: 0 0 5px color-mix(in srgb, var(--green) 55%, transparent), inset 0 0 0 1px color-mix(in srgb, #fff 18%, transparent); }
+.rkled:hover { background: var(--tone2); }
+.rkled:focus-visible { outline: 1px solid var(--blue); outline-offset: -1px; }
 /* one look for "add": a quiet chip with a plus */
 .linkbtn.add, .smallbtn.addch, .addTrack { display: inline-flex; align-items: center; width: auto; height: 22px; padding: 0 9px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg2); font: 500 11.5px var(--sans); cursor: pointer; }
 .linkbtn.add:hover, .smallbtn.addch:hover, .addTrack:hover { background: color-mix(in srgb, var(--fg) 13%, transparent); color: var(--fg-hi); }
@@ -1888,9 +1891,7 @@ button.chip { color: var(--fg); }
 .lane.dimmed > .body .laneicon, .lane.dimmed > .body .lvol, .lane.dimmed > .body .mini.route, .lane.dimmed > .body .mini.tk { opacity: .4; }
 .strip.dimmed > *:not(.bar) { opacity: 1; }
 .strip.dimmed > *:not(.bar):not(.row) { opacity: .45; }
-.mini.m.on, .lane .mini.m.on, .strip .mini.m.on, .mini.m.rkm.on { background: color-mix(in srgb, var(--red) 34%, var(--bg4)); color: color-mix(in srgb, var(--red) 55%, #fff); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 55%, transparent); }
-/* the rack's idle M is as quiet as the others (an outline), so a lit one stands out */
-.mini.m.rkm:not(.on):not(.solo) { background: transparent; color: var(--fg4); box-shadow: inset 0 0 0 1px var(--line2); }
+.mini.m.on, .lane .mini.m.on, .strip .mini.m.on { background: color-mix(in srgb, var(--red) 34%, var(--bg4)); color: color-mix(in srgb, var(--red) 55%, #fff); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 55%, transparent); }
 
 /* ---- round 10 ---- */
 /* channel / sample windows: the insert picker and the cut group are chips, like Snap in the editors */
@@ -1952,7 +1953,7 @@ button.chip { color: var(--fg); }
 .dialog { border: 0; box-shadow: 0 0 0 1px color-mix(in srgb, #000 22%, transparent), 0 24px 64px var(--shadow), var(--lift); }
 .dialog .sechd { border-top: 0; padding-top: 6px; margin-top: 14px; }
 /* controls: a tone, not an outline */
-.lane .mini.m:not(.on), .lane .mini.s:not(.on), .strip .mini.m:not(.on), .strip .mini.s:not(.on), .mini.m.rkm:not(.on):not(.solo) { background: var(--tone2); box-shadow: none; }
+.lane .mini.m:not(.on), .lane .mini.s:not(.on), .strip .mini.m:not(.on), .strip .mini.s:not(.on) { background: var(--tone2); box-shadow: none; }
 .fxchain .hd .chainbtn { border: 0; height: 20px; padding: 0 8px; border-radius: 5px; background: var(--tone1); color: var(--fg2); }
 .fxchain .hd .chainbtn:hover { background: var(--tone2); }
 .ptools .keybadge { border: 0; background: var(--tone1); }

@@ -78,3 +78,36 @@ test('Channel rack: keyboard shifts wrap inside the selected channel loop', asyn
   await app.keyboard.press(`${MOD}+Shift+ArrowLeft`);
   await expect.poll(() => stepsOf(app, pat.id, hat.id)).toEqual([0, 2]);
 });
+
+test('Channel rack lights (FL): a click turns a channel off, a right-click solos it, another right-click brings all back', async ({ app }) => {
+  await app.getByRole('button', { name: 'Channel rack' }).click();
+  const rack = app.locator('.rackwin');
+  const leds = rack.locator('.rkled');
+  const n = await leds.count();
+  expect(n).toBeGreaterThan(2);
+  const mutes = async () => (await engine(app)).project.channels!.map(c => !!c.mute);
+  await expect(rack.locator('.rkled.on')).toHaveCount(n);
+
+  await leds.nth(0).click();
+  await expect(leds.nth(0)).not.toHaveClass(/\bon\b/);
+  await expect.poll(mutes).toEqual(Array.from({ length: n }, (_, i) => i === 0));
+  await leds.nth(0).click();
+  await expect.poll(mutes).toEqual(Array(n).fill(false));
+
+  // solo: only this light stays on
+  await leds.nth(1).click({ button: 'right' });
+  await expect(rack.locator('.rkled.on')).toHaveCount(1);
+  await expect(leds.nth(1)).toHaveClass(/\bon\b/);
+  await expect.poll(mutes).toEqual(Array.from({ length: n }, (_, i) => i !== 1));
+  // a second sound joins it
+  await leds.nth(2).click();
+  await expect(rack.locator('.rkled.on')).toHaveCount(2);
+  // Ctrl+click solos too; then right-click on the soloed one: everything back on
+  await leds.nth(1).click({ modifiers: ['Control'] });
+  await expect(rack.locator('.rkled.on')).toHaveCount(1);
+  await leds.nth(1).click({ button: 'right' });
+  await expect(rack.locator('.rkled.on')).toHaveCount(n);
+  await expect.poll(mutes).toEqual(Array(n).fill(false));
+  // no context menu came up on the way
+  await expect(app.locator('.ctxmenu')).toHaveCount(0);
+});

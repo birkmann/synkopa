@@ -3,7 +3,7 @@
 // selected band (shape, freq, gain, Q, slope, placement, dynamic). The per-band strips live in eqStrips.tsx.
 import { Show } from 'solid-js';
 import { MAX_BANDS, type BandType, type EqBand, type Fx, type Id, type Op, type Placement } from '../../api/types';
-import { BTYPE_LABEL, BTYPE_ORDER, canBeDynamic, fx2x, handleShown, shapePatch, handleDb, hasGain, isCut, newBand, placeOf, slopeOf, x2f } from '../../lib/eq';
+import { BTYPE_LABEL, BTYPE_ORDER, canBeDynamic, handleShown, shapePatch, handleDb, hasGain, isCut, newBand, placeOf, slopeOf, x2f } from '../../lib/eq';
 import { clamp, dbText, hzText } from '../../lib/format';
 import { t as tr } from '../../lib/i18n';
 import { hzToMidi, noteName } from '../../lib/pitch';
@@ -14,7 +14,7 @@ import { openMenu, say, setU, U, type MenuItem } from '../../state/ui';
 import { dblCheck, fineMul, track } from '../../ui/drag';
 import { NumField, parseNum } from '../../ui/Knob';
 import { bandColor } from './common';
-import { dbY, eqRange, EqViz, PLACE_SHORT, yDb } from './eq';
+import { dbY, EQ_PAD, eqInnerW, eqRange, EqViz, handleX, PLACE_SHORT, yDb } from './eq';
 
 export { BTYPE_LABEL, BTYPE_ORDER };
 const BTYPE_SHORT: Record<BandType, string> = { peak: 'Bell', lowshelf: 'Lo shelf', highshelf: 'Hi shelf', lowcut: 'Lo cut', highcut: 'Hi cut', notch: 'Notch', bandpass: 'BPass', tilt: 'Tilt' };
@@ -79,13 +79,14 @@ const HIT = 11;
 export function eqHit(bands: EqBand[], px: number, py: number, W: number, H: number, sel?: number | null): number {
   const range = eqRange(bands);
   let best = -1, bd = HIT;
-  bands.forEach((b, i) => { if (!handleShown(b, i, sel)) return; const d = Math.hypot(px - fx2x(b.f, W), py - dbY(handleDb(b), H, range)); if (d <= bd) { bd = d; best = i; } });
+  bands.forEach((b, i) => { if (!handleShown(b, i, sel)) return; const d = Math.hypot(px - handleX(b.f, W), py - dbY(handleDb(b), H, range)); if (d <= bd) { bd = d; best = i; } });
   return best;
 }
 
 export function eqPointerDown(e: PointerEvent, cv: HTMLCanvasElement, fxId: Id, viz: EqViz) {
   const ff = findFx(fxId); if (!ff) return;
-  const r = cv.getBoundingClientRect(), W = r.width, H = r.height, px = e.clientX - r.left, py = e.clientY - r.top;
+  // axis px: the graph's side margins (EQ_PAD) are outside 20 Hz to 20 kHz
+  const r = cv.getBoundingClientRect(), W = eqInnerW(r.width), H = r.height, px = e.clientX - r.left - EQ_PAD, py = e.clientY - r.top;
   const bands = ff.f.bands ?? [], range = eqRange(bands);
   const hit = eqHit(bands, px, py, W, H, U.eqSel[fxId]);
   if (e.button === 2) {
@@ -99,13 +100,15 @@ export function eqPointerDown(e: PointerEvent, cv: HTMLCanvasElement, fxId: Id, 
   if (hit >= 0) {
     setU('eqSel', fxId, hit);
     if (dblCheck('band' + fxId + hit)) { updBand(fxId, hit, { on: !bands[hit].on }); return; }
-    const b0 = { ...bands[hit] }, sx = e.clientX, sy = e.clientY, x0 = fx2x(b0.f, W), y0 = dbY(handleDb(b0), H, range);
+    // from where the handle is drawn (a band below 20 Hz sits at the margin), never past the margins
+    const b0 = { ...bands[hit] }, sx = e.clientX, sy = e.clientY, x0 = handleX(b0.f, W), y0 = dbY(handleDb(b0), H, range);
     const gain = hasGain(b0.type), mul = b0.type === 'tilt' ? 2 : 1;
     let g: Gesture | null = null;
     track(ev => {
       const k = fineMul(ev);
       if (!g) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 2) return; g = new Gesture('Band EQ'); }
-      const nf = clamp(x2f(x0 + (ev.clientX - sx) * k, W), 10, 22000);
+      const dx = (ev.clientX - sx) * k;
+      const nf = dx === 0 ? b0.f : clamp(x2f(clamp(x0 + dx, -EQ_PAD, W + EQ_PAD), W), 10, 22000);
       const ng = gain ? clamp(yDb(y0 + (ev.clientY - sy) * k, H, range) * mul, -30, 30) : b0.g;
       const op = bandOp(fxId, hit, { f: nf, g: Math.round(ng * 100) / 100, on: true }); if (op) g.update([op]);
       say('Band ' + (hit + 1) + ' · ' + hzText(nf) + (gain ? ' · ' + dbText(ng) : '') + ' · ' + tr('c.eq.dragHint'));
@@ -138,8 +141,8 @@ export function eqPointerDown(e: PointerEvent, cv: HTMLCanvasElement, fxId: Id, 
 
 export function eqHover(e: PointerEvent, cv: HTMLCanvasElement, fxId: Id, viz: EqViz) {
   const ff = findFx(fxId); if (!ff) return;
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-  const hit = eqHit(ff.f.bands ?? [], px, py, r.width, r.height, U.eqSel[fxId]);
+  const r = cv.getBoundingClientRect(), px = e.clientX - r.left - EQ_PAD, py = e.clientY - r.top;
+  const hit = eqHit(ff.f.bands ?? [], px, py, eqInnerW(r.width), r.height, U.eqSel[fxId]);
   viz.hover = { x: px, y: py, band: hit >= 0 ? hit : null, inside: true };
   viz.hoverVersion++;
   cv.style.cursor = hit >= 0 ? 'move' : viz.peak ? 'ns-resize' : 'crosshair';
