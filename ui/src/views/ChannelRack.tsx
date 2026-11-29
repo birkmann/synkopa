@@ -16,7 +16,7 @@ import { autoDisplay, autoTweak, autoWheel, isAutomated, isOverridden, paramMenu
 import { commit, Gesture } from '../state/edit';
 import {
   addBar, RACK_MIN_W, stepPad, stepW, audition, chanById, chanKindLabel, chanOp, channels, closeRack, curPat, openRoll, patOp, playStep, putNotes, RACK_LEFT, RACK_ROW,
-  rackFront, rackPlaceFor, removeBar, selChan, selectChannel, selectChannelRange, toggleChannelSelected, isChannelSelected, scrollPattern, toggleChanMute, toggleChanSolo,
+  rackFront, rackPlaceFor, removeBar, selChan, selectChannel, selectChannelRange, toggleChannelSelected, isChannelSelected, scrollPattern, toggleChanMute, toggleChanSolo, chanAudible,
   rackChannels, rackFilter, setRackFilter,
 } from '../state/pattern';
 import { arrVersion, rawOf, S } from '../state/store';
@@ -541,7 +541,7 @@ function Rack(props: { z: number; docked?: boolean }) {
 function ChanRow(props: { c: Channel; onMenu: (c: Channel, e: MouseEvent) => void; onMove: (c: Channel, e: PointerEvent) => void }) {
   const c = () => props.c;
   const sel = () => isChannelSelected(c().id);
-  const anySolo = () => channels().some(x => x.solo);
+  const audible = () => chanAudible(c(), channels());
   let vg: Tweak | null = null, pg: Tweak | null = null;
   const live = () => chanById(c().id) ?? c();
   // one click opens the insert menu; a double-click gives a channel without its own insert a free
@@ -561,18 +561,20 @@ function ChanRow(props: { c: Channel; onMenu: (c: Channel, e: MouseEvent) => voi
     toggleChannelWindow(c().id);
   };
   return (
-    <div class={['crow', { sel: sel(), muted: c().mute || (anySolo() && !c().solo) }]} data-ch={c().id} style={{ height: RACK_ROW + 'px' }}
+    <div class={['crow', { sel: sel(), muted: !audible() }]} data-ch={c().id} style={{ height: RACK_ROW + 'px' }}
       onPointerDown={e => { if (e.button === 0 && !e.shiftKey) selectChannel(c().id); }}
       onContextMenu={e => props.onMenu(c(), e)}>
       <span class="cstrip" style={{ color: c().color }} title={t('b.rk.dragChannel')} onPointerDown={e => props.onMove(c(), e)} />
-      <button class={['mini m rkm', { on: c().mute, solo: c().solo && !c().mute, quiet: anySolo() && !c().solo && !c().mute }]}
-        title={t('b.pe.ledTitle', { state: t(c().mute ? 'b.pe.ledMuted' : c().solo ? 'b.pe.ledSolo' : 'b.pe.ledActive') })}
+      {/* the channel's LED (FL): lit = it plays. Click = on / off, Ctrl+click or right-click = solo */}
+      <button class={['rkled', { on: audible() }]} aria-pressed={audible() ? 'true' : 'false'} aria-label={t('b.pe.ledLabel', { name: c().name })}
+        title={t('b.pe.ledTitle', { state: t(audible() ? 'b.pe.ledActive' : 'b.pe.ledMuted') })}
         onPointerDown={e => {
           e.stopPropagation(); e.preventDefault();
-          // FL: click = mute, Ctrl+click (or right-click) = solo
           if (e.button === 2 || (e.button === 0 && (e.ctrlKey || e.metaKey))) toggleChanSolo(c()); else if (e.button === 0) toggleChanMute(c());
         }}
-        onContextMenu={e => { e.preventDefault(); e.stopPropagation(); }}>{c().solo && !c().mute ? 'S' : 'M'}</button>
+        // Enter / Space on the focused LED (a pointer press already acted on pointerdown)
+        onClick={e => { if (e.detail === 0) { if (e.ctrlKey || e.metaKey) toggleChanSolo(c()); else toggleChanMute(c()); } }}
+        onContextMenu={e => { e.preventDefault(); e.stopPropagation(); }}><span /></button>
       <MiniKnob key={'cp' + c().id} color="var(--pan)" t={() => ((autoDisplay(panT()) ?? c().pan) + 1) / 2} title={t('b.pe.panTitle', { v: panText(autoDisplay(panT()) ?? c().pan) })}
         automated={() => isAutomated(panT())} overridden={() => isOverridden(panT())} onMenu={(x, y) => paramMenu(x, y, panT(), () => commit([panOp(0.5)], t('b.cw.panCh')), c().color)}
         onStart={() => { pg = autoTweak(panT(), t('b.cw.panCh'), v => [panOp(v)]); }} onChange={v => { pg?.move(v); say(c().name + ' · pan ' + panText(v * 2 - 1)); }}

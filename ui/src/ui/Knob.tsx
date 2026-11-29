@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { createSignal } from '../lib/reactive';
 import { clamp } from '../lib/format';
 import { t } from '../lib/i18n';
-import { DBL_SLOP, dblCheck, fineMul, track } from './drag';
+import { dblCheck, fineMul, KNOB_TRAVEL, knobDrag, track } from './drag';
 
 export interface KnobProps {
   /** Normalised position 0..1. */
@@ -41,27 +41,28 @@ const DIM: Record<KnobSize, { s: number; stroke: number; cap: number; ptr: numbe
   sm: { s: 26, stroke: 2.5, cap: 12, ptr: 5 },
 };
 
-function dragKnob(e: PointerEvent, p: Pick<KnobProps, 't' | 'onStart' | 'onChange' | 'onEnd'>, travel: number) {
+/**
+ * Press on a knob (FL Studio): left = drag up/down from where it is, Alt+left or middle = the
+ * default, right = its menu. A double click is two presses, nothing more (FL: two quick nudges
+ * never reset the value). The drag hides the pointer and gives it back where it pressed.
+ */
+function knobDown(e: PointerEvent, p: Pick<KnobProps, 't' | 'onStart' | 'onChange' | 'onEnd' | 'onReset' | 'onMenu'>) {
+  e.stopPropagation();
+  if (e.button === 2) { e.preventDefault(); p.onMenu?.(e.clientX, e.clientY); return; }
+  if (e.button === 1 || (e.button === 0 && e.altKey)) { e.preventDefault(); p.onReset(); return; }
+  if (e.button !== 0) return;
+  e.preventDefault();
   let value = clamp(p.t(), 0, 1);
-  let x = e.clientX, y = e.clientY;
-  let axis: 'x' | 'y' | undefined;
   p.onStart();
-  track(ev => {
-    const dx = ev.clientX - x, dy = y - ev.clientY;
-    if (!axis) {
-      if (Math.hypot(dx, dy) <= DBL_SLOP) return;
-      axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-    }
-    x = ev.clientX;
-    y = ev.clientY;
-    const next = clamp(value + (axis === 'x' ? dx : dy) / travel * fineMul(ev), 0, 1);
+  knobDrag(e, e.currentTarget as Element, dy => {
+    const next = clamp(value + dy / KNOB_TRAVEL, 0, 1);
     if (next === value) return;
     value = next;
     p.onChange(value);
-  }, () => p.onEnd(), 'grabbing');
+  }, () => p.onEnd());
 }
 
-/** Knob in three size tiers (see `KnobSize`): drag ↕ or ↔ (Ctrl or Shift = fine), wheel, double-click or Alt+click = default, right-click = menu. */
+/** Knob in three size tiers (see `KnobSize`): drag ↕ (Ctrl or Shift = fine), wheel, Alt+click or middle click = default, right-click = menu. */
 export function Knob(p: KnobProps) {
   const d = () => DIM[p.size ?? 'md'];
   const geo = () => { const s = d().s, r = s / 2 - d().stroke / 2 - 1.5; return { s, c: s / 2, r, L: 2 * Math.PI * r * 0.75, C: 2 * Math.PI * r }; };
@@ -69,13 +70,7 @@ export function Knob(p: KnobProps) {
     const t = clamp(p.t(), 0, 1), z = p.zero ? p.zero() : 0, g = geo();
     return { dash: Math.abs(t - z) * g.L + 'px ' + g.C + 'px', off: -Math.min(t, z) * g.L + 'px', angle: -135 + t * 270 };
   };
-  const down = (e: PointerEvent) => {
-    if (e.button === 2) { e.preventDefault(); e.stopPropagation(); p.onMenu?.(e.clientX, e.clientY); return; }
-    if (e.button !== 0) return;
-    e.preventDefault(); e.stopPropagation();
-    if (e.altKey || dblCheck('knob' + p.key)) { p.onReset(); return; }
-    dragKnob(e, p, 150);
-  };
+  const down = (e: PointerEvent) => knobDown(e, p);
   const wheel = (e: WheelEvent) => {
     const d = e.deltaY || e.deltaX; if (!d) return;
     e.preventDefault(); e.stopPropagation();
@@ -101,17 +96,10 @@ export function Knob(p: KnobProps) {
   );
 }
 
-/** Compact knob for dense rows (mixer slots, window headers): drag ↕ or ↔, wheel, 2× click = default, right-click = menu. */
+/** Compact knob for dense rows (mixer slots, window headers): the same gestures as `Knob`. */
 export function MiniKnob(p: { t: () => number; key: string; title: string; color?: string; onStart: () => void; onChange: (t: number) => void; onEnd: () => void; onReset: () => void; onWheel: (t: number) => void; onMenu?: (x: number, y: number) => void; automated?: () => boolean; overridden?: () => boolean }) {
   const R = 8, L = 2 * Math.PI * R * 0.75, C = 2 * Math.PI * R;
-  const down = (e: PointerEvent) => {
-    e.stopPropagation();
-    if (e.button === 2) { e.preventDefault(); p.onMenu?.(e.clientX, e.clientY); return; }
-    if (e.button !== 0) return;
-    e.preventDefault();
-    if (e.altKey || dblCheck('mk' + p.key)) { p.onReset(); return; }
-    dragKnob(e, p, 120);
-  };
+  const down = (e: PointerEvent) => knobDown(e, p);
   const wheel = (e: WheelEvent) => {
     const d = e.deltaY || e.deltaX; if (!d) return;
     e.preventDefault(); e.stopPropagation();

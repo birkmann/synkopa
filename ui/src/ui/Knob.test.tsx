@@ -48,18 +48,63 @@ describe('Knob', () => {
     fireEvent.pointerUp(window, {});
   });
 
-  it('locks a horizontal drag to its initial axis and ignores small clicks', () => {
+  it('only vertical travel turns it (FL): sideways movement is ignored, every pixel up counts', () => {
     const k = knob();
     fireEvent.pointerDown(k.dial, { button: 0, clientX: 100, clientY: 100 });
-    fireEvent.pointerMove(window, { clientX: 103, clientY: 100 });
+    fireEvent.pointerMove(window, { clientX: 160, clientY: 100 });
     expect(k.onChange).not.toHaveBeenCalled();
-    fireEvent.pointerMove(window, { clientX: 130, clientY: 102 });
-    expect(k.onChange).toHaveBeenLastCalledWith(expect.closeTo(0.7, 6));
-    fireEvent.pointerMove(window, { clientX: 130, clientY: 70 });
-    expect(k.onChange).toHaveBeenCalledOnce();
-    fireEvent.pointerMove(window, { clientX: 115, clientY: 70, shiftKey: true });
-    expect(k.onChange).toHaveBeenLastCalledWith(expect.closeTo(0.68, 6));
+    fireEvent.pointerMove(window, { clientX: 160, clientY: 99 });
+    expect(k.onChange).toHaveBeenLastCalledWith(expect.closeTo(0.5 + 1 / 150, 6));
+    fireEvent.pointerMove(window, { clientX: 90, clientY: 129, shiftKey: true });
+    expect(k.onChange).toHaveBeenLastCalledWith(expect.closeTo(0.5 + 1 / 150 - 0.04, 6));
     fireEvent.pointerUp(window, {});
+  });
+
+  it('hides the pointer and holds it in place while dragging (pointer lock), and lets it go on release', () => {
+    const k = knob();
+    let lockEl: Element | null = null;
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => lockEl });
+    const exit = vi.fn(() => { lockEl = null; document.dispatchEvent(new Event('pointerlockchange')); });
+    Object.defineProperty(document, 'exitPointerLock', { configurable: true, value: exit });
+    const request = vi.fn(function (this: Element) { lockEl = this; document.dispatchEvent(new Event('pointerlockchange')); return Promise.resolve(); });
+    Object.defineProperty(k.dial, 'requestPointerLock', { configurable: true, value: request });
+    try {
+      fireEvent.pointerDown(k.dial, { button: 0, clientY: 300 });
+      expect(request).toHaveBeenCalledOnce();
+      // locked: clientY stands still, the movement is what counts (no screen edge to run into)
+      for (let i = 0; i < 3; i++) fireEvent.pointerMove(window, { clientY: 300, movementY: -50 });
+      expect(k.onChange).toHaveBeenLastCalledWith(1);
+      fireEvent.pointerMove(window, { clientY: 300, movementY: 30 });
+      expect(k.onChange).toHaveBeenLastCalledWith(expect.closeTo(0.8, 6));
+      fireEvent.pointerUp(window, {});
+      expect(exit).toHaveBeenCalledOnce();
+      expect(k.onEnd).toHaveBeenCalledOnce();
+    } finally {
+      delete (document as { pointerLockElement?: unknown }).pointerLockElement;
+      delete (document as { exitPointerLock?: unknown }).exitPointerLock;
+    }
+  });
+
+  it('a lock granted only after a quick click is let go at once', async () => {
+    const k = knob();
+    let lockEl: Element | null = null, grant: () => void = () => {};
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => lockEl });
+    const exit = vi.fn(() => { lockEl = null; document.dispatchEvent(new Event('pointerlockchange')); });
+    Object.defineProperty(document, 'exitPointerLock', { configurable: true, value: exit });
+    Object.defineProperty(k.dial, 'requestPointerLock', { configurable: true, value: function (this: Element) {
+      return new Promise<void>(res => { grant = () => { lockEl = this; document.dispatchEvent(new Event('pointerlockchange')); res(); }; });
+    } });
+    try {
+      fireEvent.pointerDown(k.dial, { button: 0, clientY: 100 });
+      fireEvent.pointerUp(window, {});
+      grant();
+      await Promise.resolve();
+      expect(exit).toHaveBeenCalled();
+      expect(lockEl).toBeNull();
+    } finally {
+      delete (document as { pointerLockElement?: unknown }).pointerLockElement;
+      delete (document as { exitPointerLock?: unknown }).exitPointerLock;
+    }
   });
 
   it('stops listening when the drag ends, and releases the drag cursor', () => {
@@ -81,16 +126,19 @@ describe('Knob', () => {
     expect(k.onChange).not.toHaveBeenCalled();
   });
 
-  it('Alt+click or a double click resets to the default instead of dragging', () => {
+  it('Alt+click or a middle click resets to the default; a double click is just two presses (FL)', () => {
     const k = knob();
     fireEvent.pointerDown(k.dial, { button: 0, altKey: true, clientX: 5, clientY: 5 });
     expect(k.onReset).toHaveBeenCalledOnce();
     expect(k.onStart).not.toHaveBeenCalled();
-    resetDblCheck();
+    fireEvent.pointerDown(k.dial, { button: 1, clientX: 5, clientY: 5 });
+    expect(k.onReset).toHaveBeenCalledTimes(2);
     fireEvent.pointerDown(k.dial, { button: 0, clientX: 5, clientY: 5 });
     fireEvent.pointerUp(window, {});
     fireEvent.pointerDown(k.dial, { button: 0, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(window, {});
     expect(k.onReset).toHaveBeenCalledTimes(2);
+    expect(k.onStart).toHaveBeenCalledTimes(2);
   });
 
   it('right-click opens its menu at the pointer and does not drag', () => {
@@ -123,14 +171,14 @@ describe('Knob', () => {
 });
 
 describe('MiniKnob', () => {
-  it('drags (120 px travel), resets on Alt, opens its menu on right-click, never lets a click through', () => {
+  it('drags (150 px travel, as Knob), resets on Alt, opens its menu on right-click, never lets a click through', () => {
     const [v, setV] = createSignal(0);
     const h = { onStart: vi.fn(), onChange: vi.fn((t: number) => setV(t)), onEnd: vi.fn(), onReset: vi.fn(), onWheel: vi.fn(), onMenu: vi.fn() };
     const outer = vi.fn();
     render(() => <div onClick={outer}><MiniKnob t={v} key="k" title="Send level" {...h} /></div>);
     const el = screen.getByTitle('Send level');
     fireEvent.pointerDown(el, { button: 0, clientY: 100 });
-    fireEvent.pointerMove(window, { clientY: 40 });
+    fireEvent.pointerMove(window, { clientY: 25 });
     fireEvent.pointerUp(window, {});
     expect(h.onChange).toHaveBeenLastCalledWith(0.5);
     expect(h.onEnd).toHaveBeenCalledOnce();

@@ -281,3 +281,51 @@ describe('inserting a lane', () => {
     expect(ui.U.takesOpen[ids[ids.length - 1]]).toBeUndefined(); // the appended lane has none
   });
 });
+
+describe('channel lights (FL): click = on / off, solo = only this one plays', () => {
+  const lit = () => store.S.project.channels!.map(c => P.chanAudible(c, store.S.project.channels!));
+  const ch = (i: number) => store.S.project.channels![i];
+  const engineMutes = async () => (await mock.getState()).project.channels!.map(c => !!c.mute);
+
+  it('solo turns every other light off; solo again turns them all back on, in one undo step each', async () => {
+    const n = store.S.project.channels!.length;
+    expect(n).toBeGreaterThan(2);
+    expect(lit().every(Boolean)).toBe(true);
+    P.toggleChanSolo(ch(1));
+    expect(lit()).toEqual(Array.from({ length: n }, (_, i) => i === 1));
+    await sync();
+    expect(await engineMutes()).toEqual(Array.from({ length: n }, (_, i) => i !== 1));
+    expect((await mock.getState()).project.channels!.some(c => c.solo)).toBe(false);
+    P.toggleChanSolo(ch(1));
+    expect(lit().every(Boolean)).toBe(true);
+    await sync();
+    expect(await engineMutes()).toEqual(Array(n).fill(false));
+    // undo takes back the un-solo as a whole: one light again
+    await A.undo(); await sync();
+    expect(lit()).toEqual(Array.from({ length: n }, (_, i) => i === 1));
+  });
+
+  it('two channels: solo one, click the other on; soloing a channel that is not alone solos it', async () => {
+    P.toggleChanSolo(ch(0));
+    P.toggleChanMute(ch(2));
+    expect(lit().filter(Boolean).length).toBe(2);
+    expect(lit()[0] && lit()[2]).toBe(true);
+    // not alone any more: a solo makes it the only one again (not "all back on")
+    P.toggleChanSolo(ch(0));
+    expect(lit().filter(Boolean).length).toBe(1);
+    expect(lit()[0]).toBe(true);
+    await sync();
+  });
+
+  it('a project saved with the old solo flags shows them as lights and turns them into mutes on the next click', async () => {
+    const all = store.S.project.channels!;
+    await mock.applyOps(all.map((c, i) => ({ op: 'putChannel' as const, channel: { ...JSON.parse(JSON.stringify(c)), solo: i === 0, mute: false } })));
+    await sync();
+    expect(lit()).toEqual(all.map((_, i) => i === 0));
+    P.toggleChanMute(ch(1));
+    await sync();
+    const after = (await mock.getState()).project.channels!;
+    expect(after.some(c => c.solo)).toBe(false);
+    expect(after.map(c => !c.mute)).toEqual(all.map((_, i) => i === 0 || i === 1));
+  });
+});

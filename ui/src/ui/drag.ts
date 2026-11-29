@@ -73,6 +73,43 @@ export function resetDblCheck() { lastTap = null; press = null; }
 /** Drag speed for a continuous control: Ctrl or Shift is fine adjust (FL uses Ctrl; Shift is kept). */
 export const fineMul = (e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => (e.shiftKey || e.ctrlKey || e.metaKey ? 0.2 : 1);
 
+/** Full travel of a knob drag (px from one end to the other, before the fine factor). */
+export const KNOB_TRAVEL = 150;
+
+/**
+ * A knob's drag, as in FL Studio: vertical only (up raises), relative to where the knob was,
+ * Ctrl or Shift for fine steps. The pointer is hidden and held where it pressed (pointer lock),
+ * so a long drag never stops at the screen's edge and the pointer is back on the knob after
+ * the release; where the lock is refused, the pointer moves as usual. `move(dy)` gets each
+ * frame's travel in px (positive = up), already scaled for fine adjust.
+ */
+export function knobDrag(e: PointerEvent, el: Element, move: (dy: number) => void, end?: () => void) {
+  let ly = e.clientY, done = false;
+  const doc = el.ownerDocument;
+  const release = () => { if (doc.pointerLockElement === el) doc.exitPointerLock(); };
+  const off = () => { doc.removeEventListener('pointerlockchange', onLock); doc.removeEventListener('pointerlockerror', off); };
+  // the lock is granted asynchronously: one that lands after a quick click is let go at once
+  const onLock = () => { if (done) { release(); off(); } };
+  doc.addEventListener('pointerlockchange', onLock);
+  doc.addEventListener('pointerlockerror', off);
+  try {
+    const p = (el as Element & { requestPointerLock?: () => Promise<void> | void }).requestPointerLock?.();
+    if (p && typeof p.then === 'function') p.then(() => { if (done) release(); }, off);
+    else if (!('requestPointerLock' in el)) off();
+  } catch { off(); /* no lock: an ordinary drag */ }
+  track(ev => {
+    // locked, the pointer stands still (clientY does not change) and reports only its movement.
+    // Asked per event: the lock is in place before its change event arrives
+    const dy = doc.pointerLockElement === el ? -ev.movementY : ly - ev.clientY;
+    ly = ev.clientY;
+    if (dy) move(dy * fineMul(ev));
+  }, () => {
+    done = true;
+    if (doc.pointerLockElement === el) { release(); off(); }
+    end?.();
+  }, 'ns-resize');
+}
+
 /** `track` with the moves coalesced to one per animation frame (high-rate mice and touchpads send
  * several pointermoves per frame; each one re-applied a whole pattern). The last move is flushed
  * before `up`. */

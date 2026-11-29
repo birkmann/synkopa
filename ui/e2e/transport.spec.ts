@@ -2,18 +2,26 @@ import { VOL_UNITY } from '../src/api/types';
 import { centre, drag, engine, expect, MOD, pollEngine, test } from './fixtures';
 
 test.describe('Transport', () => {
-  test('Main volume turns with a horizontal drag and double-click resets it', async ({ app }) => {
+  test('Main volume turns with a vertical drag only (FL) and Alt+click resets it', async ({ app }) => {
     const knob = app.locator('.mainvol .miniknob');
     const current = () => app.evaluate(() => {
       const mock = (window as unknown as { __waveMock: { programVolume(): Promise<number> } }).__waveMock;
       return mock.programVolume();
     });
     const from = await centre(knob);
-    await drag(app, from, { x: from.x + 18, y: from.y });
-    await expect.poll(current).toBeCloseTo(VOL_UNITY + 0.15, 5);
-    await drag(app, from, { x: from.x - 36, y: from.y });
-    await expect.poll(current).toBeCloseTo(VOL_UNITY - 0.15, 5);
+    // 150 px is the whole travel: 30 px up = +20 % (whole-pixel steps: the pointer is locked, and
+    // a locked pointer reports its movement in whole pixels)
+    await drag(app, from, { x: from.x, y: from.y - 30 }, { steps: 6 });
+    await expect.poll(current).toBeCloseTo(VOL_UNITY + 0.2, 5);
+    await drag(app, from, { x: from.x, y: from.y + 60 }, { steps: 6 });
+    await expect.poll(current).toBeCloseTo(VOL_UNITY - 0.2, 5);
+    // sideways does nothing
+    await drag(app, from, { x: from.x + 40, y: from.y });
+    await expect.poll(current).toBeCloseTo(VOL_UNITY - 0.2, 5);
+    // a double click is two presses, not a reset; Alt+click is
     await knob.dblclick();
+    await expect.poll(current).toBeCloseTo(VOL_UNITY - 0.2, 5);
+    await knob.click({ modifiers: ['Alt'] });
     await expect.poll(current).toBe(VOL_UNITY);
   });
 

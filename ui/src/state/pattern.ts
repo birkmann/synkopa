@@ -466,8 +466,37 @@ export function chanOp(c: Channel, patch: Partial<Channel> = {}, index?: number)
   return { op: 'putChannel', channel: ch, ...(index != null ? { index } : {}) };
 }
 export function setChannel(c: Channel, patch: Partial<Channel>, label: string) { commit([chanOp(c, patch)], label); }
-export function toggleChanMute(c: Channel) { setChannel(c, c.mute ? { mute: false } : { mute: true, solo: false }, t('b.st.muteCh')); say(c.name + t(c.mute ? 'b.st.unmuted' : 'b.st.muted')); }
-export function toggleChanSolo(c: Channel) { setChannel(c, c.solo ? { solo: false } : { solo: true, mute: false }, t('b.st.soloCh')); say(c.name + t(c.solo ? 'b.st.soloOff' : 'b.st.soloOn')); }
+/**
+ * Whether the rack plays channel `c`: its LED is lit. Solo in the rack is FL's — it mutes the
+ * others — so a project only carries a `solo` flag from before; while one does, the channels
+ * without it are silent too.
+ */
+export const chanAudible = (c: Channel, all: readonly Channel[] = channels()) => !c.mute && (!all.some(x => x.solo) || !!c.solo);
+
+/** Each channel to `audible(x)`, as plain mutes (an old solo flag is dropped), in one undo step. */
+function setAudible(all: readonly Channel[], audible: (x: Channel) => boolean, label: string) {
+  const ops = all.filter(x => x.mute === audible(x) || !!x.solo).map(x => chanOp(x, { mute: !audible(x), solo: false }));
+  commit(ops, label);
+}
+
+/** The LED, clicked (FL): this channel on or off; the others keep what they are. */
+export function toggleChanMute(c: Channel) {
+  const all = channels(), on = !chanAudible(c, all);
+  setAudible(all, x => x.id === c.id ? on : chanAudible(x, all), t('b.st.muteCh'));
+  say(c.name + t(on ? 'b.st.unmuted' : 'b.st.muted'));
+}
+
+/**
+ * Solo (FL: Ctrl+click or right-click the LED): only this channel stays on, every other LED goes
+ * out. Solo it again while it is the only one on and every channel comes back on. To hear two,
+ * solo one and click the other's LED.
+ */
+export function toggleChanSolo(c: Channel) {
+  const all = channels();
+  const alone = all.length > 1 && chanAudible(c, all) && all.every(x => x.id === c.id || !chanAudible(x, all));
+  setAudible(all, x => alone || x.id === c.id, t('b.st.soloCh'));
+  say(alone ? t('b.st.soloAllOn') : c.name + t('b.st.soloOn'));
+}
 
 /** A new channel of the built-in synth playing factory preset `name` (or the blank patch). */
 export function addSynth(name: string | null) {

@@ -17,6 +17,16 @@ export const eqRange = (bands: EqBand[]) => bands.some(b => Math.abs(b.g) > 17.9
 export const dbY = (db: number, H: number, range = 18) => clamp(H / 2 - db / range * (H / 2) * 0.86, -4, H + 4);
 export const yDb = (y: number, H: number, range = 18) => -(y - H / 2) / ((H / 2) * 0.86) * range;
 export const bandY = (b: EqBand, H: number, range = 18) => dbY(handleDb(b), H, range);
+/**
+ * Side margins (px) of the graph: 20 Hz and 20 kHz sit this far inside the canvas, so a band at
+ * either end (or dragged past it) keeps its whole handle on the canvas, where it can be grabbed.
+ */
+export const EQ_PAD = 14;
+/** Width of the frequency axis (20 Hz – 20 kHz) inside a canvas `W` px wide. */
+export const eqInnerW = (W: number) => Math.max(1, W - 2 * EQ_PAD);
+/** Where a band's handle is drawn and hit (axis px): at its frequency, held on the canvas — a band
+ * typed in at 10 Hz sits in the left margin instead of off-screen. */
+export const handleX = (f: number, Wi: number) => clamp(fx2x(f, Wi), 11 - EQ_PAD, Wi + EQ_PAD - 11);
 /** Analyser scale: tilted dB → y (0 dB near the top, −90 at the bottom). */
 const specY = (db: number, H: number) => H * 0.04 + clamp(-db / 90, 0, 1.2) * H * 0.96;
 
@@ -88,11 +98,18 @@ export class EqViz implements Viz {
     return { f, x: fx2x(f, W), y: specY(db + 4.5 * Math.log2(f / 1000), H), db };
   }
 
-  draw(g: CanvasRenderingContext2D, W: number, H: number, fx: Fx, _a: FxFrame | null, ex: VizExtra) {
+  draw(g: CanvasRenderingContext2D, CW: number, H: number, fx: Fx, a: FxFrame | null, ex: VizExtra) {
+    // the frequency axis runs between two thin margins (EQ_PAD): everything below is drawn in axis px
+    g.fillStyle = T.viz; g.fillRect(0, 0, CW, H);
+    g.fillStyle = rgba(T.ink, 0.035); g.fillRect(0, 0, EQ_PAD, H); g.fillRect(CW - EQ_PAD, 0, EQ_PAD, H);
+    g.save(); g.translate(EQ_PAD, 0);
+    try { this.drawAxis(g, eqInnerW(CW), H, fx, a, ex); } finally { g.restore(); }
+  }
+
+  private drawAxis(g: CanvasRenderingContext2D, W: number, H: number, fx: Fx, _a: FxFrame | null, ex: VizExtra) {
     const bands = fx.bands ?? [];
     const range = eqRange(bands);
     this.drawnHover = this.hoverVersion;
-    g.fillStyle = T.viz; g.fillRect(0, 0, W, H);
     g.drawImage(this.bg.get(W, H, 'bg' + range, (c, w, h) => drawBg(c, w, h, range)) as CanvasImageSource, 0, 0, W, H);
     // analyser
     const sy = (db: number) => specY(db, H);
@@ -110,7 +127,13 @@ export class EqViz implements Viz {
     const grid = this.ensureGrid(W);
     const hb = this.hover?.band ?? null;
     const key = JSON.stringify(bands) + '|' + (fx.params.out ?? 0) + '|' + fx.bypass + '|' + ex.selBand + '|' + hb + '|' + range;
-    g.drawImage(this.fg.get(W, H, key, (c, w, h) => this.drawCurves(c, w, h, bands, fx.params.out ?? 0, fx.bypass, ex.selBand, hb, grid, range)) as CanvasImageSource, 0, 0, W, H);
+    // the curve layer spans the margins too: a handle at either end is drawn whole there
+    const CW = W + 2 * EQ_PAD;
+    const fg = this.fg.get(CW, H, key, (c, _w, h) => {
+      c.save(); c.translate(EQ_PAD, 0);
+      try { this.drawCurves(c, W, h, bands, fx.params.out ?? 0, fx.bypass, ex.selBand, hb, grid, range); } finally { c.restore(); }
+    });
+    g.drawImage(fg as CanvasImageSource, -EQ_PAD, 0, CW, H);
 
     // dynamic bands: live response + live handle
     const dynIdx = bands.map((b, i) => (b.on && b.dynamic && hasGain(b.type) ? i : -1)).filter(i => i >= 0);
@@ -133,7 +156,7 @@ export class EqViz implements Viz {
         g.strokeStyle = ch === 'stereo' ? rgba(T.ink, 0.9) : PLACE_COLOR[ch as Placement]; g.lineWidth = 1.5; g.stroke();
       }
       for (const i of dynIdx) {
-        const b = bands[i], x = fx2x(b.f, W), y = dbY(handleDb(b) + this.dyn[i] * (b.type === 'tilt' ? 0.5 : 1), H, range);
+        const b = bands[i], x = handleX(b.f, W), y = dbY(handleDb(b) + this.dyn[i] * (b.type === 'tilt' ? 0.5 : 1), H, range);
         g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fillStyle = bandColor(i); g.fill();
         g.strokeStyle = T.viz; g.lineWidth = 1.5; g.stroke();
       }
@@ -207,7 +230,7 @@ export class EqViz implements Viz {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     bands.forEach((b, i) => {
       if (!handleShown(b, i, sel)) return;
-      const x = fx2x(b.f, W), y = dbY(handleDb(b), H, range), col = bandColor(i), r = i === sel ? 8.5 : 7.5;
+      const x = handleX(b.f, W), y = dbY(handleDb(b), H, range), col = bandColor(i), r = i === sel ? 8.5 : 7.5;
       if (b.dynamic && b.on && hasGain(b.type)) {
         const y2 = dbY(handleDb(b) + b.dynamic.range * (b.type === 'tilt' ? 0.5 : 1), H, range);
         g.strokeStyle = rgba(col, 0.8); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y2); g.stroke();
