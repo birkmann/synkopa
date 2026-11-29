@@ -73,6 +73,7 @@
           <a href="#sampler">Sampler</a>
           <a href="#slice-pattern">Chop a loop</a>
           <a href="#synthesizer">Synthesizer</a>
+          <a href="#synth-analog">Analog warmth</a>
           <a href="#glide">808 and bass slides</a>
           <a href="#synkopa-instruments">Synkopa Instruments</a>
           <a href="#grand-piano">Grand Piano</a>
@@ -204,7 +205,7 @@
           <h2 id="synthesizer" class="plugin-title"><svg class="plugin-icon" aria-hidden="true" width="24" height="24"><use href="images/plugin-icons.svg#synth"></use></svg>Synthesizer</h2>
           <p>The built-in synthesizer makes its sound from oscillators instead of recordings, so every part of the sound can be changed. Start from a preset: under <strong>+ Channel → Synthesizer</strong>, try <strong>808 Deep</strong> for a low single note, <strong>Pluck Glass</strong> for short melodies, or <strong>Pad Warm</strong> for held chords.</p>
           <ul>
-            <li><strong>Audition presets:</strong> open the channel and click <strong>‹</strong> or <strong>›</strong> beside the preset name while a loop plays.</li>
+            <li><strong>Browse presets:</strong> open the channel and click the preset name. Type to search by name, type or filter (for example <em>pad</em>, <em>bass mono</em> or <em>ladder</em>), or pick a category on the left. Click a preset to load it and hear a short note; <kbd>↑</kbd> / <kbd>↓</kbd> load the previous or next one, so you can step through a list while a loop plays. Click ☆ to keep a preset under <strong>Favourites</strong>. <strong>Done</strong>, <kbd>Enter</kbd> or a double click closes the browser. The <strong>‹</strong> and <strong>›</strong> buttons beside the name step through every preset without opening it.</li>
             <li><strong>Change the character quickly:</strong> turn the named <strong>Macros</strong> knobs. Each preset puts its main moves (brightness, growl, width) there.</li>
           </ul>
           <p>Once you turn a knob the name shows <strong>Custom sound</strong>: your version is saved with the project.</p>
@@ -264,7 +265,40 @@
             <li>Drag the amount to the right.</li>
             <li>Set <strong>LFO 1</strong>'s rate to <strong>1/4</strong> and hold C4.<span class="result">The buzz comes and goes once per beat.</span></li>
           </ol>
-          <p>More to try: on <strong>OSC</strong>, set <strong>Unison</strong> to 3 and raise <strong>Detune</strong> and <strong>Width</strong> for a wide, thick sound. On <strong>FX</strong>, add <strong>Delay</strong> to repeat short notes or <strong>Reverb</strong> to give them a tail.</p>
+          <p>More to try: on <strong>OSC</strong>, set <strong>Unison</strong> to 3 and raise <strong>Detune</strong> and <strong>Width</strong> for a wide, thick sound. On <strong>FX</strong>, add <strong>Delay</strong> to repeat short notes or <strong>Reverb</strong> to give them a tail. The <strong>Chorus</strong> card has three types: <strong>Classic</strong>, <strong>Juno</strong> (the wide, liquid chorus of classic polysynth pads) and <strong>Ensemble</strong> (a shimmering string-machine chorus for strings and pads).</p>
+
+          <h3 id="synth-analog">Give a sound analog warmth</h3>
+          <p>Hardware synths sound alive because their filters saturate and no two voices are exactly alike. The synth models both. Type <em>analog</em> in the preset browser to list the presets built on it (for example <strong>Melodic Bass</strong>, <strong>Snarl Bass</strong>, <strong>Singing Lead</strong>, <strong>Silk Pad</strong>, <strong>House Stab</strong> or <strong>Fanfare Brass</strong>), or add the character to any sound.</p>
+          <figure class="plugin-shot annotated-shot">
+            <div class="shot-frame">
+              <a class="shot" href="images/plugin-synth-analog.webp"><img src="images/plugin-synth-analog.webp" width="1215" height="620" alt="Synthesizer OSC tab with the Analog Pad preset: the filter set to Cascade, LP 24, a 160 Hz HPF, and the Analog card with Free phase, Drift and Variance." loading="lazy"></a>
+              <span class="shot-pin" style="--x: 41.8%; --y: 6.2%" aria-hidden="true">1</span>
+              <span class="shot-pin" style="--x: 41.0%; --y: 39.0%" aria-hidden="true">2</span>
+              <span class="shot-pin" style="--x: 86.5%; --y: 70.5%" aria-hidden="true">3</span>
+            </div>
+            <figcaption>
+              <ol>
+                <li><strong>Filter model</strong>: Clean, Ladder, Cascade or Bite. The curve below shows what each one does.</li>
+                <li><strong>HPF</strong>: takes low end away after the filter. All the way down it is off.</li>
+                <li><strong>Analog</strong>: oscillator phase, <strong>Drift</strong> and <strong>Variance</strong>.</li>
+              </ol>
+            </figcaption>
+          </figure>
+          <ol>
+            <li>In <strong>Filter</strong>, open the model menu next to the filter types and pick a model:
+              <ul>
+                <li><strong>Clean</strong>: transparent, the way the synth always sounded.</li>
+                <li><strong>Ladder</strong>: a transistor ladder. Warm and round, and loud signals saturate. Raising <strong>Resonance</strong> thins the bass, like on the classic hardware.</li>
+                <li><strong>Cascade</strong>: smoother and cleaner. Resonance keeps the bass, which suits pads, brass and chords.</li>
+                <li><strong>Bite</strong>: aggressive. The resonance screams and growls instead of whistling; <strong>Drive</strong> makes it bite harder.</li>
+              </ul>
+              <span class="result">With high <strong>Resonance</strong> every model can whistle on its own. <strong>Cutoff</strong> sets the pitch of that whistle.</span></li>
+            <li>In <strong>Analog</strong>, raise <strong>Drift</strong>.<span class="result">Each voice's pitch and brightness wander slowly, so held notes and chords breathe instead of standing still.</span></li>
+            <li>Raise <strong>Variance</strong> and play a chord.<span class="result">Each of the 16 voices is a little detuned, brighter or slower than the others, like the separate voice boards of a polyphonic analog synth. A voice always sounds the same, so an export sounds exactly like playback.</span></li>
+            <li>Set <strong>Phase</strong> to <strong>Free</strong>.<span class="result">The oscillators keep running between notes, so each note starts slightly differently. <strong>Reset</strong> starts every note the same way, which keeps a bass or an 808 punchy.</span></li>
+            <li>For pads and chords, raise <strong>HPF</strong> toward 100–200 Hz.<span class="result">The low end gets lighter, leaving room for the bass and kick.</span></li>
+          </ol>
+          <p>With four poles, <strong>Ladder</strong> and <strong>Cascade</strong> are already 12 dB down at the cutoff. Set to the same <strong>Cutoff</strong>, they sound darker than <strong>Clean</strong>, so turn the cutoff up after you switch. A new filter model, filter type or phase takes effect on the next note; notes already sounding keep theirs.</p>
         </section>
 
         <section>

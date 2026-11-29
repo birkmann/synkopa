@@ -43,4 +43,10 @@ export const plNames: Record<string, string> = {
   'Sub Drop': 'Zjazd Sub',
   'Wind Noise': 'Szum Wiatru',
   'Impact': 'Uderzenie',
+  'Melodic Bass': 'Bas Melodyczny',
+  'Analog Pad': 'Pad Analogowy',
+  'Analog Keys': 'Klawisz Analogowy',
+  'Analog Brass': 'Dęte Analogowe',
+  'Clean': 'Czysty',
+  'Free': 'Swobodna',
 };

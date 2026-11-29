@@ -43,30 +43,94 @@ impl Line {
     }
 }
 
-/// Two-voice stereo chorus (quadrature modulation between the sides).
+/// Stereo chorus, three types (`params::CHORUSES`):
+/// * **Classic**: two voices per side, quadrature modulation between the sides.
+/// * **Juno**: one bucket-brigade-style voice per side, a triangle LFO (0.6 Hz) moving the two
+///   sides in opposite directions around 3.5 ms: the wide, liquid chorus of the classic Roland
+///   polysynths.
+/// * **Ensemble**: three voices per side 120° apart, each moved by a slow (0.6 Hz) and a fast
+///   (6.1 Hz) sine, the right side 60° on: the shimmering, multiplied sound of a string machine.
+///
+/// A type change crossfades the wet signal over 30 ms, so it never clicks on a held note.
 struct Chorus {
     l: Line,
     r: Line,
     ph1: f32,
     ph2: f32,
+    /// Juno / Ensemble slow LFO and Ensemble fast LFO.
+    ph_s: f32,
+    ph_f: f32,
+    mode: u8,
+    from: u8,
+    /// Crossfade from `from` to `mode`, 0 → 1.
+    xf: f32,
 }
 
+const ENS_PH: [f32; 3] = [0.0, 1.0 / 3.0, 2.0 / 3.0];
+
 impl Chorus {
-    fn process(&mut self, l: &mut [f32], r: &mut [f32], mix: f32, sr: f32) {
+    fn new(len: usize) -> Self {
+        Self { l: Line::new(len), r: Line::new(len), ph1: 0.0, ph2: 0.25, ph_s: 0.0, ph_f: 0.0, mode: 0, from: 0, xf: 1.0 }
+    }
+
+    /// The wet left/right of chorus type `mode` at the current phases.
+    #[inline(always)]
+    fn wet(&self, mode: u8, ms: f32) -> (f32, f32) {
+        match mode {
+            1 => {
+                // triangle −1..1
+                let tri = 1.0 - 4.0 * (self.ph_s - 0.5).abs();
+                let (d, m) = (3.5 * ms, 1.8 * ms);
+                (self.l.read(d + m * tri), self.r.read(d - m * tri))
+            }
+            2 => {
+                let (d, ms_, mf) = (6.0 * ms, 1.3 * ms, 0.14 * ms);
+                let (mut wl, mut wr) = (0.0, 0.0);
+                for k in ENS_PH {
+                    let sl = (TAU * (self.ph_s + k)).sin();
+                    let fl = (TAU * (self.ph_f + k)).sin();
+                    let sr_ = (TAU * (self.ph_s + k + 1.0 / 6.0)).sin();
+                    let fr = (TAU * (self.ph_f + k + 1.0 / 6.0)).sin();
+                    wl += self.l.read(d + ms_ * sl + mf * fl);
+                    wr += self.r.read(d + ms_ * sr_ + mf * fr);
+                }
+                (wl * (1.0 / 3.0), wr * (1.0 / 3.0))
+            }
+            _ => {
+                let (d1, m1, d2, m2) = (11.0 * ms, 2.2 * ms, 17.0 * ms, 3.1 * ms);
+                let (a, b) = ((TAU * self.ph1).sin(), (TAU * self.ph2).sin());
+                let (ac, bc) = ((TAU * self.ph1).cos(), (TAU * self.ph2).cos());
+                (0.5 * (self.l.read(d1 + m1 * a) + self.l.read(d2 + m2 * b)), 0.5 * (self.r.read(d1 + m1 * ac) + self.r.read(d2 - m2 * bc)))
+            }
+        }
+    }
+
+    fn process(&mut self, l: &mut [f32], r: &mut [f32], mix: f32, mode: u8, sr: f32) {
         let ms = sr / 1000.0;
-        let (d1, m1, d2, m2) = (11.0 * ms, 2.2 * ms, 17.0 * ms, 3.1 * ms);
-        let (s1, s2) = (0.43 / sr, 0.27 / sr);
+        if mode != self.mode {
+            // a change during a crossfade restarts it from the type that sounds most
+            self.from = if self.xf < 0.5 { self.from } else { self.mode };
+            self.mode = mode;
+            self.xf = 0.0;
+        }
+        let xf_step = 1.0 / (0.03 * sr);
+        let (s1, s2, ss, sf) = (0.43 / sr, 0.27 / sr, 0.6 / sr, 6.1 / sr);
         for i in 0..l.len() {
             self.l.push(l[i]);
             self.r.push(r[i]);
-            let (a, b) = ((TAU * self.ph1).sin(), (TAU * self.ph2).sin());
-            let (ac, bc) = ((TAU * self.ph1).cos(), (TAU * self.ph2).cos());
-            let wl = 0.5 * (self.l.read(d1 + m1 * a) + self.l.read(d2 + m2 * b));
-            let wr = 0.5 * (self.r.read(d1 + m1 * ac) + self.r.read(d2 - m2 * bc));
+            let (mut wl, mut wr) = self.wet(self.mode, ms);
+            if self.xf < 1.0 {
+                let (ol, or) = self.wet(self.from, ms);
+                wl = ol + (wl - ol) * self.xf;
+                wr = or + (wr - or) * self.xf;
+                self.xf = (self.xf + xf_step).min(1.0);
+            }
             l[i] = l[i] * (1.0 - 0.35 * mix) + wl * mix;
             r[i] = r[i] * (1.0 - 0.35 * mix) + wr * mix;
             self.ph1 = (self.ph1 + s1).fract();
             self.ph2 = (self.ph2 + s2).fract();
+            self.ph_s = (self.ph_s + ss).fract();
+            self.ph_f = (self.ph_f + sf).fract();
         }
     }
 }
@@ -127,7 +191,7 @@ impl Fx {
             sr,
             sat,
             sat_set,
-            chorus: Chorus { l: Line::new((sr * 0.03) as usize + 8), r: Line::new((sr * 0.03) as usize + 8), ph1: 0.0, ph2: 0.25 },
+            chorus: Chorus::new((sr * 0.03) as usize + 8),
             delay: PingPong { l: Line::new(delay_len), r: Line::new(delay_len), d: 0.0, lp: 0.0, hp: 0.0 },
             reverb,
             rv_vals: [f32::NAN; crate::processor::MAX_PARAMS],
@@ -180,7 +244,7 @@ impl Fx {
         // on a held note) fades in a continuous wet signal instead of a wet signal that
         // starts with a jump.
         let ch = p[ix::FX_CHORUS] * 0.01;
-        self.chorus.process(l, r, ch, sr);
+        self.chorus.process(l, r, ch, p[ix::FX_CMODE] as u8, sr);
         let dm = p[ix::FX_DELAY] * 0.01;
         let dsec = Self::delay_secs(p, bpm);
         if self.delay.d == 0.0 {

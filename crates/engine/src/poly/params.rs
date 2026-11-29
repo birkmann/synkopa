@@ -67,6 +67,12 @@ pub const DEST_SCALE: [f32; 16] = [48.0, 48.0, 48.0, 1.0, 1.0, 1.0, 1.0, 8.0, 1.
 /// Mod matrix slots.
 pub const SLOTS: usize = 8;
 pub const FILTERS: &[&str] = &["LP 12", "LP 24", "BP", "HP", "Notch"];
+/// Filter models (see `analog`): the linear SVF, then the three saturating analog models.
+pub const MODELS: &[&str] = &["Clean", "Ladder", "Cascade", "Bite"];
+pub const PHASES: &[&str] = &["Reset", "Free"];
+pub const CHORUSES: &[&str] = &["Classic", "Juno", "Ensemble"];
+/// High pass at or below this (its minimum, 20 Hz) is off: the voices' sum is untouched.
+pub const HPF_OFF: f32 = 20.5;
 pub const MODES: &[&str] = &["Poly", "Mono", "Legato"];
 pub const DELAY_TIMES: &[&str] = &["1/16", "1/8T", "1/8", "1/8D", "1/4", "1/4D", "1/2"];
 pub const DELAY_BEATS: [f32; 7] = [0.25, 1.0 / 3.0, 0.5, 0.75, 1.0, 1.5, 2.0];
@@ -106,12 +112,17 @@ params! {
     UNI_VOICES = choice("uni_voices", "Unison", 0.0, &["1", "3", "5", "7"]);
     UNI_DETUNE = p("uni_detune", "Detune", 0.0, 100.0, 25.0, "%", false);
     UNI_WIDTH = p("uni_width", "Width", 0.0, 100.0, 70.0, "%", false);
+    AN_DRIFT = p("an_drift", "Drift", 0.0, 100.0, 0.0, "%", false);
+    AN_VAR = p("an_var", "Variance", 0.0, 100.0, 0.0, "%", false);
+    AN_PHASE = choice("an_phase", "Phase", 0.0, PHASES);
     FLT_TYPE = choice("flt_type", "Type", 0.0, FILTERS);
+    FLT_MODEL = choice("flt_model", "Model", 0.0, MODELS);
     FLT_CUTOFF = p("flt_cutoff", "Cutoff", 20.0, 20000.0, 12000.0, "Hz", true);
     FLT_RES = p("flt_res", "Resonance", 0.0, 100.0, 10.0, "%", false);
     FLT_DRIVE = p("flt_drive", "Drive", 0.0, 100.0, 0.0, "%", false);
     FLT_KEY = p("flt_key", "Key track", 0.0, 100.0, 0.0, "%", false);
     FLT_ENV = p("flt_env", "Env amount", -8.0, 8.0, 0.0, "oct", false);
+    FLT_HPF = p("flt_hpf", "High pass", 20.0, 2000.0, 20.0, "Hz", true);
     AMP_A = p("amp_a", "Attack", 0.5, 10000.0, 2.0, "ms", true);
     AMP_D = p("amp_d", "Decay", 1.0, 10000.0, 300.0, "ms", true);
     AMP_S = p("amp_s", "Sustain", 0.0, 100.0, 100.0, "%", false);
@@ -156,6 +167,7 @@ params! {
     V_GLIDE = p("v_glide", "Glide", 0.0, 2000.0, 0.0, "ms", false);
     FX_DRIVE = p("fx_drive", "Drive", 0.0, 100.0, 0.0, "%", false);
     FX_CHORUS = p("fx_chorus", "Chorus", 0.0, 100.0, 0.0, "%", false);
+    FX_CMODE = choice("fx_cmode", "Chorus type", 0.0, CHORUSES);
     FX_DELAY = p("fx_delay", "Delay", 0.0, 100.0, 0.0, "%", false);
     FX_DTIME = choice("fx_dtime", "Delay time", 3.0, DELAY_TIMES);
     FX_DFB = p("fx_dfb", "Feedback", 0.0, 90.0, 35.0, "%", false);
@@ -181,11 +193,12 @@ pub struct SectionDef {
 }
 
 /// (id, name, first param, last param + 1): the layout of the synth panel.
-const SECTIONS: [(&str, &str, usize, usize); 13] = [
+const SECTIONS: [(&str, &str, usize, usize); 14] = [
     ("osc1", "Osc 1", ix::O1_WAVE, ix::O2_WAVE),
     ("osc2", "Osc 2", ix::O2_WAVE, ix::SUB_LEVEL),
     ("subnoise", "Sub / Noise", ix::SUB_LEVEL, ix::UNI_VOICES),
-    ("unison", "Unison", ix::UNI_VOICES, ix::FLT_TYPE),
+    ("unison", "Unison", ix::UNI_VOICES, ix::AN_DRIFT),
+    ("analog", "Analog", ix::AN_DRIFT, ix::FLT_TYPE),
     ("filter", "Filter", ix::FLT_TYPE, ix::AMP_A),
     ("ampenv", "Amp env", ix::AMP_A, ix::MOD_A),
     ("modenv", "Mod env", ix::MOD_A, ix::L1_WAVE),

@@ -8,13 +8,14 @@ import { createSignal, effect, onCleanup, onMount } from '../lib/reactive';
 import type { AutoTarget, Channel, ParamDef, SynthCatalog } from '../api/types';
 import { t, tName } from '../lib/i18n';
 import { pFmt, pNorm, pVal } from '../lib/presets';
-import { clampSynth, synthParam, synthValue, withSynthParam, withSynthPreset } from '../lib/synth';
+import { clampSynth, filterDb, synthParam, synthValue, withSynthParam, withSynthPreset } from '../lib/synth';
 import { autoDisplay, autoTweak, autoWheel, isAutomated, isOverridden, paramMenu, type Tweak } from '../state/automation';
 import { commit, Gesture } from '../state/edit';
-import { chanById, chanOp } from '../state/pattern';
+import { audition, chanById, chanOp } from '../state/pattern';
 import { S } from '../state/store';
-import { openMenu, say, type MenuItem } from '../state/ui';
+import { say } from '../state/ui';
 import { Knob, Segmented } from '../ui/Knob';
+import { SynthBrowser } from './SynthBrowser';
 import { rgba, T, themeVersion } from '../ui/theme';
 
 type SynthCh = Channel & { kind: 'synth' };
@@ -70,20 +71,20 @@ function Panel(props: { cat: SynthCatalog; c: Channel }) {
     const i = list().findIndex(p => p.name === presetName());
     load(list()[(i + d + list().length) % list().length].name);
   };
-  const pick = (x: number, y: number) => {
-    const items: MenuItem[] = [{ t: 'title', label: t('b.sp.presets') }];
-    for (const g of props.cat.categories) {
-      const ps = props.cat.presets.filter(p => p.category === g);
-      if (ps.length) items.push({ t: 'sub', label: tName(g), items: ps.map(p => ({ t: 'item', label: tName(p.name), kbd: p.name === presetName() ? '●' : '', act: () => load(p.name) }) as MenuItem) });
-    }
-    openMenu(x, y, items, 360);
+  // the browser loads as you click or step, and plays a short note so each sound is heard
+  // (when the app's note audition is on; basses an octave and a half lower)
+  const [browsing, setBrowsing] = createSignal(false);
+  const browseLoad = (name: string) => {
+    load(name);
+    const c = props.cat.presets.find(p => p.name === name)?.category;
+    audition(ch().id, c === '808' || c === 'Bas' ? 48 : 60, 0.8);
   };
   return (
     <div class="syn">
       <div class="syn-top">
         <div class="syn-preset">
           <button class="arrow" title={t('b.sp.prev')} onClick={() => step(-1)}>‹</button>
-          <button class="name" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); pick(r.left, r.bottom + 4); }} title={t('b.sp.choose')}>
+          <button class={['name', { open: browsing() }]} onClick={() => setBrowsing(!browsing())} title={t('b.sp.choose')} aria-expanded={browsing() ? "true" : "false"}>
             <span class="ell">{presetName() ? tName(presetName()!) : t('b.sp.custom')}</span>
             <span class="cat">{tName(list().find(p => p.name === presetName())?.category ?? '') || t('b.sp.edited')}</span>
           </button>
@@ -91,7 +92,7 @@ function Panel(props: { cat: SynthCatalog; c: Channel }) {
         </div>
         <div class="syn-tabs">
           <For each={[['osc', 'OSC'], ['mod', 'MOD'], ['fx', 'FX']] as [Tab, string][]}>{([id, l]) =>
-            <button class={{ on: lastTab() === id }} onClick={() => setLastTab(id)}>{l}</button>}</For>
+            <button class={{ on: lastTab() === id && !browsing() }} onClick={() => { setLastTab(id); setBrowsing(false); }}>{l}</button>}</For>
         </div>
         <div class="syn-voice">
           <Choice ctx={ctx} id="v_mode" />
@@ -99,10 +100,12 @@ function Panel(props: { cat: SynthCatalog; c: Channel }) {
           <K ctx={ctx} id="fx_out" label={t('b.sp.output')} />
         </div>
       </div>
-      <Macros ctx={ctx} />
-      <Show when={lastTab() === 'osc'}><OscTab ctx={ctx} /></Show>
-      <Show when={lastTab() === 'mod'}><ModTab ctx={ctx} /></Show>
-      <Show when={lastTab() === 'fx'}><FxTab ctx={ctx} /></Show>
+      <Show when={!browsing()} fallback={<SynthBrowser cat={props.cat} current={presetName()} load={browseLoad} close={() => setBrowsing(false)} />}>
+        <Macros ctx={ctx} />
+        <Show when={lastTab() === 'osc'}><OscTab ctx={ctx} /></Show>
+        <Show when={lastTab() === 'mod'}><ModTab ctx={ctx} /></Show>
+        <Show when={lastTab() === 'fx'}><FxTab ctx={ctx} /></Show>
+      </Show>
     </div>
   );
 }
@@ -119,19 +122,28 @@ function OscTab(props: { ctx: Ctx }) {
         <div class="syn-row"><K ctx={c} id="sub_level" label="Sub" color={C_OSC} /><Choice ctx={c} id="sub_oct" /></div>
         <div class="syn-row"><K ctx={c} id="noise_level" label={t('b.sp.noise')} color={C_OSC} /><K ctx={c} id="noise_color" label={t('b.sp.colour')} color={C_OSC} /></div>
       </Card>
-      <Card title={t('b.sp.filter')} color={C_FLT} class="flt" head={<Choice ctx={c} id="flt_type" />}>
-        <Plot draw={(g, w, h) => drawFilter(g, w, h, c)} deps={() => [c.v('flt_type'), c.v('flt_cutoff'), c.v('flt_res'), c.v('flt_drive')]} />
+      <Card title={t('b.sp.filter')} color={C_FLT} class="flt"
+        head={<><Choice ctx={c} id="flt_model" select title={t('b.sp.model') + ': ' + t('b.sp.modelHint')} /><Choice ctx={c} id="flt_type" /></>}>
+        <Plot draw={(g, w, h) => drawFilter(g, w, h, c)} deps={() => [c.v('flt_model'), c.v('flt_type'), c.v('flt_cutoff'), c.v('flt_res'), c.v('flt_hpf')]} />
         <div class="syn-row">
           <K ctx={c} id="flt_cutoff" label="Cutoff" color={C_FLT} size="md" />
           <K ctx={c} id="flt_res" label={t('b.sp.resonance')} color={C_FLT} size="md" />
           <K ctx={c} id="flt_drive" label="Drive" color={C_FLT} />
           <K ctx={c} id="flt_env" label={t('b.sp.envelope')} color={C_FLT} />
           <K ctx={c} id="flt_key" label="Key" color={C_FLT} />
+          <K ctx={c} id="flt_hpf" label={t('b.sp.hpf')} color={C_FLT} hint={t('b.sp.hpfHint')} offAt={20.5} />
         </div>
       </Card>
       <Card title="Unison" color={C_OSC} class="uni">
         <Choice ctx={c} id="uni_voices" />
         <div class="syn-row"><K ctx={c} id="uni_detune" label="Detune" color={C_OSC} /><K ctx={c} id="uni_width" label={t('b.sp.width')} color={C_OSC} /></div>
+      </Card>
+      <Card title={t('b.sp.analog')} color={C_OSC} class="ana">
+        <Choice ctx={c} id="an_phase" title={t('b.sp.phaseHint')} />
+        <div class="syn-row">
+          <K ctx={c} id="an_drift" label={t('b.sp.drift')} color={C_OSC} hint={t('b.sp.driftHint')} />
+          <K ctx={c} id="an_var" label={t('b.sp.variance')} color={C_OSC} hint={t('b.sp.varianceHint')} />
+        </div>
       </Card>
       <Card title={t('b.sp.ampEnv')} color={C_ENV} class="amp">
         <Plot draw={(g, w, h) => drawAdsr(g, w, h, c, 'amp')} deps={() => [c.v('amp_a'), c.v('amp_d'), c.v('amp_s'), c.v('amp_r')]} />
@@ -187,7 +199,10 @@ function FxTab(props: { ctx: Ctx }) {
   return (
     <div class="syn-grid fx">
       <Card title="Drive" color={C_FX}><div class="syn-row"><K ctx={c} id="fx_drive" label={t('b.sp.overdrive')} color={C_FX} size="md" /></div></Card>
-      <Card title="Chorus" color={C_FX}><div class="syn-row"><K ctx={c} id="fx_chorus" label={t('b.sp.amount')} color={C_FX} size="md" /></div></Card>
+      <Card title="Chorus" color={C_FX}>
+        <div class="syn-row"><K ctx={c} id="fx_chorus" label={t('b.sp.amount')} color={C_FX} size="md" /></div>
+        <Choice ctx={c} id="fx_cmode" title={t('b.sp.chorusHint')} />
+      </Card>
       <Card title="Delay" color={C_FX}>
         <div class="syn-row"><K ctx={c} id="fx_delay" label={t('b.sp.amount')} color={C_FX} size="md" /><K ctx={c} id="fx_dfb" label={t('b.sp.feedback')} color={C_FX} /></div>
         <Choice ctx={c} id="fx_dtime" />
@@ -231,18 +246,20 @@ function Card(props: { title: string; color: string; class?: string; head?: JSX.
   );
 }
 
-function K(props: { ctx: Ctx; id: string; label: string; color?: string; size?: 'sm' | 'md' }) {
+function K(props: { ctx: Ctx; id: string; label: string; color?: string; size?: 'sm' | 'md'; hint?: string; offAt?: number }) {
   const d = () => props.ctx.def(props.id);
+  // a knob whose bottom switches its stage off says so instead of showing a value
+  const fmt = (p: ParamDef, v: number) => (props.offAt != null && v <= props.offAt ? t('b.sp.off') : pFmt(p, v));
   let g: Tweak | null = null;
   const staticOps = (p: ParamDef, t: number) => [chanOp(withSynthParam(props.ctx.cat, props.ctx.ch(), props.id, pVal(p, t)))];
   return (
     <Show when={d()}>{p => (
       <Knob key={'syn' + props.id} label={props.label} size={props.size ?? 'sm'} color={props.color}
-        t={() => pNorm(p(), props.ctx.v(props.id))} text={() => pFmt(p(), props.ctx.v(props.id))}
+        t={() => pNorm(p(), props.ctx.v(props.id))} text={() => fmt(p(), props.ctx.v(props.id))}
         zero={() => (p().min < 0 && p().max > 0 && !p().log ? pNorm(p(), 0) : 0)}
-        title={t('b.sp.knobTitle', { label: tName(p().label) })}
+        title={(props.hint ? props.hint + '\n' : '') + t('b.sp.knobTitle', { label: tName(p().label) })}
         onStart={() => { g = autoTweak(props.ctx.target(props.id), props.label, t => staticOps(p(), t), { color: props.color }); }}
-        onChange={t => { g?.move(t); say(props.label + ' ' + pFmt(p(), pVal(p(), t))); }}
+        onChange={t => { g?.move(t); say(props.label + ' ' + fmt(p(), pVal(p(), t))); }}
         onEnd={() => { g?.end(); g = null; }}
         onReset={() => props.ctx.set(props.id, p().def, props.label)}
         automated={() => props.ctx.auto(props.id)}
@@ -253,16 +270,17 @@ function K(props: { ctx: Ctx; id: string; label: string; color?: string; size?: 
   );
 }
 
-function Choice(props: { ctx: Ctx; id: string; bare?: boolean; select?: boolean }) {
+function Choice(props: { ctx: Ctx; id: string; bare?: boolean; select?: boolean; title?: string }) {
   const d = () => props.ctx.def(props.id);
+  const title = () => props.title ?? tName(d()!.label);
   return (
     <Show when={d()?.options}>{opts => (
       <Show when={opts().length <= 5 && !props.select} fallback={
-        <select class={['sel syn-sel', { auto: props.ctx.auto(props.id) }]} title={tName(d()!.label)} value={String(Math.round(props.ctx.v(props.id)))} onChange={e => props.ctx.set(props.id, +e.currentTarget.value)}
+        <select class={['sel syn-sel', { auto: props.ctx.auto(props.id) }]} title={title()} value={String(Math.round(props.ctx.v(props.id)))} onChange={e => props.ctx.set(props.id, +e.currentTarget.value)}
           onContextMenu={e => { e.preventDefault(); e.stopPropagation(); props.ctx.menu(props.id, e.clientX, e.clientY); }}>
           <For each={opts()}>{(o, i) => <option value={String(i())}>{tName(o)}</option>}</For>
         </select>}>
-        <Segmented small options={opts().map(o => tName(o))} value={() => Math.round(props.ctx.v(props.id))} pick={i => props.ctx.set(props.id, i)} title={tName(d()!.label)}
+        <Segmented small options={opts().map(o => tName(o))} value={() => Math.round(props.ctx.v(props.id))} pick={i => props.ctx.set(props.id, i)} title={title()}
           onMenu={(x, y) => props.ctx.menu(props.id, x, y)} />
       </Show>
     )}</Show>
@@ -408,28 +426,20 @@ function drawOsc(g: CanvasRenderingContext2D, w: number, h: number, c: Ctx, n: 1
 
 function drawFilter(g: CanvasRenderingContext2D, w: number, h: number, c: Ctx) {
   grid(g, w, h, 10, 4);
-  const type = Math.round(c.v('flt_type')), fc = c.v('flt_cutoff'), res = c.v('flt_res') / 100;
-  const Q = 0.707 * Math.pow(18, res * res);
+  const model = Math.round(c.v('flt_model')), type = Math.round(c.v('flt_type')), fc = c.v('flt_cutoff'), res = c.v('flt_res') / 100, hpf = c.v('flt_hpf');
   const top = 18, bot = -36, ydb = (db: number) => (top - Math.max(bot, Math.min(top, db))) / (top - bot) * h;
+  const fx = (f: number) => Math.log(f / 20) / Math.log(1000) * w;
   g.font = '10px monospace'; g.fillStyle = T.vizLabel;
-  for (const f of [100, 1000, 10000]) { const x = Math.log(f / 20) / Math.log(1000) * w; g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), x + 3, h - 4); }
+  for (const f of [100, 1000, 10000]) g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), fx(f) + 3, h - 4);
   g.beginPath();
   for (let i = 0; i <= w; i++) {
-    const f = 20 * Math.pow(1000, i / w), x = f / fc;
-    const re = 1 - x * x, im = x / Q, den = re * re + im * im;
-    let mag2: number;
-    if (type === 0) mag2 = 1 / den;
-    else if (type === 1) mag2 = 1 / (den * den);
-    else if (type === 2) mag2 = im * im / den;
-    else if (type === 3) mag2 = (x ** 4) / den;
-    else mag2 = (re * re) / den;
-    const db = 10 * Math.log10(Math.max(1e-9, mag2));
+    const db = filterDb(model, type, fc, res, hpf, 20 * Math.pow(1000, i / w));
     i ? g.lineTo(i, ydb(db)) : g.moveTo(i, ydb(db));
   }
   g.strokeStyle = C_FLT; g.lineWidth = 2; g.shadowColor = rgba(C_FLT, 0.6); g.shadowBlur = 6; g.stroke(); g.shadowBlur = 0;
   g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = rgba(C_FLT, 0.12); g.fill();
-  const xc = Math.log(fc / 20) / Math.log(1000) * w;
-  g.fillStyle = C_FLT; g.beginPath(); g.arc(xc, ydb(0), 4, 0, Math.PI * 2); g.fill();
+  g.fillStyle = C_FLT; g.beginPath(); g.arc(fx(fc), ydb(filterDb(model, type, fc, res, hpf, fc)), 4, 0, Math.PI * 2); g.fill();
+  if (hpf > 20.5) { g.fillStyle = rgba(C_FLT, 0.55); g.beginPath(); g.arc(fx(hpf), ydb(0), 3, 0, Math.PI * 2); g.fill(); }
 }
 
 function drawAdsr(g: CanvasRenderingContext2D, w: number, h: number, c: Ctx, k: 'amp' | 'mod') {

@@ -9,13 +9,19 @@
 //! ```text
 //! osc 1 ─┐ (wavetable, unison ≤ 7, detune, width)
 //! osc 2 ─┤
-//! sub ───┼─ drive (tanh, 2× oversampled) ─ SVF (LP12/LP24/BP/HP/notch) ─ amp env × vel ─ pan
-//! noise ─┘
+//! sub ───┼─ drive (tanh, 2× oversampled) ─ filter (LP12/LP24/BP/HP/notch) ─ amp env × vel ─ pan
+//! noise ─┘                                   Clean SVF, or Ladder / Cascade / Bite at 2×
 //! ```
+//!
+//! Analog character: each voice slot is a *voice card* with fixed small offsets (tune, cutoff,
+//! envelope times, shape, glide: Variance), notes rotate through the cards, and Drift moves
+//! every voice's pitch and cutoff slowly at random. The summed voices pass a 12 dB high-pass
+//! (off at its 20 Hz minimum) before the effects.
 //!
 //! Real time: nothing here allocates, locks or does I/O once built; the wavetables are
 //! generated once (see [`tables::bank`]) when the first instance is made.
 
+pub mod analog;
 pub mod fx;
 pub mod lab;
 pub mod params;
@@ -32,7 +38,7 @@ use crate::rt::{ChanRt, InsertRt};
 use crate::synth::{pan_gains, Dest};
 use params::{ix, SYNC_BEATS};
 pub use params::{Patch, COUNT, PARAMS};
-use voice::{EnvCoef, Voice};
+use voice::{EnvCoef, Svf, SvfCoef, Voice, CARD};
 
 /// Voices that can sound at once.
 pub const POLY: usize = 16;
@@ -203,6 +209,12 @@ pub struct SynthInst {
     /// and whether it put any out.
     out: (Vec<f32>, Vec<f32>),
     wrote: bool,
+    /// Each voice slot's fixed character (see [`voice::card`]) and where the next note looks
+    /// for a free slot (notes rotate through the cards, like a polyphonic analog's voices).
+    cards: [[f32; CARD]; POLY],
+    next_slot: usize,
+    /// The high-pass after the voices, per channel.
+    hp: [Svf; 2],
 }
 
 impl SynthInst {
@@ -248,6 +260,9 @@ impl SynthInst {
             age: 0,
             out: (vec![0.0; OUT_CAP], vec![0.0; OUT_CAP]),
             wrote: false,
+            cards: std::array::from_fn(|i| voice::card(0xC0FF_EE00 ^ (chan as u32).wrapping_mul(0x85EB_CA6B), i)),
+            next_slot: 0,
+            hp: [Svf::default(); 2],
         }
     }
 
@@ -440,7 +455,8 @@ impl SynthInst {
             }
             let from = if glide >= 1.0 { self.chord_from } else { None };
             let slot = self.free_slot();
-            self.voices[slot].start(&p, id, key, vel, live, self.age, seed, from, glide);
+            let card = self.cards[slot];
+            self.voices[slot].start(&p, &card, id, key, vel, live, self.age, seed, from, glide);
             self.voices[slot].npan = pan;
         } else {
             // mono / legato: one voice, a stack of held keys (last note wins)
@@ -481,7 +497,8 @@ impl SynthInst {
                 } else {
                     None
                 };
-                self.voices[0].start(&p, id, key, vel, live, self.age, seed, from, glide);
+                let card = self.cards[0];
+                self.voices[0].start(&p, &card, id, key, vel, live, self.age, seed, from, glide);
                 self.voices[0].npan = pan;
                 if sounding && amp > 0.002 {
                     self.voices[0].take_over(amp, menv, STEAL_S * self.sr);
@@ -519,9 +536,11 @@ impl SynthInst {
     }
 
     /// A free voice slot, stealing (with a short fade) when all 16 sound: the oldest released
-    /// voice first, else the oldest one.
+    /// voice first, else the oldest one. Free slots are taken in turn from after the last one
+    /// used, so repeated notes move through the voice cards.
     fn free_slot(&mut self) -> usize {
-        if let Some(i) = self.voices[..POLY].iter().position(|v| !v.on) {
+        if let Some(i) = (0..POLY).map(|j| (self.next_slot + j) % POLY).find(|&i| !self.voices[i].on) {
+            self.next_slot = (i + 1) % POLY;
             return i;
         }
         let pick = (0..POLY)
@@ -588,7 +607,7 @@ impl SynthInst {
                 let t = self.target[i];
                 if !params::smoothed(i) {
                     self.cur[i] = t;
-                } else if i == ix::FLT_CUTOFF {
+                } else if i == ix::FLT_CUTOFF || i == ix::FLT_HPF {
                     let (a, b) = (self.cur[i].ln(), t.ln());
                     self.cur[i] = (a + (b - a) * k).exp();
                 } else {
@@ -646,6 +665,19 @@ impl SynthInst {
             for v in self.voices.iter_mut().filter(|v| v.on) {
                 v.render(&ctx, &mut self.bl[..m], &mut self.br[..m]);
                 any |= v.on;
+            }
+            let hpf = self.cur[ix::FLT_HPF];
+            if hpf > params::HPF_OFF {
+                let hc = SvfCoef::new((std::f32::consts::PI * hpf / self.sr).tan(), std::f32::consts::SQRT_2);
+                let [h0, h1] = &mut self.hp;
+                for i in 0..m {
+                    self.bl[i] = h0.tick(self.bl[i], &hc, voice::HP);
+                    self.br[i] = h1.tick(self.br[i], &hc, voice::HP);
+                }
+                h0.flush();
+                h1.flush();
+            } else {
+                self.hp = [Svf::default(); 2];
             }
             self.fx.process(&mut self.bl[..m], &mut self.br[..m], &self.cur, bpm);
             let trim = 10f32.powf(self.cur[ix::FX_OUT] / 20.0);

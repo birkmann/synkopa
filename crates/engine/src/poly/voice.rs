@@ -3,6 +3,7 @@
 
 use std::f32::consts::{FRAC_PI_4, PI, SQRT_2};
 
+use super::analog::{self, Analog};
 use super::params::{ix, Patch, DEST_SCALE, SLOTS};
 use super::tables::{self, Bank, HB_TAPS, SAW, SINE, SQUARE};
 use crate::dsp::saturate_tanh;
@@ -222,9 +223,11 @@ impl Os2 {
         }
     }
 
-    /// One input sample through `f` at 2× rate; returns one output sample.
+    /// One input sample through `f` at 2× rate; returns one output sample. `f` sees the two
+    /// sub-samples in time order (the even one, x[n−8], then the odd one half a sample later),
+    /// so it may hold state (a filter).
     #[inline(always)]
-    pub fn process(&mut self, x: f32, hb: &[f32; HB_TAPS], f: impl Fn(f32) -> f32) -> f32 {
+    pub fn process(&mut self, x: f32, hb: &[f32; HB_TAPS], mut f: impl FnMut(f32) -> f32) -> f32 {
         Self::push(&mut self.x, &mut self.xp, 16, x);
         let h = &self.x[self.xp..self.xp + 16]; // h[15] = x[n], h[0] = x[n-15]
         let even = h[7];
@@ -232,7 +235,8 @@ impl Os2 {
         for j in 0..HB_TAPS {
             odd += hb[j] * (h[7 - j] + h[8 + j]);
         }
-        let (a, b) = (f(even), f(2.0 * odd));
+        let a = f(even);
+        let b = f(2.0 * odd);
         Self::push(&mut self.e, &mut self.ep, 8, a);
         Self::push(&mut self.o, &mut self.op, 16, b);
         let e = &self.e[self.ep..self.ep + 8]; // e[7] = newest
@@ -348,6 +352,33 @@ const UNI_PAN: [[f32; MAX_UNI]; 4] = [
 /// Outer unison voices at 100 % detune: ± half a semitone (x² knob curve).
 const MAX_SPREAD_ST: f32 = 0.5;
 
+/// A voice card's fixed offsets (see [`card`]): osc 1 tune, osc 2 tune, cutoff, envelope times,
+/// shape, glide time; each −1..1, scaled by Variance.
+pub const CARD: usize = 6;
+/// Variance at 100 %: the furthest a voice card sits from the patch.
+const VAR_ST: f32 = 0.09;
+const VAR_OCT: f32 = 0.3;
+const VAR_TIME_OCT: f32 = 0.35;
+const VAR_SHAPE: f32 = 0.06;
+/// Drift at 100 %: how far the slow wander takes each oscillator's pitch and the cutoff.
+const DRIFT_ST: f32 = 0.08;
+const DRIFT_OCT: f32 = 0.12;
+/// Drift: a new random target this often, approached with this time constant.
+const DRIFT_HOLD_S: f32 = 0.35;
+const DRIFT_TAU_S: f32 = 0.5;
+
+/// The fixed character of voice card `slot` of a synth whose cards are seeded by `seed`: like
+/// the voice boards of a polyphonic analog, each of the 16 voices is a little sharp or flat, a
+/// little brighter or darker, a little faster or slower — the same every time it plays, so a
+/// render repeats exactly.
+pub fn card(seed: u32, slot: usize) -> [f32; CARD] {
+    let mut s = (seed ^ (slot as u32 + 1).wrapping_mul(0x9E37_79B9)) | 1;
+    for _ in 0..4 {
+        xorshift(&mut s);
+    }
+    std::array::from_fn(|_| xorshift(&mut s))
+}
+
 /// Everything a voice reads that is shared by all voices for one control chunk.
 pub struct Ctx<'a> {
     pub bank: &'static Bank,
@@ -392,6 +423,15 @@ pub struct Voice {
     warp1: u8,
     warp2: u8,
     ftype: u8,
+    /// Filter model (`analog::model`), captured at the note's start like the filter type.
+    model: u8,
+    /// This voice slot's card (see [`card`]).
+    card: [f32; CARD],
+    /// Drift of osc 1, osc 2 and the cutoff (−1..1, slewed towards `drift_t`), and samples
+    /// until the next target.
+    drift: [f32; 3],
+    drift_t: [f32; 3],
+    drift_left: u32,
     sub_div: f32,
     drive_on: bool,
     ph1: [f32; MAX_UNI],
@@ -404,6 +444,7 @@ pub struct Voice {
     rnd: f32,
     noise_lp: f32,
     svf: [[Svf; 2]; 2],
+    an: [Analog; 2],
     os: [Os2; 2],
     pub amp: Env,
     pub menv: Env,
@@ -437,6 +478,11 @@ impl Default for Voice {
             warp1: warp::OFF,
             warp2: warp::OFF,
             ftype: LP12,
+            model: analog::model::CLEAN,
+            card: [0.0; CARD],
+            drift: [0.0; 3],
+            drift_t: [0.0; 3],
+            drift_left: 0,
             sub_div: 0.5,
             drive_on: false,
             ph1: [0.0; MAX_UNI],
@@ -448,6 +494,7 @@ impl Default for Voice {
             rnd: 0.0,
             noise_lp: 0.0,
             svf: [[Svf::default(); 2]; 2],
+            an: [Analog::default(); 2],
             os: [Os2::default(); 2],
             amp: Env::default(),
             menv: Env::default(),
@@ -543,11 +590,13 @@ impl<'a> Osc<'a> {
 }
 
 impl Voice {
-    /// Starts a note in this (free) slot. `from`: pitch to glide from (`None` = start on the note).
+    /// Starts a note in this (free) slot, whose voice card is `card`. `from`: pitch to glide
+    /// from (`None` = start on the note).
     #[allow(clippy::too_many_arguments)]
     pub fn start(
         &mut self,
         p: &Patch,
+        card: &[f32; CARD],
         note: u32,
         key: u8,
         vel: f32,
@@ -575,11 +624,15 @@ impl Voice {
             warp1: p[ix::O1_WARP] as u8,
             warp2: p[ix::O2_WARP] as u8,
             ftype: p[ix::FLT_TYPE] as u8,
+            model: p[ix::FLT_MODEL] as u8,
+            card: *card,
             sub_div: if p[ix::SUB_OCT] > 0.5 { 0.25 } else { 0.5 },
             drive_on: p[ix::FLT_DRIVE] > 0.0 || drive_mod,
             ..Voice::default()
         };
-        if n_uni > 1 {
+        let free = p[ix::AN_PHASE] > 0.5;
+        if n_uni > 1 || free {
+            // free-running oscillators (or unison copies): every note meets them mid-cycle
             for k in 0..n_uni {
                 self.ph1[k] = xorshift(&mut rng) * 0.5 + 0.5;
                 self.ph2[k] = xorshift(&mut rng) * 0.5 + 0.5;
@@ -589,11 +642,22 @@ impl Voice {
             // random phase so two bright waves do not stack their edges note after note
             self.ph2[0] = xorshift(&mut rng) * 0.5 + 0.5;
         }
+        if free {
+            self.ph_sub = xorshift(&mut rng) * 0.5 + 0.5;
+        }
         self.rnd = xorshift(&mut rng);
         self.rng = rng;
+        // drift starts somewhere along its wander, not at the centre (its own stream, so the
+        // noise of a patch without drift is what it always was)
+        let mut dr = seed.rotate_left(16) ^ 0x6A09_E667 | 1;
+        for j in 0..3 {
+            self.drift[j] = xorshift(&mut dr);
+            self.drift_t[j] = self.drift[j];
+        }
         self.st_target = key as f32;
         self.st = from.unwrap_or(key as f32);
-        self.set_glide(glide_samples);
+        let var = p[ix::AN_VAR] * 0.01;
+        self.set_glide(glide_samples * (card[5] * var * VAR_TIME_OCT).exp2());
         self.amp.gate();
         self.menv.gate();
     }
@@ -653,19 +717,42 @@ impl Voice {
         let dt_a4 = 440.0 * inv_sr;
         let lvl1 = p[ix::O1_LEVEL] * 0.01;
         let lvl2 = p[ix::O2_LEVEL] * 0.01;
-        let sh1 = p[ix::O1_SHAPE] * 0.01;
-        let sh2 = p[ix::O2_SHAPE] * 0.01;
-        let c1 = p[ix::O1_COARSE];
-        let c2 = p[ix::O2_COARSE] + p[ix::O2_FINE] * 0.01;
+        // analog character: this voice card's fixed offsets (Variance) and the slow wander
+        // (Drift), both constant over the chunk
+        let var = p[ix::AN_VAR] * 0.01;
+        let drift = p[ix::AN_DRIFT] * 0.01;
+        if drift > 0.0 {
+            self.wander(l.len(), c.sr);
+        }
+        let cd = &self.card;
+        let sh_var = var * VAR_SHAPE * cd[4];
+        let sh1 = p[ix::O1_SHAPE] * 0.01 + sh_var;
+        let sh2 = p[ix::O2_SHAPE] * 0.01 + sh_var;
+        let c1 = p[ix::O1_COARSE] + var * VAR_ST * cd[0] + drift * DRIFT_ST * self.drift[0];
+        let c2 = p[ix::O2_COARSE] + p[ix::O2_FINE] * 0.01 + var * VAR_ST * cd[1] + drift * DRIFT_ST * self.drift[1];
+        let (amp_c, menv_c) = if var > 0.0 {
+            let s = (cd[3] * var * VAR_TIME_OCT).exp2();
+            (
+                EnvCoef::new(p[ix::AMP_A] * s, p[ix::AMP_D] * s, p[ix::AMP_S] * 0.01, p[ix::AMP_R] * s, c.sr),
+                EnvCoef::new(p[ix::MOD_A] * s, p[ix::MOD_D] * s, p[ix::MOD_S] * 0.01, p[ix::MOD_R] * s, c.sr),
+            )
+        } else {
+            (c.amp, c.menv)
+        };
         let sub = p[ix::SUB_LEVEL] * 0.01;
         let noise = p[ix::NOISE_LEVEL] * 0.01;
         let ncol = p[ix::NOISE_COLOR] * 0.01;
-        let cut_oct = p[ix::FLT_CUTOFF].log2();
+        let cut_oct = p[ix::FLT_CUTOFF].log2() + var * VAR_OCT * cd[2] + drift * DRIFT_OCT * self.drift[2];
         let res0 = p[ix::FLT_RES] * 0.01;
         let fdrive0 = p[ix::FLT_DRIVE] * 0.01;
         let ktrack = p[ix::FLT_KEY] * 0.01;
         let envamt = p[ix::FLT_ENV];
         let max_fc = 0.45 * c.sr;
+        // the analog models run at 2× and may open to 0.9·fs (a four-pole needs room above
+        // 20 kHz to sound open)
+        let model = self.model;
+        let analog = model != analog::model::CLEAN;
+        let max_fc_an = 0.9 * c.sr;
         let velg = (0.2 + 0.8 * self.vel).powi(2);
         let n = self.n_uni;
         let bend = if self.live { c.bend } else { 0.0 };
@@ -716,8 +803,8 @@ impl Voice {
         let rise = [p[ix::L1_RISE] * 0.001 * c.sr, p[ix::L2_RISE] * 0.001 * c.sr];
         for i in 0..l.len() {
             self.t = self.t.saturating_add(1);
-            let me = self.menv.tick(&c.menv);
-            let ae = self.amp.tick(&c.amp);
+            let me = self.menv.tick(&menv_c);
+            let ae = self.amp.tick(&amp_c);
             self.sources(c, i, &mut srcv);
             srcv[src::MOD_ENV as usize] = me;
             for (j, r) in rise.iter().enumerate() {
@@ -804,29 +891,52 @@ impl Voice {
                 xr += s;
             }
 
-            // drive into the filter
-            if self.drive_on {
-                let (g, comp, w) = if drive_mod { shaper((fdrive0 + d[dst::DRIVE]).clamp(0.0, 1.0)) } else { drive_chunk };
-                let f = |x: f32| x + (saturate_tanh(g * x) * comp - x) * w;
-                xl = self.os[0].process(xl, &b.hb, f);
-                xr = self.os[1].process(xr, &b.hb, f);
-            }
-
             // filter: cutoff in octaves, coefficients every sample
             let oct = cut_oct + ktrack * (note - 60.0) / 12.0 + envamt * me + d[dst::CUTOFF];
-            let fc = oct.exp2().clamp(16.0, max_fc);
-            let g = (PI * fc * inv_sr).tan();
-            let k = if res_mod { damp((res0 + d[dst::RES]).clamp(0.0, 1.0), lp24) } else { k_chunk };
-            if self.ftype == LP24 {
-                let ca = SvfCoef::new(g, 1.0 / 0.5412);
-                let cb = SvfCoef::new(g, k);
-                let [s0, s1] = &mut self.svf;
-                xl = s1[0].tick(s0[0].tick(xl, &ca, LP12), &cb, LP12);
-                xr = s1[1].tick(s0[1].tick(xr, &ca, LP12), &cb, LP12);
+            let res = if res_mod { (res0 + d[dst::RES]).clamp(0.0, 1.0) } else { res0 };
+            let shape = if !self.drive_on {
+                None
+            } else if drive_mod {
+                Some(shaper((fdrive0 + d[dst::DRIVE]).clamp(0.0, 1.0)))
             } else {
-                let cf = SvfCoef::new(g, k);
-                xl = self.svf[0][0].tick(xl, &cf, self.ftype);
-                xr = self.svf[0][1].tick(xr, &cf, self.ftype);
+                Some(drive_chunk)
+            };
+            if analog {
+                // drive and the analog model together at 2× (one up/down conversion)
+                let fc = oct.exp2().clamp(16.0, max_fc_an);
+                let mode = self.ftype;
+                let cf = analog::Coef::new(model, mode, (PI * fc * inv_sr * 0.5).tan(), res);
+                let (os, an) = (&mut self.os, &mut self.an);
+                let [an0, an1] = an;
+                let [os0, os1] = os;
+                if let Some((g, comp, w)) = shape {
+                    xl = os0.process(xl, &b.hb, |x| an0.tick(x + (saturate_tanh(g * x) * comp - x) * w, &cf, model, mode));
+                    xr = os1.process(xr, &b.hb, |x| an1.tick(x + (saturate_tanh(g * x) * comp - x) * w, &cf, model, mode));
+                } else {
+                    xl = os0.process(xl, &b.hb, |x| an0.tick(x, &cf, model, mode));
+                    xr = os1.process(xr, &b.hb, |x| an1.tick(x, &cf, model, mode));
+                }
+            } else {
+                // drive into the filter
+                if let Some((g, comp, w)) = shape {
+                    let f = |x: f32| x + (saturate_tanh(g * x) * comp - x) * w;
+                    xl = self.os[0].process(xl, &b.hb, f);
+                    xr = self.os[1].process(xr, &b.hb, f);
+                }
+                let fc = oct.exp2().clamp(16.0, max_fc);
+                let g = (PI * fc * inv_sr).tan();
+                let k = if res_mod { damp(res, lp24) } else { k_chunk };
+                if self.ftype == LP24 {
+                    let ca = SvfCoef::new(g, 1.0 / 0.5412);
+                    let cb = SvfCoef::new(g, k);
+                    let [s0, s1] = &mut self.svf;
+                    xl = s1[0].tick(s0[0].tick(xl, &ca, LP12), &cb, LP12);
+                    xr = s1[1].tick(s0[1].tick(xr, &ca, LP12), &cb, LP12);
+                } else {
+                    let cf = SvfCoef::new(g, k);
+                    xl = self.svf[0][0].tick(xl, &cf, self.ftype);
+                    xr = self.svf[0][1].tick(xr, &cf, self.ftype);
+                }
             }
 
             // amp, pan
@@ -855,12 +965,35 @@ impl Voice {
         for s in self.svf.iter_mut().flatten() {
             s.flush();
         }
+        if analog {
+            for a in self.an.iter_mut() {
+                a.flush();
+            }
+        }
         if self.noise_lp.abs() < 1e-20 {
             self.noise_lp = 0.0;
         }
         let silent_sustain = self.amp.st == SUSTAIN && c.amp.sus < 1e-4 && self.amp.v < 1e-4;
         if self.amp.st == IDLE || silent_sustain {
             self.on = false;
+        }
+    }
+
+    /// Drift over `n` samples: every [`DRIFT_HOLD_S`] each wander picks a new random target,
+    /// which it approaches with time constant [`DRIFT_TAU_S`] (a slow, smooth, never-repeating
+    /// movement, like an analog oscillator's temperature drift).
+    fn wander(&mut self, n: usize, sr: f32) {
+        if self.drift_left as usize <= n {
+            self.drift_left = (DRIFT_HOLD_S * sr) as u32;
+            for j in 0..3 {
+                self.drift_t[j] = xorshift(&mut self.rng);
+            }
+        } else {
+            self.drift_left -= n as u32;
+        }
+        let a = 1.0 - (-(n as f32) / (DRIFT_TAU_S * sr)).exp();
+        for j in 0..3 {
+            self.drift[j] += (self.drift_t[j] - self.drift[j]) * a;
         }
     }
 
