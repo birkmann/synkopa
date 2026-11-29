@@ -13,7 +13,9 @@
 //!   centre frequency, Q, length, level (a cubed uniform: many faint ticks, few loud ones) and
 //!   pan, so no two clicks sound alike; pops are rarer, lower and longer; shellac adds the
 //!   scratch of its 78 rpm revolution. Hum is 50 Hz with its odd and even harmonics. Follow
-//!   lets the noise ride the input level, Duck pulls it under loud passages.
+//!   lets the noise ride the input level, Duck pulls it under loud passages. The noise runs with
+//!   the transport, like a record on a turntable: Stop lets it fade out (300 ms), Play brings it
+//!   straight back, so a stopped project is silent and its meters fall.
 //! - **Wobble**: wow and flutter from a delay line read with 4-point Hermite interpolation. The
 //!   delay moves by a sine at Rate blended with a band-limited random curve (Wander sets the
 //!   blend), plus a faster flutter; depth is set as a pitch deviation, so the amplitude of the
@@ -809,6 +811,12 @@ pub struct Patina {
     n_gl: f32,
     n_gh: f32,
     hiss_drift: Drift,
+    /// The transport gate on the noise, 0 (stopped) .. 1 (playing), and its per-sample steps up
+    /// (5 ms) and down (300 ms; the gain is its square, so the fade-out eases like a spin-down).
+    run: f32,
+    run_up: f32,
+    run_down: f32,
+    playing: bool,
     // wobble
     buf: [Vec<f32>; 2],
     mask: usize,
@@ -891,6 +899,10 @@ impl Default for Patina {
             n_env: 0.0,
             n_att: 0.0,
             n_rel: 0.0,
+            run: 1.0,
+            run_up: 1.0,
+            run_down: 1.0,
+            playing: true,
             tone_lp: [0.0; 2],
             tone_k: 0.1,
             n_gl: 1.0,
@@ -1076,7 +1088,8 @@ impl Patina {
             let a = l[i].abs().max(r[i].abs());
             let k = if a > self.n_env { self.n_att } else { self.n_rel };
             self.n_env = flush(self.n_env + (a - self.n_env) * k);
-            let gain = self.s_ngain.next(target);
+            self.run = if self.playing { (self.run + self.run_up).min(1.0) } else { (self.run - self.run_down).max(0.0) };
+            let gain = self.s_ngain.next(target) * self.run * self.run;
             if gain < 1e-6 {
                 self.nbuf[0][i] = 0.0;
                 self.nbuf[1][i] = 0.0;
@@ -1355,6 +1368,8 @@ impl Processor for Patina {
         self.s_out.setup(sr, 20.0);
         self.n_att = 1.0 - (-1.0 / (0.005 * sr)).exp();
         self.n_rel = 1.0 - (-1.0 / (0.15 * sr)).exp();
+        self.run_up = 1.0 / (0.005 * sr);
+        self.run_down = 1.0 / (0.3 * sr);
         self.tone_k = 1.0 - (-TAU * 1000.0 / sr).exp();
         self.glue_att = 1.0 - (-1.0 / (0.002 * sr)).exp();
         self.glue_rel = 1.0 - (-1.0 / (0.085 * sr)).exp();
@@ -1371,8 +1386,9 @@ impl Processor for Patina {
         self.want = Settings::from_values(&p.values);
     }
 
-    fn process(&mut self, l: &mut [f32], r: &mut [f32], _ctx: &ProcessCtx) {
+    fn process(&mut self, l: &mut [f32], r: &mut [f32], ctx: &ProcessCtx) {
         let n = l.len().min(r.len());
+        self.playing = ctx.playing;
         let mut i0 = 0;
         while i0 < n {
             if self.left == 0 {
@@ -1381,6 +1397,7 @@ impl Processor for Patina {
                 if self.fresh {
                     // the first block starts at its targets: no fade-in from silence
                     self.fresh = false;
+                    self.run = if self.playing { 1.0 } else { 0.0 };
                     self.s_ngain.v = self.eff[0] * self.eff[0].sqrt();
                     self.s_pre.v = if self.want.pre { 1.0 } else { 0.0 };
                     self.s_aw.v = self.t_aw;

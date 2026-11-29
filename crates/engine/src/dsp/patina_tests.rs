@@ -135,7 +135,7 @@ fn crackle_is_made_of_distinct_clicks() {
     let mut p = Patina::default();
     p.prepare(sr, 256);
     p.set_params(&ParamBlock { values: values(&[("noise", 100.0), ("ntype", 1.0)]), ..Default::default() });
-    let ctx = ProcessCtx { sample_rate: sr, ..Default::default() };
+    let ctx = ProcessCtx { sample_rate: sr, playing: true, ..Default::default() };
     let (mut l, mut r) = (vec![0.0; 256], vec![0.0; 256]);
     for _ in 0..(sr as usize * 2 / 256) {
         l.fill(0.0);

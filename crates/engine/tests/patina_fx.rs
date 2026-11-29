@@ -99,6 +99,28 @@ fn follow_lets_the_noise_go_when_the_song_stops() {
 }
 
 #[test]
+fn stop_lets_the_noise_fade_out_and_play_brings_it_back() {
+    let (e, mut rt, ins) = setup("stop");
+    let id = e.project().next_id;
+    let mut f = patina(id, "Tylko szum winylu");
+    f.params.insert("nfollow".into(), 0.0);
+    e.apply(&[Op::PutFx { insert_id: ins, fx: f, index: None }], false, None).unwrap();
+    // into the silence after the tone: only the record's noise sounds
+    let _ = run(&mut rt, SR as usize * 3);
+    let (l, _) = run(&mut rt, SR as usize / 4);
+    assert!(rms(&l) > 1e-4, "noise while playing: {}", rms(&l));
+    e.stop().unwrap();
+    let (l, r) = run(&mut rt, SR as usize);
+    // it fades out (no cut: the first stopped block still sounds), then the output is silent
+    assert!(rms(&l[..BLOCK]) > 1e-5, "fades, does not cut");
+    let tail = &l[SR as usize * 4 / 10..];
+    assert!(tail.iter().chain(&r[SR as usize * 4 / 10..]).all(|v| v.abs() < 1e-6), "silent when stopped: {}", rms(tail));
+    e.play(3.0);
+    let (l, _) = run(&mut rt, SR as usize / 4);
+    assert!(rms(&l[BLOCK * 4..]) > 1e-4, "back on play: {}", rms(&l));
+}
+
+#[test]
 fn every_preset_plays_cleanly_and_survives_save_and_load() {
     let (e, mut rt, ins) = setup("presets");
     let id = e.project().next_id;
