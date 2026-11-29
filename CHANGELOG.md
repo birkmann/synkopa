@@ -4,6 +4,36 @@ What changed in each release of Synkopa (called WAVE up to 0.9.21). The newest v
 shown in the app after an update and is published as the release notes (see
 `docs/releasing.md`). Write for musicians: what you can do now, not how it works inside.
 
+## 0.9.39 — 2026-11-29
+
+### Added
+
+- **Analog warmth in the synth.** Pick a **Filter model** next to the filter types: **Clean**,
+  **Ladder** (warm, saturating), **Cascade** (smooth, keeps the bass under resonance) or
+  **Bite** (screaming, growling resonance). The new **Analog** card adds **Drift** (each voice
+  wanders slightly in pitch and cutoff) and **Variance** (every note gets its own slightly
+  different voice), and an **HPF** knob trims the low end. Exports sound the same as playback,
+  and existing projects and presets sound unchanged.
+- **Synth preset browser.** Click the preset name to search by name, type or filter model,
+  filter by category, keep favourites, and step with the up and down arrows while each preset
+  plays a preview note. 20 new analog presets, from Snarl Bass to Silk Pad and Ice Arp.
+- **Chorus types** on the synth's FX tab: Classic, Juno and Ensemble.
+
+### Changed
+
+- **Knobs work like FL Studio.** Drag up or down from where the knob is; hold **Ctrl** or
+  **Shift** for fine moves. The pointer stays put while you drag, so a long drag never stops
+  at the screen edge. **Alt+click** or a middle click resets; a double click no longer does.
+- **Channel lights in the Channel Rack.** Each channel has a green light that is lit while it
+  plays. Click it to turn the channel off or on; right-click or **Ctrl+click** to solo it, and
+  do it again to bring every channel back.
+- **EQ bands at the edges** of the graph are drawn whole and easy to grab.
+
+### Fixed
+
+- Patina's crackle, hiss and hum fade out when you stop playback instead of running on.
+- With a context menu open, right-clicking something else opens its menu straight away.
+
 ## 0.9.38 — 2026-11-28
 
 ### Added
