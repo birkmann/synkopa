@@ -75,6 +75,31 @@ describe('ContextMenu', () => {
     expect(outside).toHaveBeenCalledOnce();
   });
 
+  it('a right-click outside closes it and opens the menu of what was clicked, in one click', () => {
+    const down = vi.fn(), menu = vi.fn((e: MouseEvent) => e.preventDefault());
+    render(() => <div onPointerDown={down} onContextMenu={menu}>Row</div>);
+    openMenu(10, 10, items());
+    const row = screen.getByText('Row');
+    fireEvent.pointerDown(row, { button: 2 });
+    fireEvent.pointerUp(row, { button: 2 });
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    row.dispatchEvent(ev);
+    settle();
+    expect(down).not.toHaveBeenCalled(); // the press stays swallowed (a right-press may delete)
+    expect(menu).toHaveBeenCalledOnce();
+    expect(U.menu).toBeNull();
+  });
+
+  it('a right-click outside on something without a menu still blocks the native one', () => {
+    openMenu(10, 10, items());
+    const el = screen.getByText('Outside');
+    fireEvent.pointerDown(el, { button: 2 });
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    el.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(U.menu).toBeNull();
+  });
+
   it('a keyboard click (Enter on the focused control) is never swallowed', () => {
     openMenu(10, 10, items());
     fireEvent.pointerDown(screen.getByText('Outside'), { button: 0 });

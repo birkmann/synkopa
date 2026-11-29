@@ -25,23 +25,37 @@ const ariaBool = (v: boolean | undefined): 'true' | 'false' | undefined => (v ==
  * toolbar's stacking context, so pressing another title never reached its button and closed the
  * open menu only — one menu per press. Instead a capture listener dismisses everywhere except
  * inside the open menu and on the bar's titles, whose presses (and hover) open or switch menus.
+ *
+ * A right-press outside is the exception for its `contextmenu`: like a native menu (Windows
+ * Explorer), right-clicking something else closes the open menu and opens that thing's menu in
+ * the same click. The press itself is still swallowed (a right-press that deletes, as in the
+ * Playlist, never fires), only the `contextmenu` reaches the target; when nothing there takes it,
+ * its default (the WebView's own menu) is still blocked.
  */
 export function ContextMenu() {
   onMount(() => {
     // the release half of an absorbed press: the click (auxclick / contextmenu for the other
     // buttons) must not fire on whatever sits under the pointer; `swallowing` resets on the
     // next press, so a stray button's events from another press are never eaten
-    let swallowing = false;
+    let swallowing = false, right = false;
+    // after the target had its say: a contextmenu nobody handled must not show the WebView's menu
+    const unhandled = (e: Event) => { if (!e.defaultPrevented) e.preventDefault(); };
     const release = (e: UIEvent) => {
       if (!swallowing) return;
       // a click synthesized without a press (Enter / Space on the focused control, el.click())
       // is not part of the dismissed press and reaches it even while the press is swallowed
       if (!isPointerEvent(e)) return;
+      if (e.type === 'contextmenu' && right) {
+        right = false;
+        window.addEventListener('contextmenu', unhandled, { once: true });
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
     };
     const down = (e: PointerEvent) => {
       swallowing = false;
+      right = e.button === 2;
       if (!U.menu) return;
       const el = e.target instanceof Element ? e.target : null;
       if (pressKeepsMenu(el)) return;
