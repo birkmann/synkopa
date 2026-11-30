@@ -5,26 +5,26 @@
 
 <global> loop_mode=one_shot amp_veltrack=85 global_volume=18
 <group>
-<region> sample=KSHarp_E1_f.wav lokey=21 hikey=29 pitch_keycenter=28
-<region> sample=KSHarp_G1_mp.wav lokey=30 hikey=33 pitch_keycenter=31
-<region> sample=KSHarp_B1_mf.wav lokey=34 hikey=36 pitch_keycenter=35
-<region> sample=KSHarp_D2_mf.wav lokey=37 hikey=39 pitch_keycenter=38
-<region> sample=KSHarp_F2_mf.wav lokey=40 hikey=43 pitch_keycenter=41
-<region> sample=KSHarp_A2_mf.wav lokey=44 hikey=46 pitch_keycenter=45
+<region> sample=KSHarp_E1_f.wav lokey=21 hikey=29 pitch_keycenter=28 offset=785
+<region> sample=KSHarp_G1_mp.wav lokey=30 hikey=33 pitch_keycenter=31 offset=1015
+<region> sample=KSHarp_B1_mf.wav lokey=34 hikey=36 pitch_keycenter=35 offset=1460
+<region> sample=KSHarp_D2_mf.wav lokey=37 hikey=39 pitch_keycenter=38 offset=1843
+<region> sample=KSHarp_F2_mf.wav lokey=40 hikey=43 pitch_keycenter=41 offset=1341
+<region> sample=KSHarp_A2_mf.wav lokey=44 hikey=46 pitch_keycenter=45 offset=1593
 <region> sample=KSHarp_C3_mf.wav lokey=47 hikey=50 pitch_keycenter=48
-<region> sample=KSHarp_E3_mf.wav lokey=51 hikey=53 pitch_keycenter=52
-<region> sample=KSHarp_G3_mf.wav lokey=54 hikey=57 pitch_keycenter=55
-<region> sample=KSHarp_B3_mf.wav lokey=58 hikey=60 pitch_keycenter=59
-<region> sample=KSHarp_D4_mf.wav lokey=61 hikey=63 pitch_keycenter=62
-<region> sample=KSHarp_F4_mf.wav lokey=64 hikey=67 pitch_keycenter=65
-<region> sample=KSHarp_A4_mf.wav lokey=68 hikey=70 pitch_keycenter=69
-<region> sample=KSHarp_C5_mf.wav lokey=71 hikey=74 pitch_keycenter=72
-<region> sample=KSHarp_E5_mf.wav lokey=75 hikey=77 pitch_keycenter=76
-<region> sample=KSHarp_G5_mf.wav lokey=78 hikey=81 pitch_keycenter=79
-<region> sample=KSHarp_B5_mf.wav lokey=82 hikey=84 pitch_keycenter=83
-<region> sample=KSHarp_D6_mf.wav lokey=85 hikey=87 pitch_keycenter=86
-<region> sample=KSHarp_F6_mf.wav lokey=88 hikey=91 pitch_keycenter=89
-<region> sample=KSHarp_A6_mf.wav lokey=92 hikey=94 pitch_keycenter=93
-<region> sample=KSHarp_B6_mf.wav lokey=95 hikey=96 pitch_keycenter=95
-<region> sample=KSHarp_D7_f.wav lokey=97 hikey=99 pitch_keycenter=98
-<region> sample=KSHarp_F7_f.wav lokey=100 hikey=105 pitch_keycenter=101
+<region> sample=KSHarp_E3_mf.wav lokey=51 hikey=53 pitch_keycenter=52 offset=2142
+<region> sample=KSHarp_G3_mf.wav lokey=54 hikey=57 pitch_keycenter=55 offset=2902
+<region> sample=KSHarp_B3_mf.wav lokey=58 hikey=60 pitch_keycenter=59 offset=1450
+<region> sample=KSHarp_D4_mf.wav lokey=61 hikey=63 pitch_keycenter=62 offset=1063
+<region> sample=KSHarp_F4_mf.wav lokey=64 hikey=67 pitch_keycenter=65 offset=553
+<region> sample=KSHarp_A4_mf.wav lokey=68 hikey=70 pitch_keycenter=69 offset=850
+<region> sample=KSHarp_C5_mf.wav lokey=71 hikey=74 pitch_keycenter=72 offset=1056
+<region> sample=KSHarp_E5_mf.wav lokey=75 hikey=77 pitch_keycenter=76 offset=1011
+<region> sample=KSHarp_G5_mf.wav lokey=78 hikey=81 pitch_keycenter=79 offset=874
+<region> sample=KSHarp_B5_mf.wav lokey=82 hikey=84 pitch_keycenter=83 offset=863
+<region> sample=KSHarp_D6_mf.wav lokey=85 hikey=87 pitch_keycenter=86 offset=837
+<region> sample=KSHarp_F6_mf.wav lokey=88 hikey=91 pitch_keycenter=89 offset=855
+<region> sample=KSHarp_A6_mf.wav lokey=92 hikey=94 pitch_keycenter=93 offset=1279
+<region> sample=KSHarp_B6_mf.wav lokey=95 hikey=96 pitch_keycenter=95 offset=957
+<region> sample=KSHarp_D7_f.wav lokey=97 hikey=99 pitch_keycenter=98 offset=2358
+<region> sample=KSHarp_F7_f.wav lokey=100 hikey=105 pitch_keycenter=101 offset=1535

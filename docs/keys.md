@@ -156,7 +156,12 @@ size into `assets-manifest.json`, and writes the instrument's SFZ mapping. Add t
 lists it. A kit mapped from one folder of recordings is a `vcslKit({...})` entry: `even: { level, tune }`
 has the script measure every recording and write its own `volume` (a note that stands out is
 brought to its neighbours) and `tune` (a note more than `tune` cents off its key is brought onto
-it; the kalimba's tines were up to 60 cents off). A kit id must not be one the Library already
+it; the kalimba's tines were up to 60 cents off). Kits listed in `ATTACK_FROM` get an `offset` on every
+region whose recording begins with silence, so it starts 2 ms before its attack (the first frame
+above −30 dB of the file's peak, or for struck and plucked instruments 8 ms before the first frame
+above −12 dB if that is later: a finger settling on a tine is not the note): the kalimba's
+recordings had 100 ms before the pluck, the harp's
+up to 68 ms, and a note sounded that much late. A kit id must not be one the Library already
 uses (`marimba`, `glockenspiel` are its one-shot kits, hence `marimba-keys`, `glockenspiel-keys`). Only recordings whose licence allows redistribution qualify (CC0, CC-BY, public domain).
 
 Not there (yet): streaming from disk (every recording is in memory while an instrument plays),

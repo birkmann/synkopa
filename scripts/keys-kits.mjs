@@ -152,8 +152,9 @@ function folderRegions({ tree, dir, parse, lo, hi, prefix = '' }) {
   return { files, text };
 }
 
-/** A WAV's samples, channels averaged. */
-async function readMono(path) {
+/** A WAV's samples, channels averaged; with `loudest`, each frame's largest channel magnitude
+ *  instead (an attack in one channel of a spaced pair can cancel in the average). */
+async function readMono(path, loudest = false) {
   const b = await readFile(path);
   let p = 12, fmt, data;
   while (p + 8 <= b.length) {
@@ -166,12 +167,14 @@ async function readMono(path) {
   const bytes = fmt.bits / 8, frames = Math.floor(data.size / bytes / fmt.ch);
   const x = new Float32Array(frames);
   for (let i = 0; i < frames; i++) {
-    let s = 0;
+    let s = 0, top = 0;
     for (let c = 0; c < fmt.ch; c++) {
       const o = data.at + (i * fmt.ch + c) * bytes;
-      s += fmt.tag === 3 ? b.readFloatLE(o) : bytes === 3 ? b.readIntLE(o, 3) / 8388608 : b.readInt16LE(o) / 32768;
+      const v = fmt.tag === 3 ? b.readFloatLE(o) : bytes === 3 ? b.readIntLE(o, 3) / 8388608 : b.readInt16LE(o) / 32768;
+      s += v;
+      top = Math.max(top, Math.abs(v));
     }
-    x[i] = s / fmt.ch;
+    x[i] = loudest ? top : s / fmt.ch;
   }
   return { x, sr: fmt.sr };
 }
@@ -247,6 +250,41 @@ function vcslKit({ kit, id, name, title, description, what, dir, lo, hi, parse, 
       return { files: r.files, after };
     },
   };
+}
+
+/** Kits whose recordings begin with silence before the note (up to 100 ms on the kalimba): every
+ *  region of theirs starts at its attack, so a note sounds when it is played. The value is the
+ *  longest rise (ms) kept before the strike: a struck or plucked note is loud within a few
+ *  milliseconds, so what comes earlier is the player (a finger settling on a tine); a blown note
+ *  swells, and all of its rise is kept. */
+const ATTACK_FROM = new Map([
+  ['upright-piano', 8], ['harp', 8], ['vibraphone', 8], ['glockenspiel-keys', 8], ['tubular-bells', 8], ['kalimba', 8], ['marimba-keys', 8],
+  ['flute', Infinity],
+]);
+
+/** The frame a recording's note starts at: 2 ms before its attack. The attack begins at the first
+ *  frame above −30 dB of the peak, or `rise` ms before the first frame above −12 dB if that is
+ *  later (see [`ATTACK_FROM`]). */
+async function attackFrame(path, rise) {
+  // the loudest channel of each frame: the note starts when either side does
+  const { x, sr } = await readMono(path, true);
+  let peak = 0;
+  for (const v of x) peak = Math.max(peak, v);
+  const first = db => { const f = peak * 10 ** (db / 20); let i = 0; while (i < x.length && Math.abs(x[i]) < f) i++; return i; };
+  const at = Math.max(first(-30), first(-12) - Math.round(rise * 0.001 * sr));
+  return Math.max(0, at - Math.round(0.002 * sr));
+}
+
+/** `text` with an `offset` on every region whose recording (in `dir`) starts late. */
+async function fromAttack(text, dir, rise) {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^<region> sample=(\S+)/.exec(lines[i]);
+    if (!m || / offset=/.test(lines[i])) continue;
+    const at = await attackFrame(join(dir, m[1]), rise);
+    if (at > 0) lines[i] += ` offset=${at}`;
+  }
+  return lines.join('\n');
 }
 
 let bgCache;
@@ -697,6 +735,7 @@ for (const kit of KITS.filter(k => !only.length || only.includes(k.id))) {
   }));
   samples.sort((a, b) => files.findIndex(f => f.file === a.file) - files.findIndex(f => f.file === b.file));
   if (after) sfz = await after(cache);
+  if (ATTACK_FROM.has(kit.id)) for (const id of Object.keys(sfz)) sfz[id] = await fromAttack(sfz[id], cache, ATTACK_FROM.get(kit.id));
   const entry = {
     id: kit.id,
     name: kit.name,

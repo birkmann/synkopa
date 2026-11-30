@@ -8,136 +8,138 @@
 // is continuous across layer boundaries; on top of that (velocity / 127) scales every layer
 // alike, the dynamic range a player expects (the original mapping adds 73 % veltrack).
 // Keys above D#6 have no dampers on a grand: they ring on after the key is let go.
+// Each note starts at its attack (`offset`: 2 ms before the first frame above -30 dB of the
+// recording's peak); the recordings begin with up to 36 ms of silence.
 
 <global> ampeg_release=0.5
 
 <group> lovel=1 hivel=25 amp_velcurve_1=0.0006 amp_velcurve_7=0.0297 amp_velcurve_13=0.1024 amp_velcurve_19=0.2187 amp_velcurve_25=0.3786
-<region> sample=A0v1.flac lokey=21 hikey=22 pitch_keycenter=21
-<region> sample=C1v1.flac lokey=23 hikey=25 pitch_keycenter=24
-<region> sample=D#1v1.flac lokey=26 hikey=28 pitch_keycenter=27
-<region> sample=F#1v1.flac lokey=29 hikey=31 pitch_keycenter=30
-<region> sample=A1v1.flac lokey=32 hikey=34 pitch_keycenter=33
-<region> sample=C2v1.flac lokey=35 hikey=37 pitch_keycenter=36
-<region> sample=D#2v1.flac lokey=38 hikey=40 pitch_keycenter=39
-<region> sample=F#2v1.flac lokey=41 hikey=43 pitch_keycenter=42
-<region> sample=A2v1.flac lokey=44 hikey=46 pitch_keycenter=45
-<region> sample=C3v1.flac lokey=47 hikey=49 pitch_keycenter=48
-<region> sample=D#3v1.flac lokey=50 hikey=52 pitch_keycenter=51
-<region> sample=F#3v1.flac lokey=53 hikey=55 pitch_keycenter=54
-<region> sample=A3v1.flac lokey=56 hikey=58 pitch_keycenter=57
-<region> sample=C4v1.flac lokey=59 hikey=61 pitch_keycenter=60
-<region> sample=D#4v1.flac lokey=62 hikey=64 pitch_keycenter=63
-<region> sample=F#4v1.flac lokey=65 hikey=67 pitch_keycenter=66
-<region> sample=A4v1.flac lokey=68 hikey=70 pitch_keycenter=69
-<region> sample=C5v1.flac lokey=71 hikey=73 pitch_keycenter=72
-<region> sample=D#5v1.flac lokey=74 hikey=76 pitch_keycenter=75
-<region> sample=F#5v1.flac lokey=77 hikey=79 pitch_keycenter=78
-<region> sample=A5v1.flac lokey=80 hikey=82 pitch_keycenter=81
-<region> sample=C6v1.flac lokey=83 hikey=85 pitch_keycenter=84
-<region> sample=D#6v1.flac lokey=86 hikey=88 pitch_keycenter=87
-<region> sample=F#6v1.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3
-<region> sample=A6v1.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3
-<region> sample=C7v1.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4
-<region> sample=D#7v1.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4
-<region> sample=F#7v1.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4
-<region> sample=A7v1.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4
-<region> sample=C8v1.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4
+<region> sample=A0v1.flac lokey=21 hikey=22 pitch_keycenter=21 offset=199
+<region> sample=C1v1.flac lokey=23 hikey=25 pitch_keycenter=24 offset=910
+<region> sample=D#1v1.flac lokey=26 hikey=28 pitch_keycenter=27 offset=581
+<region> sample=F#1v1.flac lokey=29 hikey=31 pitch_keycenter=30 offset=493
+<region> sample=A1v1.flac lokey=32 hikey=34 pitch_keycenter=33 offset=100
+<region> sample=C2v1.flac lokey=35 hikey=37 pitch_keycenter=36 offset=459
+<region> sample=D#2v1.flac lokey=38 hikey=40 pitch_keycenter=39 offset=254
+<region> sample=F#2v1.flac lokey=41 hikey=43 pitch_keycenter=42 offset=531
+<region> sample=A2v1.flac lokey=44 hikey=46 pitch_keycenter=45 offset=435
+<region> sample=C3v1.flac lokey=47 hikey=49 pitch_keycenter=48 offset=684
+<region> sample=D#3v1.flac lokey=50 hikey=52 pitch_keycenter=51 offset=638
+<region> sample=F#3v1.flac lokey=53 hikey=55 pitch_keycenter=54 offset=554
+<region> sample=A3v1.flac lokey=56 hikey=58 pitch_keycenter=57 offset=239
+<region> sample=C4v1.flac lokey=59 hikey=61 pitch_keycenter=60 offset=592
+<region> sample=D#4v1.flac lokey=62 hikey=64 pitch_keycenter=63 offset=557
+<region> sample=F#4v1.flac lokey=65 hikey=67 pitch_keycenter=66 offset=405
+<region> sample=A4v1.flac lokey=68 hikey=70 pitch_keycenter=69 offset=480
+<region> sample=C5v1.flac lokey=71 hikey=73 pitch_keycenter=72 offset=437
+<region> sample=D#5v1.flac lokey=74 hikey=76 pitch_keycenter=75 offset=491
+<region> sample=F#5v1.flac lokey=77 hikey=79 pitch_keycenter=78 offset=423
+<region> sample=A5v1.flac lokey=80 hikey=82 pitch_keycenter=81 offset=123
+<region> sample=C6v1.flac lokey=83 hikey=85 pitch_keycenter=84 offset=567
+<region> sample=D#6v1.flac lokey=86 hikey=88 pitch_keycenter=87 offset=111
+<region> sample=F#6v1.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3 offset=211
+<region> sample=A6v1.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3 offset=291
+<region> sample=C7v1.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4 offset=205
+<region> sample=D#7v1.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4 offset=153
+<region> sample=F#7v1.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4 offset=151
+<region> sample=A7v1.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4 offset=534
+<region> sample=C8v1.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4 offset=192
 
 <group> lovel=26 hivel=63 amp_velcurve_26=0.1109 amp_velcurve_32=0.1680 amp_velcurve_38=0.2369 amp_velcurve_44=0.3176 amp_velcurve_48=0.3780 amp_velcurve_50=0.4093 amp_velcurve_56=0.5105 amp_velcurve_62=0.6226 amp_velcurve_63=0.6423
-<region> sample=A0v6.flac lokey=21 hikey=22 pitch_keycenter=21
-<region> sample=C1v6.flac lokey=23 hikey=25 pitch_keycenter=24
-<region> sample=D#1v6.flac lokey=26 hikey=28 pitch_keycenter=27
-<region> sample=F#1v6.flac lokey=29 hikey=31 pitch_keycenter=30
-<region> sample=A1v6.flac lokey=32 hikey=34 pitch_keycenter=33
-<region> sample=C2v6.flac lokey=35 hikey=37 pitch_keycenter=36
-<region> sample=D#2v6.flac lokey=38 hikey=40 pitch_keycenter=39
-<region> sample=F#2v6.flac lokey=41 hikey=43 pitch_keycenter=42
-<region> sample=A2v6.flac lokey=44 hikey=46 pitch_keycenter=45
-<region> sample=C3v6.flac lokey=47 hikey=49 pitch_keycenter=48
-<region> sample=D#3v6.flac lokey=50 hikey=52 pitch_keycenter=51
-<region> sample=F#3v6.flac lokey=53 hikey=55 pitch_keycenter=54
-<region> sample=A3v6.flac lokey=56 hikey=58 pitch_keycenter=57
-<region> sample=C4v6.flac lokey=59 hikey=61 pitch_keycenter=60
-<region> sample=D#4v6.flac lokey=62 hikey=64 pitch_keycenter=63
-<region> sample=F#4v6.flac lokey=65 hikey=67 pitch_keycenter=66
-<region> sample=A4v6.flac lokey=68 hikey=70 pitch_keycenter=69
-<region> sample=C5v6.flac lokey=71 hikey=73 pitch_keycenter=72
-<region> sample=D#5v6.flac lokey=74 hikey=76 pitch_keycenter=75
-<region> sample=F#5v6.flac lokey=77 hikey=79 pitch_keycenter=78
-<region> sample=A5v6.flac lokey=80 hikey=82 pitch_keycenter=81
-<region> sample=C6v6.flac lokey=83 hikey=85 pitch_keycenter=84
-<region> sample=D#6v6.flac lokey=86 hikey=88 pitch_keycenter=87
-<region> sample=F#6v6.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3
-<region> sample=A6v6.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3
-<region> sample=C7v6.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4
-<region> sample=D#7v6.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4
-<region> sample=F#7v6.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4
-<region> sample=A7v6.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4
-<region> sample=C8v6.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4
+<region> sample=A0v6.flac lokey=21 hikey=22 pitch_keycenter=21 offset=1200
+<region> sample=C1v6.flac lokey=23 hikey=25 pitch_keycenter=24 offset=1450
+<region> sample=D#1v6.flac lokey=26 hikey=28 pitch_keycenter=27 offset=866
+<region> sample=F#1v6.flac lokey=29 hikey=31 pitch_keycenter=30 offset=755
+<region> sample=A1v6.flac lokey=32 hikey=34 pitch_keycenter=33 offset=322
+<region> sample=C2v6.flac lokey=35 hikey=37 pitch_keycenter=36 offset=374
+<region> sample=D#2v6.flac lokey=38 hikey=40 pitch_keycenter=39 offset=265
+<region> sample=F#2v6.flac lokey=41 hikey=43 pitch_keycenter=42 offset=415
+<region> sample=A2v6.flac lokey=44 hikey=46 pitch_keycenter=45 offset=570
+<region> sample=C3v6.flac lokey=47 hikey=49 pitch_keycenter=48 offset=787
+<region> sample=D#3v6.flac lokey=50 hikey=52 pitch_keycenter=51 offset=515
+<region> sample=F#3v6.flac lokey=53 hikey=55 pitch_keycenter=54 offset=615
+<region> sample=A3v6.flac lokey=56 hikey=58 pitch_keycenter=57 offset=515
+<region> sample=C4v6.flac lokey=59 hikey=61 pitch_keycenter=60 offset=673
+<region> sample=D#4v6.flac lokey=62 hikey=64 pitch_keycenter=63 offset=562
+<region> sample=F#4v6.flac lokey=65 hikey=67 pitch_keycenter=66 offset=527
+<region> sample=A4v6.flac lokey=68 hikey=70 pitch_keycenter=69 offset=520
+<region> sample=C5v6.flac lokey=71 hikey=73 pitch_keycenter=72 offset=523
+<region> sample=D#5v6.flac lokey=74 hikey=76 pitch_keycenter=75 offset=595
+<region> sample=F#5v6.flac lokey=77 hikey=79 pitch_keycenter=78 offset=523
+<region> sample=A5v6.flac lokey=80 hikey=82 pitch_keycenter=81 offset=934
+<region> sample=C6v6.flac lokey=83 hikey=85 pitch_keycenter=84 offset=604
+<region> sample=D#6v6.flac lokey=86 hikey=88 pitch_keycenter=87 offset=459
+<region> sample=F#6v6.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3 offset=494
+<region> sample=A6v6.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3 offset=503
+<region> sample=C7v6.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4 offset=568
+<region> sample=D#7v6.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4 offset=324
+<region> sample=F#7v6.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4 offset=579
+<region> sample=A7v6.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4 offset=470
+<region> sample=C8v6.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4 offset=381
 
 <group> lovel=64 hivel=102 amp_velcurve_64=0.3892 amp_velcurve_70=0.4635 amp_velcurve_76=0.5441 amp_velcurve_82=0.6311 amp_velcurve_84=0.6614 amp_velcurve_88=0.7545 amp_velcurve_94=0.9093 amp_velcurve_100=1.0833 amp_velcurve_102=1.1458
-<region> sample=A0v11.flac lokey=21 hikey=22 pitch_keycenter=21
-<region> sample=C1v11.flac lokey=23 hikey=25 pitch_keycenter=24
-<region> sample=D#1v11.flac lokey=26 hikey=28 pitch_keycenter=27
-<region> sample=F#1v11.flac lokey=29 hikey=31 pitch_keycenter=30
-<region> sample=A1v11.flac lokey=32 hikey=34 pitch_keycenter=33
-<region> sample=C2v11.flac lokey=35 hikey=37 pitch_keycenter=36
-<region> sample=D#2v11.flac lokey=38 hikey=40 pitch_keycenter=39
-<region> sample=F#2v11.flac lokey=41 hikey=43 pitch_keycenter=42
-<region> sample=A2v11.flac lokey=44 hikey=46 pitch_keycenter=45
-<region> sample=C3v11.flac lokey=47 hikey=49 pitch_keycenter=48
-<region> sample=D#3v11.flac lokey=50 hikey=52 pitch_keycenter=51
-<region> sample=F#3v11.flac lokey=53 hikey=55 pitch_keycenter=54
-<region> sample=A3v11.flac lokey=56 hikey=58 pitch_keycenter=57
-<region> sample=C4v11.flac lokey=59 hikey=61 pitch_keycenter=60
-<region> sample=D#4v11.flac lokey=62 hikey=64 pitch_keycenter=63
-<region> sample=F#4v11.flac lokey=65 hikey=67 pitch_keycenter=66
-<region> sample=A4v11.flac lokey=68 hikey=70 pitch_keycenter=69
-<region> sample=C5v11.flac lokey=71 hikey=73 pitch_keycenter=72
-<region> sample=D#5v11.flac lokey=74 hikey=76 pitch_keycenter=75
-<region> sample=F#5v11.flac lokey=77 hikey=79 pitch_keycenter=78
-<region> sample=A5v11.flac lokey=80 hikey=82 pitch_keycenter=81
-<region> sample=C6v11.flac lokey=83 hikey=85 pitch_keycenter=84
-<region> sample=D#6v11.flac lokey=86 hikey=88 pitch_keycenter=87
-<region> sample=F#6v11.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3
-<region> sample=A6v11.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3
-<region> sample=C7v11.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4
-<region> sample=D#7v11.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4
-<region> sample=F#7v11.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4
-<region> sample=A7v11.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4
-<region> sample=C8v11.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4
+<region> sample=A0v11.flac lokey=21 hikey=22 pitch_keycenter=21 offset=671
+<region> sample=C1v11.flac lokey=23 hikey=25 pitch_keycenter=24 offset=1873
+<region> sample=D#1v11.flac lokey=26 hikey=28 pitch_keycenter=27 offset=743
+<region> sample=F#1v11.flac lokey=29 hikey=31 pitch_keycenter=30 offset=837
+<region> sample=A1v11.flac lokey=32 hikey=34 pitch_keycenter=33 offset=260
+<region> sample=C2v11.flac lokey=35 hikey=37 pitch_keycenter=36 offset=415
+<region> sample=D#2v11.flac lokey=38 hikey=40 pitch_keycenter=39 offset=292
+<region> sample=F#2v11.flac lokey=41 hikey=43 pitch_keycenter=42 offset=398
+<region> sample=A2v11.flac lokey=44 hikey=46 pitch_keycenter=45 offset=416
+<region> sample=C3v11.flac lokey=47 hikey=49 pitch_keycenter=48 offset=629
+<region> sample=D#3v11.flac lokey=50 hikey=52 pitch_keycenter=51 offset=507
+<region> sample=F#3v11.flac lokey=53 hikey=55 pitch_keycenter=54 offset=492
+<region> sample=A3v11.flac lokey=56 hikey=58 pitch_keycenter=57 offset=516
+<region> sample=C4v11.flac lokey=59 hikey=61 pitch_keycenter=60 offset=526
+<region> sample=D#4v11.flac lokey=62 hikey=64 pitch_keycenter=63 offset=557
+<region> sample=F#4v11.flac lokey=65 hikey=67 pitch_keycenter=66 offset=517
+<region> sample=A4v11.flac lokey=68 hikey=70 pitch_keycenter=69 offset=494
+<region> sample=C5v11.flac lokey=71 hikey=73 pitch_keycenter=72 offset=661
+<region> sample=D#5v11.flac lokey=74 hikey=76 pitch_keycenter=75 offset=579
+<region> sample=F#5v11.flac lokey=77 hikey=79 pitch_keycenter=78 offset=612
+<region> sample=A5v11.flac lokey=80 hikey=82 pitch_keycenter=81 offset=289
+<region> sample=C6v11.flac lokey=83 hikey=85 pitch_keycenter=84 offset=490
+<region> sample=D#6v11.flac lokey=86 hikey=88 pitch_keycenter=87 offset=446
+<region> sample=F#6v11.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3 offset=427
+<region> sample=A6v11.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3 offset=520
+<region> sample=C7v11.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4 offset=467
+<region> sample=D#7v11.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4 offset=646
+<region> sample=F#7v11.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4 offset=549
+<region> sample=A7v11.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4 offset=514
+<region> sample=C8v11.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4 offset=464
 
 <group> lovel=103 hivel=127 amp_velcurve_103=0.5775 amp_velcurve_109=0.6779 amp_velcurve_115=0.7889 amp_velcurve_121=0.9110 amp_velcurve_124=0.9764 amp_velcurve_127=1.0447
-<region> sample=A0v16.flac lokey=21 hikey=22 pitch_keycenter=21
-<region> sample=C1v16.flac lokey=23 hikey=25 pitch_keycenter=24
-<region> sample=D#1v16.flac lokey=26 hikey=28 pitch_keycenter=27
-<region> sample=F#1v16.flac lokey=29 hikey=31 pitch_keycenter=30
-<region> sample=A1v16.flac lokey=32 hikey=34 pitch_keycenter=33
-<region> sample=C2v16.flac lokey=35 hikey=37 pitch_keycenter=36
-<region> sample=D#2v16.flac lokey=38 hikey=40 pitch_keycenter=39
-<region> sample=F#2v16.flac lokey=41 hikey=43 pitch_keycenter=42
-<region> sample=A2v16.flac lokey=44 hikey=46 pitch_keycenter=45
-<region> sample=C3v16.flac lokey=47 hikey=49 pitch_keycenter=48
-<region> sample=D#3v16.flac lokey=50 hikey=52 pitch_keycenter=51
-<region> sample=F#3v16.flac lokey=53 hikey=55 pitch_keycenter=54
-<region> sample=A3v16.flac lokey=56 hikey=58 pitch_keycenter=57
-<region> sample=C4v16.flac lokey=59 hikey=61 pitch_keycenter=60
-<region> sample=D#4v16.flac lokey=62 hikey=64 pitch_keycenter=63
-<region> sample=F#4v16.flac lokey=65 hikey=67 pitch_keycenter=66
-<region> sample=A4v16.flac lokey=68 hikey=70 pitch_keycenter=69
-<region> sample=C5v16.flac lokey=71 hikey=73 pitch_keycenter=72
-<region> sample=D#5v16.flac lokey=74 hikey=76 pitch_keycenter=75
-<region> sample=F#5v16.flac lokey=77 hikey=79 pitch_keycenter=78
-<region> sample=A5v16.flac lokey=80 hikey=82 pitch_keycenter=81
-<region> sample=C6v16.flac lokey=83 hikey=85 pitch_keycenter=84
-<region> sample=D#6v16.flac lokey=86 hikey=88 pitch_keycenter=87
-<region> sample=F#6v16.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3
-<region> sample=A6v16.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3
-<region> sample=C7v16.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4
-<region> sample=D#7v16.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4
-<region> sample=F#7v16.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4
-<region> sample=A7v16.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4
-<region> sample=C8v16.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4
+<region> sample=A0v16.flac lokey=21 hikey=22 pitch_keycenter=21 offset=874
+<region> sample=C1v16.flac lokey=23 hikey=25 pitch_keycenter=24 offset=1685
+<region> sample=D#1v16.flac lokey=26 hikey=28 pitch_keycenter=27 offset=652
+<region> sample=F#1v16.flac lokey=29 hikey=31 pitch_keycenter=30 offset=656
+<region> sample=A1v16.flac lokey=32 hikey=34 pitch_keycenter=33 offset=188
+<region> sample=C2v16.flac lokey=35 hikey=37 pitch_keycenter=36 offset=342
+<region> sample=D#2v16.flac lokey=38 hikey=40 pitch_keycenter=39 offset=359
+<region> sample=F#2v16.flac lokey=41 hikey=43 pitch_keycenter=42 offset=510
+<region> sample=A2v16.flac lokey=44 hikey=46 pitch_keycenter=45 offset=525
+<region> sample=C3v16.flac lokey=47 hikey=49 pitch_keycenter=48 offset=659
+<region> sample=D#3v16.flac lokey=50 hikey=52 pitch_keycenter=51 offset=558
+<region> sample=F#3v16.flac lokey=53 hikey=55 pitch_keycenter=54 offset=596
+<region> sample=A3v16.flac lokey=56 hikey=58 pitch_keycenter=57 offset=604
+<region> sample=C4v16.flac lokey=59 hikey=61 pitch_keycenter=60 offset=557
+<region> sample=D#4v16.flac lokey=62 hikey=64 pitch_keycenter=63 offset=545
+<region> sample=F#4v16.flac lokey=65 hikey=67 pitch_keycenter=66 offset=451
+<region> sample=A4v16.flac lokey=68 hikey=70 pitch_keycenter=69 offset=538
+<region> sample=C5v16.flac lokey=71 hikey=73 pitch_keycenter=72 offset=566
+<region> sample=D#5v16.flac lokey=74 hikey=76 pitch_keycenter=75 offset=553
+<region> sample=F#5v16.flac lokey=77 hikey=79 pitch_keycenter=78 offset=548
+<region> sample=A5v16.flac lokey=80 hikey=82 pitch_keycenter=81 offset=1383
+<region> sample=C6v16.flac lokey=83 hikey=85 pitch_keycenter=84 offset=473
+<region> sample=D#6v16.flac lokey=86 hikey=88 pitch_keycenter=87 offset=477
+<region> sample=F#6v16.flac lokey=89 hikey=91 pitch_keycenter=90 ampeg_release=3 offset=482
+<region> sample=A6v16.flac lokey=92 hikey=94 pitch_keycenter=93 ampeg_release=3 offset=486
+<region> sample=C7v16.flac lokey=95 hikey=97 pitch_keycenter=96 ampeg_release=4 offset=405
+<region> sample=D#7v16.flac lokey=98 hikey=100 pitch_keycenter=99 ampeg_release=4 offset=385
+<region> sample=F#7v16.flac lokey=101 hikey=103 pitch_keycenter=102 ampeg_release=4 offset=621
+<region> sample=A7v16.flac lokey=104 hikey=106 pitch_keycenter=105 ampeg_release=4 offset=525
+<region> sample=C8v16.flac lokey=107 hikey=108 pitch_keycenter=108 ampeg_release=4 offset=571
 
 // key-release noise: the damper and the key falling back
 <group> trigger=release volume=-40 amp_veltrack=82 rt_decay=2
