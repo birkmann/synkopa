@@ -367,6 +367,25 @@ fn a_bpm_change_carries_the_warp_map_with_the_stretch() {
 }
 
 #[test]
+fn a_bpm_change_that_would_push_a_warp_segment_out_of_range_is_refused() {
+    // a head segment at 0.3 is in range; a BPM change ×1.25 scales it by 0.8 to 0.24,
+    // below the minimum, though the baseline stretch (0.8) is fine
+    let (e, clip) = engine_with_clip("bpmwarp-out");
+    let c = Clip { follow_tempo: true, warp: vec![marker(1.0, 0.3)], ..clip.clone() };
+    put(&e, c.clone()).unwrap();
+    let bpm = e.project().bpm;
+    let err = e.apply(&[Op::SetBpm { bpm: bpm * 1.25 }], false, None).unwrap_err().to_string();
+    assert!(err.contains("warp segment"), "the refusal names the warp segment: {err}");
+    let got = e.project();
+    assert_eq!(got.bpm, bpm, "nothing changed");
+    let kept = got.clips.into_iter().find(|x| x.id == clip.id).unwrap();
+    assert_eq!(kept.warp, c.warp);
+    assert_eq!(kept.stretch, c.stretch);
+    // a change the map can hold still goes through
+    e.apply(&[Op::SetBpm { bpm: bpm * 0.8 }], false, None).unwrap();
+}
+
+#[test]
 fn an_export_refuses_a_clip_whose_warp_render_failed() {
     // the control, on its own engine: the bounce succeeds while the render is healthy
     let (healthy, hclip) = engine_with_clip("failwarp-ok");

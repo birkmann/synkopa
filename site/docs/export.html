@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Export a song as WAV or MP3, a seamless loop, or stems, and share the editable project as a ZIP.">
+  <meta name="description" content="Export a song as WAV, FLAC or MP3, a seamless loop, or stems, and share the editable project as a ZIP.">
   <title>Export &amp; share · Synkopa Docs</title>
   <link rel="icon" href="images/icon.png">
   <link rel="stylesheet" href="guide.css">
@@ -75,13 +75,13 @@
 
       <article class="prose">
         <section>
-          <h2 id="mix">Export the song as WAV or MP3</h2>
+          <h2 id="mix">Export the song as WAV, FLAC or MP3</h2>
           <p>Do this when the song is finished, or whenever you want to play a draft on your phone or send it to someone.</p>
           <ol>
             <li>Choose <strong>File → Export audio…</strong> (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>).</li>
             <li>Set <strong>Output</strong> to <strong>Mix</strong>: one file with everything.</li>
             <li>Set <strong>Range</strong> to <strong>Song</strong> for the whole Playlist, or <strong>Pattern</strong> for the current pattern alone.</li>
-            <li>Choose a <strong>Format</strong>: <strong>WAV</strong> for full quality (to master or edit further), <strong>MP3</strong> for a small file to share.</li>
+            <li>Choose a <strong>Format</strong>: <strong>WAV</strong> for full quality (to master or edit further), <strong>FLAC</strong> for the same quality in a file about half the size (what distributors and streaming platforms ask for), <strong>MP3</strong> for a small file to share.</li>
             <li>Choose a <strong>Tail</strong>: <strong>2 s</strong> or <strong>8 s</strong> leave time after the end for the last reverb or delay to fade. <strong>Cut</strong> stops exactly at the end.</li>
             <li>Click <strong>Export…</strong> and choose where to save.<span class="result">When it finishes, the status line names the file, its length and its peak level, and how many samples clipped, if any.</span></li>
             <li>Open the file in any player and listen to the start, the loudest part and the ending.</li>
@@ -93,6 +93,8 @@
             <dd>320 kbps is the best.</dd>
             <dt>Bit depth (WAV)</dt>
             <dd><strong>16</strong> for CD and the widest compatibility, <strong>24</strong> for masters and delivery, <strong>32 float</strong> for further editing (nothing above 0 dB clips).</dd>
+            <dt>Bit depth (FLAC)</dt>
+            <dd><strong>16</strong> or <strong>24</strong>. FLAC is lossless: it plays back exactly like a WAV of the same bit depth. Stems export to FLAC too. A seamless loop (<strong>Wrap</strong>) needs WAV.</dd>
             <dt>Dither</dt>
             <dd>Adds a tiny amount of noise when converting to 16 or 24 bits, so fades end in soft hiss instead of distortion. Leave it on for 16-bit.</dd>
             <dt>Sample rate</dt>

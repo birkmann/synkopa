@@ -1600,6 +1600,25 @@ pub const WARP_MAX: usize = 1024;
 /// Closest two markers may sit, seconds (tinier segments stretch nothing recognizably).
 pub const WARP_SPACING: f64 = 0.005;
 
+/// Whether a sorted marker map with every destination scaled by `f` keeps each segment —
+/// including the implicit (0, 0) start and the (dur, dur × `stretch`) end — inside the
+/// stretch bounds. Scaling the destinations multiplies every slope by `f`, so a tempo
+/// change that keeps the baseline in range can still push a steep or shallow segment out.
+pub fn warp_scaled_fits(warp: &[WarpPoint], f: f64, dur: f64, stretch: f64) -> bool {
+    let mut prev = (0.0f64, 0.0f64);
+    for next in warp.iter().map(|w| (w.at, w.to * f)).chain(std::iter::once((dur, dur * stretch))) {
+        let d = next.0 - prev.0;
+        if d > 0.0 {
+            let r = (next.1 - prev.1) / d;
+            if !(STRETCH_MIN - 1e-9..=STRETCH_MAX + 1e-9).contains(&r) {
+                return false;
+            }
+        }
+        prev = next;
+    }
+    true
+}
+
 /// Brings a stored marker map to what the op path would accept: sorts by `at`, drops
 /// entries that are not finite or sit outside the source (or its stretchable range),
 /// truncates to [`WARP_MAX`], then walks the map keeping only markers whose neighbours

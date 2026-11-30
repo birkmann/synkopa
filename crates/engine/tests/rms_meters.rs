@@ -60,20 +60,20 @@ fn rms_follows_the_mix_stays_under_the_peak_and_fades_on_stop() {
     for _ in 0..40 {
         rt.process(&mut l, &mut r, None);
     }
-    let (rl, rr) = e.shared().take_rms(0, true);
+    let (rl, rr) = e.shared().take_rms(0);
     assert!(rl > 1e-3 && rr > 1e-3, "master RMS after 40 blocks of the demo: ({rl}, {rr})");
     let pk = e.shared().take_meter(0).0;
     assert!(pk <= 0.0 || rl <= pk, "RMS {rl} exceeds the peak {pk}");
     e.stop().unwrap();
-    // the idle fade: each read at playing=false keeps 0.8 of the stored square, so the
-    // reported RMS keeps sqrt(0.8); after 40 reads it is about 1% of the playing level
-    let mut last = rl;
-    for _ in 0..40 {
-        let (now, _) = e.shared().take_rms(0, false);
-        assert!(now <= last, "the idle RMS fades (now {now} > last {last})");
-        last = now;
+    // stopped, the callback keeps running and the silent strips fade the envelope
+    // (an effect tail may ring on for a moment, so only the end level is checked)
+    for _ in 0..(3.0 * SR / BLOCK as f32) as usize {
+        rt.process(&mut l, &mut r, None);
     }
+    let (last, _) = e.shared().take_rms(0);
     assert!(last < rl * 0.05, "faded well below the playing level: {last} vs {rl}");
+    // reading never moves it: the meter shows what the audio thread measured
+    assert_eq!(e.shared().take_rms(0), e.shared().take_rms(0));
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn rms_decays_while_the_song_plays_past_its_last_note() {
     let mut high = 0f32;
     for _ in 0..blocks(1.0) {
         rt.process(&mut l, &mut r, None);
-        let (v, _) = e.shared().take_rms(0, true);
+        let (v, _) = e.shared().take_rms(0);
         high = high.max(v);
     }
     assert!(high > 1e-3, "the kick reached the master: {high}");
@@ -98,12 +98,12 @@ fn rms_decays_while_the_song_plays_past_its_last_note() {
     for _ in 0..blocks(2.0) {
         rt.process(&mut l, &mut r, None);
     }
-    let (mid, _) = e.shared().take_rms(0, true);
+    let (mid, _) = e.shared().take_rms(0);
     assert!(mid < high * 0.5, "silence decays the envelope while playing: {mid} vs {high}");
     for _ in 0..blocks(3.0) {
         rt.process(&mut l, &mut r, None);
     }
-    let (end, _) = e.shared().take_rms(0, true);
+    let (end, _) = e.shared().take_rms(0);
     assert!(end < high * 0.05, "the silent tail pulls the RMS to inaudible: {end} vs {high}");
 }
 

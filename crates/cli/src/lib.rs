@@ -150,8 +150,8 @@ FILES
   render --stems --out FOLDER [--no-master] [--from B --to B --tail SEC --rate HZ --format wav|flac|mp3 --kbps 128|192|256|320]
                                            one file per mixer insert with sound, plus the optional master mix
   WAV options: --wav-bits 16|24|32 (default 32-bit float); --dither (16/24-bit PCM only)
-  FLAC options: --wav-bits 16|24 (default 24); --dither (16/24-bit only); no --wrap-tail
                --wrap-tail (carry effects into the start of the loop)
+  FLAC options: --wav-bits 16|24 (default 24); --dither (16/24-bit only); no --wrap-tail
   --pattern P: render pattern P alone, as PAT mode plays it (an empty Playlist is fine)
   save [--path FILE] | open <FILE>          (app; with -p the file is saved for you, --save-as copies)
   export-project --out FILE.zip            package the project and its audio sources for sharing

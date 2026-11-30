@@ -4,17 +4,14 @@ What changed in each release of Synkopa (called WAVE up to 0.9.21). The newest v
 shown in the app after an update and is published as the release notes (see
 `docs/releasing.md`). Write for musicians: what you can do now, not how it works inside.
 
-## Unreleased
-
-### Fixed
-
-- **Sampled instruments play on the beat.** The Kalimba sounded a tenth of a second late, the
-  Concert Harp up to 70 ms, the Grand Piano up to 36 ms and the Flute, Upright Piano, Marimba, Glockenspiel and Vibraphone a
-  few milliseconds, because their recordings begin with silence. Every note now starts at its
-  attack.
+## 0.9.40 — 2026-12-01
 
 ### Added
 
+- **Warp markers: put single hits on the beat.** Right-click an audio clip and choose **Pin
+  markers at transients** (or **Add warp marker here**), then drag a marker's triangle onto the
+  grid: the audio around it speeds up or slows down to fit, keeping its pitch. Double-click a
+  marker to remove it. Fix a rushed snare or a late vocal word without cutting the clip.
 - **Hybrid: a recorded instrument and the synth as one sound.** A new instrument that plays the
   recordings of a Synkopa Instruments instrument together with the synth's oscillators, through
   one filter, one envelope and the synth's effects. 13 presets for bells, keys, plucks, flutes
@@ -43,6 +40,33 @@ shown in the app after an update and is published as the release notes (see
   own list at the top of the browser, and starred rows show a star.
 - **RMS on the mixer meters.** Every strip now shows the loudness (RMS) as a dimmer body under
   the bright peaks, so a snare and a pad at the same peak are no longer the same picture.
+
+### Changed
+
+- **More like FL Studio.** Press and drag a channel's mixer box up or down to pick its insert.
+  An instrument you add from **+ Channel** opens its window straight away. The typing keyboard
+  comes back on or off as you left it, with its octave. The mouse wheel over the Mixer scrolls
+  the strips sideways. A select light on each channel selects it without opening its window,
+  and right-clicking a mini piano roll opens the Piano roll. A **Piano roll** button sits in the
+  toolbar, and clicking the position clock switches it to minutes:seconds.
+- **The synth window fits on a laptop screen.** The amp envelope and the channel's Volume, Pan
+  and Root knobs are no longer cut off at the bottom; on a very short screen the window scrolls.
+- **Short samples draw in full detail** in the sampler's waveform.
+- **Settings → hide the Ask ChatGPT button** (F1 and Help still open it).
+
+### Fixed
+
+- **Sampled instruments play on the beat.** The Kalimba sounded a tenth of a second late, the
+  Concert Harp up to 70 ms, the Grand Piano up to 36 ms and the Flute, Upright Piano, Marimba, Glockenspiel and Vibraphone a
+  few milliseconds, because their recordings begin with silence. Every note now starts at its
+  attack.
+- The interface scale you chose is applied when Synkopa starts (it stayed at 100%).
+- A tempo change that would stretch part of a warped clip too far is refused with a message,
+  instead of leaving the clip playing unwarped and impossible to edit.
+- The RMS part of the mixer meters reads correctly while the transport is stopped (playing a
+  keyboard or monitoring an input read about 5 dB low).
+- Bloom no longer risks a dropout when a track goes quiet at high sample rates, and keeps its
+  level matching after a pause instead of starting the next chord too loud or too quiet.
 
 ## 0.9.39 — 2026-11-29
 

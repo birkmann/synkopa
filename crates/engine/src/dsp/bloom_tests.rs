@@ -593,3 +593,30 @@ fn colour_changes_do_not_click() {
     let glide = peak(&top[half..half + 4000]);
     assert!(db(glide) < db(settled).max(-70.0) + 6.0, "edit: {:.1} dBFS above 6 kHz vs settled {:.1}", db(glide), db(settled));
 }
+
+#[test]
+fn parking_keeps_the_leveler_and_skips_the_delay_line_memsets() {
+    let sr = 48_000.0;
+    let mut p = Bloom::default();
+    p.prepare(sr, 256);
+    p.set_params(&ParamBlock { values: values(&[]), ..Default::default() });
+    let x = chords(sr, 4.0);
+    let (mut l, mut r) = (x.clone(), x.clone());
+    for (a, b) in l.chunks_mut(256).zip(r.chunks_mut(256)) {
+        p.process(a, b, &ProcessCtx { sample_rate: sr, bpm: 120.0, beat: 0.0, playing: true });
+    }
+    let learnt = p.lev;
+    assert!((learnt - 1.0).abs() > 1e-3, "the leveler moved while chords played: {learnt}");
+    // mark the record and the shimmer loop: a park must leave them (no memset), a reset clears
+    p.grains.buf[0][0][1] = 0.5;
+    p.shim.loop_buf[0][1] = 0.5;
+    p.park();
+    assert_eq!(p.lev, learnt, "a park keeps the learnt level (silence would not have moved it)");
+    assert_eq!(p.grains.hist, 0, "the grains never read what was recorded before the park");
+    assert_eq!(p.grains.buf[0][0][1], 0.5);
+    assert_eq!(p.shim.loop_buf[0][1], 0.5);
+    p.reset();
+    assert_eq!(p.lev, 1.0);
+    assert_eq!(p.grains.buf[0][0][1], 0.0);
+    assert_eq!(p.shim.loop_buf[0][1], 0.0);
+}

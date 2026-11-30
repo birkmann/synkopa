@@ -1163,6 +1163,19 @@ pub fn apply(p: &mut Project, op: &Op) -> Result<Dirty, OpError> {
                         if !(crate::model::STRETCH_MIN - 1e-9..=crate::model::STRETCH_MAX + 1e-9).contains(&stretch) {
                             return Err(OpError::Invalid(format!("clip {}: tempo change exceeds stretch range", c.id)));
                         }
+                        // the markers scale with the baseline, and so does every segment's
+                        // slope: a steep or shallow segment can leave the range on its own
+                        if !c.warp.is_empty() {
+                            let dur = p.sources.iter().find(|x| x.id == c.source).map(|x| x.dur).unwrap_or(0.0);
+                            if !crate::model::warp_scaled_fits(&c.warp, stretch / c.stretch, dur, stretch) {
+                                return Err(OpError::Invalid(format!(
+                                    "clip {}: tempo change would stretch a warp segment outside {}..{}",
+                                    c.id,
+                                    crate::model::STRETCH_MIN,
+                                    crate::model::STRETCH_MAX
+                                )));
+                            }
+                        }
                     } else if ratio > 1.0 && c.start + c.len * ratio > TOTAL_BEATS + 1e-9 {
                         return Err(OpError::Invalid(format!("clip {}: tempo change would extend audio beyond the Playlist", c.id)));
                     }
@@ -1170,8 +1183,8 @@ pub fn apply(p: &mut Project, op: &Op) -> Result<Dirty, OpError> {
                 for c in p.clips.iter_mut().filter(|c| c.kind == ClipKind::Audio) {
                     if c.follow_tempo {
                         let new = (c.stretch / ratio).clamp(crate::model::STRETCH_MIN, crate::model::STRETCH_MAX);
-                        // the map rides the baseline it was pinned against: scaling every
-                        // destination by the same factor keeps each segment's slope exactly
+                        // the map rides the baseline it was pinned against: every destination
+                        // scales by the same factor (every slope too, checked above)
                         let f = new / c.stretch;
                         for w in &mut c.warp {
                             w.to *= f;

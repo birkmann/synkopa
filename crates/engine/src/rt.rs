@@ -36,8 +36,6 @@ fn rms_toward_silence(shared: &Shared, k: usize, n: usize, sr: f32) {
         q.store((s * (1.0 - a)).to_bits(), Relaxed);
     }
 }
-/// Fraction the stored mean-square keeps per 60 Hz telemetry frame while nothing plays.
-const RMS_IDLE_DECAY: f32 = 0.8;
 
 // ------------------------------------------------------------------ shared state
 
@@ -156,21 +154,13 @@ impl Shared {
         let (l, r) = &self.meters[idx];
         (f32::from_bits(l.swap(0, Relaxed)), f32::from_bits(r.swap(0, Relaxed)))
     }
-    /// The insert's smoothed RMS (L, R): a one-pole mean-square envelope. While `playing`
-    /// is false nothing feeds it, so each read fades it toward silence (a stopped strip's
-    /// true RMS is zero, not whatever last played).
-    pub fn take_rms(&self, idx: usize, playing: bool) -> (f32, f32) {
+    /// The insert's smoothed RMS (L, R): a one-pole mean-square envelope, read without
+    /// changing it. The audio thread alone writes it, with or without the transport: a live
+    /// keyboard or input sounds while stopped, and a silent strip decays on the idle/skip
+    /// paths ([`rms_toward_silence`]).
+    pub fn take_rms(&self, idx: usize) -> (f32, f32) {
         let (l, r) = &self.rms_sq[idx];
-        let mut sl = f32::from_bits(l.load(Relaxed));
-        let mut sr = f32::from_bits(r.load(Relaxed));
-        if !playing {
-            // ×0.8 per 60 Hz frame: inaudible (~-35 dB) after about half a second
-            sl *= RMS_IDLE_DECAY;
-            sr *= RMS_IDLE_DECAY;
-            l.store(sl.to_bits(), Relaxed);
-            r.store(sr.to_bits(), Relaxed);
-        }
-        (sl.sqrt(), sr.sqrt())
+        (f32::from_bits(l.load(Relaxed)).sqrt(), f32::from_bits(r.load(Relaxed)).sqrt())
     }
     pub fn take_in_level(&self) -> f32 {
         f32::from_bits(self.in_level.swap(0, Relaxed))

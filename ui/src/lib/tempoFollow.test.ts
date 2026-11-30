@@ -26,4 +26,11 @@ describe('constant tempo edits', () => {
     expect(() => tempoClipChanges(project(c), 120)).toThrow('beyond the Playlist');
     expect(c.len).toBe(4);
   });
+  it('rejects a tempo change that would push a warp segment out of range (like the engine)', () => {
+    // 2 s source, head segment 0.3; ×1.25 BPM scales every slope by 0.8 → 0.24 < 0.25
+    const c = { ...clip(true), warp: [{ at: 1, to: 0.3 }] };
+    const p = { bpm: 80, clips: [c], sources: [{ id: 9, dur: 2 }] } as unknown as Project;
+    expect(() => tempoClipChanges(p, 100)).toThrow('warp segment');
+    expect(tempoClipChanges(p, 64)[0][1].warp![0].to).toBeCloseTo(0.375);
+  });
 });

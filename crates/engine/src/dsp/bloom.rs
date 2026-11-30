@@ -544,6 +544,12 @@ impl Grains {
                 ch.iter_mut().for_each(|x| *x = 0.0);
             }
         }
+        self.reset_state();
+    }
+
+    /// [`Self::reset`] without zeroing the record (megabytes at high rates, too slow for the
+    /// audio thread): `hist = 0` already keeps every read off what was recorded before.
+    fn reset_state(&mut self) {
         self.hist = 0;
         self.voices = [Grain::default(); MAX_GRAINS];
         self.next = 0.0;
@@ -1183,6 +1189,12 @@ impl Shimmer {
         for b in &mut self.loop_buf {
             b.iter_mut().for_each(|x| *x = 0.0);
         }
+        self.reset_state();
+    }
+
+    /// [`Self::reset`] without zeroing the feedback loop (megabytes at high rates, too slow
+    /// for the audio thread): only for a parked chain, whose tail already decayed it to silence.
+    fn reset_state(&mut self) {
         for step in &mut self.diff_buf {
             for b in step.iter_mut() {
                 b.iter_mut().for_each(|x| *x = 0.0);
@@ -1435,6 +1447,41 @@ impl Bloom {
     /// The effective parameters in use (tests, demos).
     pub fn eff(&self) -> Eff {
         self.e
+    }
+
+    /// The state a silent stretch leaves (everything but the delay lines and the leveler).
+    fn settle(&mut self) {
+        self.res.reset();
+        for f in self.lc.iter_mut().chain(&mut self.hc) {
+            f.clear();
+        }
+        self.mg = self.e.g_mix;
+        self.mr = self.e.r_mix;
+        self.ms = self.e.s_mix;
+        self.route = self.e.route;
+        self.xf = 1.0;
+        self.gnorm = Grains::norm_target(&self.e, self.bpm);
+        self.duck_env = 0.0;
+        self.duck_gain = 1.0;
+        self.dry_pow = 0.0;
+        self.wet_pow = 0.0;
+        self.drift = 0.0;
+        self.drift_target = 0.0;
+        self.rng = Rng(0xC0FF_EE11);
+        self.ctrl = 0;
+        self.l_free = 0.0;
+        self.l_cycle = i64::MIN;
+        self.l_rand = 0.5;
+        self.l_u = 1.0;
+        self.f_ic = [[0.0; 2]; 2];
+        self.f_clk = 0;
+        self.f_on = if self.e.f_cut < 19_900.0 { 1.0 } else { 0.0 };
+        self.c_cut = self.e.f_cut.log2();
+        self.c_res = self.e.f_res;
+        self.c_drive = self.e.drive;
+        self.c_lc = self.e.lowcut;
+        self.c_hc = self.e.highcut;
+        self.cut_set = (0.0, 0.0);
     }
 
     fn control(&mut self) {
@@ -1785,39 +1832,19 @@ impl Processor for Bloom {
 
     fn reset(&mut self) {
         self.grains.reset();
-        self.res.reset();
         self.shim.reset();
-        for f in self.lc.iter_mut().chain(&mut self.hc) {
-            f.clear();
-        }
-        self.mg = self.e.g_mix;
-        self.mr = self.e.r_mix;
-        self.ms = self.e.s_mix;
-        self.route = self.e.route;
-        self.xf = 1.0;
-        self.gnorm = Grains::norm_target(&self.e, self.bpm);
-        self.duck_env = 0.0;
-        self.duck_gain = 1.0;
-        self.dry_pow = 0.0;
-        self.wet_pow = 0.0;
         self.lev = 1.0;
-        self.drift = 0.0;
-        self.drift_target = 0.0;
-        self.rng = Rng(0xC0FF_EE11);
-        self.ctrl = 0;
-        self.l_free = 0.0;
-        self.l_cycle = i64::MIN;
-        self.l_rand = 0.5;
-        self.l_u = 1.0;
-        self.f_ic = [[0.0; 2]; 2];
-        self.f_clk = 0;
-        self.f_on = if self.e.f_cut < 19_900.0 { 1.0 } else { 0.0 };
-        self.c_cut = self.e.f_cut.log2();
-        self.c_res = self.e.f_res;
-        self.c_drive = self.e.drive;
-        self.c_lc = self.e.lowcut;
-        self.c_hc = self.e.highcut;
-        self.cut_set = (0.0, 0.0);
+        self.settle();
+    }
+
+    /// After a silence longer than every tail: the delay lines already hold (near) zeros, so
+    /// they are not zeroed again (tens of MB at 192 kHz, an xrun in one callback), and the
+    /// leveler keeps the gain it learnt — it only adapts while there is input, so silence
+    /// would have left it where it was.
+    fn park(&mut self) {
+        self.grains.reset_state();
+        self.shim.reset_state();
+        self.settle();
     }
 
     fn latency_samples(&self) -> usize {

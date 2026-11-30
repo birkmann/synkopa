@@ -69,6 +69,7 @@
         <a href="#import">Put audio on the Playlist</a>
         <a href="#trim-split">Shorten, cut and fade a clip</a>
         <a href="#stretch">Fit a loop to the tempo</a>
+        <a href="#warp-markers">Warp markers</a>
         <a href="#chop">Chop a sample into playable hits</a>
       </nav>
 
@@ -199,6 +200,15 @@
           </figure>
           <div class="note"><p>The Sample editor's settings belong to the sound, so every clip of the same file changes with them. To change one clip only, choose <strong>Make unique</strong> in its menu first.</p></div>
           <p>A <strong>Keep pitch</strong> stretch is rendered in the background; until it is ready, the clip plays resampled. If rendering fails, the clip menu shows <strong>Stretch failed — plays resampled</strong>. Check for it before you export.</p>
+          <h3 id="warp-markers">Line up single hits with warp markers</h3>
+          <p>A live drum take or a vocal that rushes in one place and drags in another will not sit on the grid with one stretch. A <dfn>warp marker</dfn> pins a moment of the audio, such as a snare hit, so you can drag that moment onto the beat; the audio between markers speeds up or slows down to fit, without changing pitch.</p>
+          <ol>
+            <li>Set the clip to <strong>Keep pitch</strong> (warp markers do not work with <strong>Resample</strong>).</li>
+            <li>Right-click the clip and choose <strong>Pin markers at transients</strong>, or right-click where a hit sounds and choose <strong>Add warp marker here</strong>.<span class="result">A small triangle at the top of the clip and a thin line mark each pinned moment. Pinning does not move the audio.</span></li>
+            <li>Drag a triangle left or right until its line sits on the beat. The status bar shows where it lands.</li>
+            <li>Double-click a triangle to remove it, or choose <strong>Clear warp markers</strong> to remove them all.</li>
+          </ol>
+          <p>A marker cannot be dragged past its neighbours, and the audio between two markers can be at most four times faster or slower. <strong>Pin markers at transients</strong> is not available on a reversed clip. Markers stay with the audio when you change the tempo, trim or split the clip. Each drag is one undo step.</p>
           <p>For rhythmic speed effects such as a tape stop, add the <a href="creative-effects.html#warp">Warp</a> effect to the clip's insert after fitting it.</p>
         </section>
 

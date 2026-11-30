@@ -18,9 +18,22 @@ export function tempoClipChanges(p: Project, bpm: number): [number, Clip][] {
     const oldStretch = c.stretch ?? 1;
     const stretch = oldStretch / ratio;
     if (stretch < STRETCH_MIN - 1e-9 || stretch > STRETCH_MAX + 1e-9) throw new Error(`clip ${c.id}: tempo change exceeds stretch range`);
+    // the warp map rides the baseline: its destinations scale with the stretch, and so does
+    // every segment's slope, so a steep or shallow segment can leave the range on its own
+    if (c.warp?.length) {
+      const dur = p.sources.find(s => s.id === c.ref)?.dur ?? 0;
+      const g = stretch / oldStretch;
+      let prev: [number, number] = [0, 0];
+      for (const nx of [...c.warp.map((w): [number, number] => [w.at, w.to * g]), [dur, dur * stretch] as [number, number]]) {
+        const d = nx[0] - prev[0];
+        if (d > 0) {
+          const r = (nx[1] - prev[1]) / d;
+          if (r < STRETCH_MIN - 1e-9 || r > STRETCH_MAX + 1e-9) throw new Error(`clip ${c.id}: tempo change would stretch a warp segment outside ${STRETCH_MIN}..${STRETCH_MAX}`);
+        }
+        prev = nx;
+      }
+    }
     const n = { ...c, stretch: Math.min(STRETCH_MAX, Math.max(STRETCH_MIN, stretch)) };
-    // the warp map rides the baseline it was pinned against: the destinations scale with
-    // the stretch so every segment's slope stays exactly what was pinned
     const f = (n.stretch as number) / oldStretch;
     n.warp = c.warp?.map(w => ({ at: w.at, to: w.to * f }));
     if (n.stretch === 1) delete (n as Clip).stretch;

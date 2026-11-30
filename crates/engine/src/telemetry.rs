@@ -63,7 +63,7 @@ pub fn frame(
     w.u32(n as u32);
     for (i, id) in insert_ids.iter().take(n).enumerate() {
         let (l, r) = shared.take_meter(i);
-        let (rl, rr) = shared.take_rms(i, playing);
+        let (rl, rr) = shared.take_rms(i);
         w.u32(*id as u32);
         w.f32(l);
         w.f32(r);
