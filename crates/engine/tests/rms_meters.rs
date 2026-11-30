@@ -20,6 +20,7 @@ fn routed_with_one_kick() -> Arc<Engine> {
     e.apply(
         &[Op::PutClips {
             clips: vec![Clip {
+                warp: Vec::new(),
                 id: 500,
                 track: 0,
                 start: 0.0,
