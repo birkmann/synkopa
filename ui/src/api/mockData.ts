@@ -119,6 +119,25 @@ const PARAMS: Record<AnyBuiltinKind, ParamDef[]> = {
     p('wear', 'Wear', 0, 100, 0, '%'), choice('tape', 'Tape', 0, ['Kaseta', 'Taśma 19 cm/s', 'Taśma 38 cm/s']), p('drops', 'Dropouts', 0, 100, 0, '%'), choice('dstereo', 'Dropouts stereo', 0, ['Mono', 'Stereo']),
     p('wander', 'Wander', 0, 100, 30, '%'), p('lowcut', 'Low cut', 20, 1000, 20, 'Hz', true), p('highcut', 'High cut', 1000, 20000, 20000, 'Hz', true),
     p('tone', 'Tone', -100, 100, 0, '%'), p('width', 'Width', 0, 200, 100, '%'), p('out', 'Output', -24, 12, 0, 'dB')],
+  // catalog.rs BLOOM (dsp::bloom::idx order)
+  bloom: [choice('route', 'Routing', 0, ['Serial', 'Modal', 'Parallel']),
+    p('gmix', 'Grains', 0, 100, 100, '%'), p('gsize', 'Grain size', 10, 800, 240, 'ms', true), p('gdens', 'Density', 1, 48, 18, '/s', true),
+    choice('gsync', 'Grain sync', 0, ['Free', '1/32', '1/16', '1/8', '1/4', '1/2', '1 bar']), p('gspray', 'Spray', 0, 4, 0.45, 's'),
+    p('gpitch', 'Grain pitch', -24, 24, 0, 'st'), choice('gpmode', 'Pitch spray mode', 1, ['Octaves', 'Oct + 5th', 'Detune', 'Free', 'Scale']),
+    p('gpspray', 'Pitch spray', 0, 100, 35, '%'), p('grev', 'Reverse', 0, 100, 75, '%'), p('gpan', 'Pan spread', 0, 100, 85, '%'),
+    p('gfb', 'Grain feedback', 0, 80, 35, '%'), choice('ghold', 'Hold', 0, ['Off', 'On']),
+    p('rmix', 'Resonate', 0, 100, 0, '%'), choice('rkey', 'Key', 0, ['Song', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']),
+    choice('rscale', 'Scale', 0, ['Song', 'Chromatic', 'Major', 'Minor', 'Maj pent', 'Min pent']), choice('rvoice', 'Voicing', 1, ['Fifths', 'Triad', 'Scale']),
+    p('rdecay', 'Decay', 0.02, 12, 1.5, 's', true), p('rbright', 'Brightness', 0, 100, 50, '%'), p('rinharm', 'Inharmonicity', 0, 100, 0, '%'),
+    p('smix', 'Shimmer', 0, 100, 40, '%'), choice('spitch', 'Interval', 0, ['+12', '+7', '−12', '+24', '±12', 'Detune', 'Rev +12']),
+    p('samt', 'Shift', 0, 100, 0, '%'), p('sfb', 'Feedback', 0, 98, 75, '%'), p('sdiff', 'Diffusion', 0, 100, 90, '%'),
+    p('stime', 'Time', 15, 1500, 180, 'ms', true), choice('ssync', 'Time sync', 0, ['Free', '1/16', '1/8', '1/8.', '1/4', '1/4.', '1/2']),
+    p('sdamp', 'Damping', 800, 16000, 3500, 'Hz', true),
+    p('density', 'Density', -100, 100, 0, '%'), p('pitch', 'Pitch', -100, 100, 0, '%'), p('motion', 'Motion', -100, 100, 0, '%'), p('space', 'Space', -100, 100, 0, '%'),
+    p('duck', 'Duck', 0, 100, 0, '%'), p('lowcut', 'Low cut', 20, 1000, 140, 'Hz', true), p('highcut', 'High cut', 1000, 20000, 20000, 'Hz', true),
+    choice('lrate', 'Pulse rate', 0, ['Off', '1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars']), choice('lshape', 'Pulse shape', 0, ['Sine', 'Triangle', 'Ramp', 'Square', 'Random']),
+    p('ldepth', 'Pulse depth', 0, 100, 50, '%'), choice('ltarget', 'Pulse target', 0, ['Filter', 'Pump', 'Grains', 'Pitch']),
+    p('fcut', 'Filter', 200, 20000, 20000, 'Hz', true), p('fres', 'Resonance', 0, 100, 0, '%'), p('drive', 'Drive', 0, 100, 0, '%')],
   // catalog.rs MASTER (dsp::master::idx order)
   master: [choice('target', 'Target', 1, ['Dynamic −16', 'Streaming −14', 'Balanced −12', 'Loud −10', 'Club −8']),
     p('drive', 'Loudness', 0, 24, 0, 'dB'), p('ceil', 'Ceiling', -6, 0, -1, 'dBTP'), p('tone', 'Tone', 0, 100, 100, '%'),
@@ -134,7 +153,7 @@ const PARAMS: Record<AnyBuiltinKind, ParamDef[]> = {
 };
 const NAMES: Record<AnyBuiltinKind, string> = { eq: 'Parametric EQ', comp: 'Compressor', sat: 'Saturator', delay: 'Delay', reverb: 'Reverb', limit: 'Limiter',
   fet: 'FET Compressor', deess: 'De-esser', tune: 'Pitch Correct', denoise: 'Denoiser', voice: 'Voice', rider: 'Vocal Rider', half: 'Half-Speed', warp: 'Warp', chorus: 'Chorus', phaser: 'Phaser', gate: 'Gate', filter: 'Filter',
-  stereo: 'Stereo', analyzer: 'Analyzer', multiband: 'Multiband', patina: 'Patina', master: 'Master' };
+  stereo: 'Stereo', analyzer: 'Analyzer', multiband: 'Multiband', patina: 'Patina', bloom: 'Bloom', master: 'Master' };
 
 type BandEdit = [number, boolean | null, number | null, number | null, number | null];
 function eqp(name: string, out: number, edits: BandEdit[]): Preset {
@@ -221,6 +240,32 @@ const PRESETS: Record<AnyBuiltinKind, Preset[]> = {
     ste('Mono', 0, 0, 0, 120),
   ],
   master: [],
+  // catalog.rs bloom presets: overrides on top of the defaults
+  bloom: [
+    pr('Aksamitna chmura', {}),
+    pr('Szklana katedra', { gsize: 600, gdens: 10, gspray: 1, gpmode: 0, gpspray: 20, grev: 50, gfb: 20, rmix: 0, smix: 70, spitch: 6, samt: 70, sfb: 68, sdiff: 80, sdamp: 4500, duck: 40, lowcut: 260, highcut: 11000 }),
+    pr('Smyczki z gitary', { gsize: 650, gdens: 20, gspray: 0.6, gpspray: 0, grev: 0, gpan: 70, gfb: 0, rmix: 30, rvoice: 1, rdecay: 3, rbright: 40, smix: 45, samt: 0, sfb: 75, sdiff: 90, sdamp: 4500, lowcut: 100 }),
+    pr('Zamrożony akord', { gsize: 800, gdens: 24, gspray: 0.4, gpspray: 0, grev: 50, gpan: 70, gfb: 70, rmix: 0, smix: 50, samt: 0, sfb: 85, sdiff: 95, sdamp: 5000, lowcut: 80 }),
+    pr('Lodowiec', { gsize: 800, gdens: 8, gspray: 3, gpmode: 0, gpspray: 30, grev: 50, gfb: 50, rmix: 60, rvoice: 0, rdecay: 8, rbright: 35, rinharm: 5, smix: 60, spitch: 2, samt: 30, sfb: 85, sdiff: 95, sdamp: 2600, lowcut: 110, gpitch: 0 }),
+    pr('Organy podziemne', { gsize: 700, gdens: 12, gspray: 1.5, gpmode: 0, gpspray: 60, grev: 60, gfb: 20, rmix: 0, rvoice: 1, rdecay: 2.2, rbright: 30, smix: 75, spitch: 2, samt: 60, sfb: 80, sdiff: 90, sdamp: 2500, lowcut: 90 }),
+    pr('Anielski pył', { gsize: 120, gdens: 16, gspray: 0.25, gpitch: 12, gpspray: 0, grev: 0, gpan: 90, gfb: 0, rmix: 0, smix: 65, spitch: 1, samt: 60, sfb: 65, sdiff: 90, ssync: 3, sdamp: 6000, duck: 50, lowcut: 240, highcut: 9000 }),
+    pr('Odwrócona aureola', { gmix: 100, gsize: 450, gdens: 12, gspray: 0.5, gpspray: 0, grev: 100, gpan: 70, gfb: 15, rmix: 0, smix: 50, spitch: 0, samt: 45, sfb: 60, sdiff: 70, sdamp: 3500, lowcut: 220, highcut: 10000 }),
+    pr('Kryształowe echa', { gmix: 40, gsize: 200, gdens: 8, gspray: 0.1, gpspray: 0, grev: 100, gfb: 0, rmix: 0, smix: 50, spitch: 0, samt: 70, sfb: 55, sdiff: 15, ssync: 2, sdamp: 6000, duck: 30, lowcut: 180, highcut: 10000 }),
+    pr('Oktawa w górę', { gsize: 250, gdens: 20, gspray: 0.6, gpitch: 12, gpmode: 0, gpspray: 20, grev: 30, gfb: 10, rmix: 0, smix: 40, spitch: 0, samt: 30, sfb: 70, sdiff: 90, sdamp: 6000, lowcut: 200, highcut: 9000 }),
+    pr('Zatopiony gamelan', { route: 1, gmix: 60, gsize: 95, gdens: 12, gspray: 0.3, gpmode: 0, gpspray: 30, grev: 40, gpan: 75, gfb: 0, rmix: 85, rvoice: 1, rdecay: 2.8, rbright: 72, rinharm: 62, smix: 35, samt: 0, sfb: 70, sdiff: 90, sdamp: 6000 }),
+    pr('Pozytywka', { gmix: 0, rmix: 100, rvoice: 0, rdecay: 0.9, rbright: 88, rinharm: 84, smix: 40, spitch: 0, samt: 50, sfb: 55, sdiff: 25, ssync: 1, sdamp: 12000, lowcut: 250 }),
+    pr('Dzwony', { gmix: 0, rmix: 100, rvoice: 0, rdecay: 6, rbright: 60, rinharm: 70, smix: 45, samt: 20, sfb: 80, sdiff: 90, sdamp: 6000, lowcut: 100 }),
+    pr('Struny rezonansowe', { gmix: 0, rmix: 100, rvoice: 2, rdecay: 5, rbright: 45, rinharm: 10, smix: 35, samt: 0, sfb: 60, sdiff: 85, sdamp: 6000, lowcut: 60 }),
+    pr('Arpeggio skali', { gsync: 3, gsize: 180, gspray: 0.15, gpmode: 4, gpspray: 0, grev: 0, gpan: 60, gfb: 0, rmix: 0, smix: 35, samt: 0, sfb: 70, sdiff: 85, sdamp: 5000, lrate: 2, lshape: 4, ldepth: 100, ltarget: 3, lowcut: 150 }),
+    pr('Oddychający pad', { lrate: 3, lshape: 2, ldepth: 75, ltarget: 1, smix: 45 }),
+    pr('Filtrowany puls', { gsize: 300, gdens: 20, fcut: 5000, fres: 60, drive: 35, lrate: 2, lshape: 3, ldepth: 70, ltarget: 0, smix: 30, lowcut: 120 }),
+    pr('Pryzmat 1/16', { gsync: 2, gsize: 110, gspray: 0.15, gpmode: 0, gpspray: 40, grev: 45, gpan: 85, gfb: 0, rmix: 70, rvoice: 1, rdecay: 0.18, rbright: 75, rinharm: 20, smix: 25, lowcut: 120, samt: 0, sfb: 60, sdiff: 85, sdamp: 6000 }),
+    pr('Szklane krople', { gsync: 2, gsize: 120, gspray: 0.1, gpmode: 1, gpspray: 40, grev: 0, gpan: 80, gfb: 0, rmix: 0, smix: 45, spitch: 0, samt: 50, sfb: 60, sdiff: 60, ssync: 0, sdamp: 6000, lowcut: 300, highcut: 9000 }),
+    pr('Wstecz na ósemki', { gsync: 3, gsize: 220, gspray: 0.25, gpspray: 0, grev: 100, gpan: 50, gfb: 0, rmix: 0, smix: 30, samt: 0, sfb: 60, sdiff: 85, sdamp: 7000, lowcut: 80 }),
+    pr('Mgła', { gsize: 140, gdens: 24, gspray: 1.2, gpmode: 2, gpspray: 60, grev: 60, gpan: 100, gfb: 0, rmix: 0, smix: 55, samt: 0, sfb: 62, sdiff: 95, sdamp: 4000, lowcut: 260, highcut: 7000 }),
+    pr('Zardzewiała struna', { route: 1, gsize: 160, gdens: 12, gspray: 0.8, gpmode: 0, gpspray: 0, grev: 80, gfb: 0, rmix: 60, rvoice: 1, rdecay: 3.5, rbright: 55, rinharm: 6, smix: 35, samt: 0, sfb: 70, sdiff: 90, sdamp: 4000, lowcut: 90, drive: 45, fcut: 6500, fres: 20 }),
+    pr('Pod wodą', { gsize: 300, gdens: 10, gspray: 0.5, gpitch: -12, gpspray: 0, grev: 30, gfb: 10, rmix: 0, smix: 50, samt: 0, sfb: 70, sdiff: 90, sdamp: 1500, lowcut: 150, highcut: 20000, fcut: 2400, fres: 35, lrate: 5, lshape: 0, ldepth: 45, ltarget: 0 }),
+  ],
   // catalog.rs patina presets: overrides on top of the defaults
   patina: [
     pr('Ciepła kaseta', { noise: 25, ntype: 3, nfollow: 30, wobble: 18, wrate: 0.7, flutter: 30, drive: 25, wear: 30, highcut: 16000 }),
@@ -393,7 +438,7 @@ const PRESETS: Record<AnyBuiltinKind, Preset[]> = {
 };
 
 /** catalog.rs `BUILTIN` (also the order of the "add effect" menu). */
-export const BUILTIN: AnyBuiltinKind[] = ['denoise', 'tune', 'voice', 'gate', 'eq', 'filter', 'rider', 'deess', 'comp', 'fet', 'multiband', 'sat', 'delay', 'half', 'warp', 'chorus', 'phaser', 'patina', 'stereo', 'reverb', 'limit', 'master', 'analyzer'];
+export const BUILTIN: AnyBuiltinKind[] = ['denoise', 'tune', 'voice', 'gate', 'eq', 'filter', 'rider', 'deess', 'comp', 'fet', 'multiband', 'sat', 'delay', 'half', 'warp', 'chorus', 'phaser', 'patina', 'bloom', 'stereo', 'reverb', 'limit', 'master', 'analyzer'];
 
 export function mockCatalog(): Catalog {
   return {

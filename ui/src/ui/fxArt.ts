@@ -23,6 +23,14 @@ export const FX_ART: Record<FxKind, string> = {
   <path d="M16 56c6-12 10-12 16 0s10 12 16 0 10-12 16 0 8 10 18 0" stroke="#C2410C" stroke-width="5" stroke-linecap="round" fill="none"/>
   <path d="M16 56c6-12 10-12 16 0s10 12 16 0 10-12 16 0 8 10 18 0" stroke="#FDBA74" stroke-width="2" stroke-linecap="round" fill="none" transform="translate(0 6)" opacity=".8"/>
   <circle cx="24" cy="32" r="2.5" fill="#9A3412"/><circle cx="41" cy="27" r="2" fill="#9A3412"/><circle cx="63" cy="33" r="2.5" fill="#9A3412"/><circle cx="76" cy="26" r="1.8" fill="#9A3412"/>`),
+  bloom: svg(`
+  <rect x="10" y="18" width="80" height="64" rx="12" fill="#FFE4EC"/>
+  <ellipse cx="50" cy="35" rx="7" ry="13" fill="#FDA4AF"/>
+  <ellipse cx="50" cy="65" rx="7" ry="13" fill="#FB7185"/>
+  <ellipse cx="35" cy="50" rx="13" ry="7" fill="#F9A8D4"/>
+  <ellipse cx="65" cy="50" rx="13" ry="7" fill="#E11D48" opacity=".7"/>
+  <circle cx="50" cy="50" r="7" fill="#9F1239"/>
+  <circle cx="24" cy="28" r="2.2" fill="#BE123C"/><circle cx="78" cy="30" r="1.8" fill="#BE123C"/><circle cx="76" cy="72" r="2.4" fill="#BE123C"/><circle cx="23" cy="70" r="1.6" fill="#BE123C"/>`),
   master: svg(`
   <rect x="10" y="18" width="80" height="64" rx="12" fill="#FEF3C7"/>
   <path d="M16 66c8-2 10-14 18-14s8 8 16 8 10-22 18-22 8 6 16 6" stroke="#B45309" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>

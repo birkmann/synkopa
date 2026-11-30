@@ -2180,3 +2180,75 @@ button.chip { color: var(--fg); }
 .a2mdlg .linkbtn { border: 0; background: transparent; color: var(--blue-hi); cursor: pointer; padding: 0; font: inherit; }
 .a2mdlg .linkbtn:hover { text-decoration: underline; }
 
+/* Bloom (views/fx/BloomPanel.tsx): macro pad + ribbons on the left, a card per stage, a strip for
+   the Pulse, the colour and the output. Spacing is generous on purpose: few controls, room to read. */
+.bl-panel { display: flex; gap: 0; padding: 14px 12px 14px; border-top: 1px solid var(--sep); }
+.bl-macros { display: flex; gap: 10px; padding: 2px 16px 0 2px; border-right: 1px solid var(--line); flex: none; }
+.bl-padwrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.bl-pad:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--sel-ring); }
+.bl-pad { position: relative; width: 150px; height: 150px; border-radius: 8px; cursor: crosshair; touch-action: none;
+  background:
+    linear-gradient(var(--line) 0 0) center / 1px 100% no-repeat,
+    linear-gradient(var(--line) 0 0) center / 100% 1px no-repeat, var(--bg1);
+  border: 1px solid var(--line2); }
+.bl-puck { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--fxc);
+  box-shadow: 0 0 0 3px var(--bg1); pointer-events: none; }
+.bl-pc { position: absolute; font: 500 10px var(--mono); color: var(--fg5); pointer-events: none; }
+.bl-pc.tl { left: 6px; top: 4px; } .bl-pc.bl { left: 6px; bottom: 4px; } .bl-pc.br { right: 6px; bottom: 4px; }
+.bl-padval { position: absolute; right: 6px; top: 4px; font: 500 10px var(--mono); color: var(--fg4); pointer-events: none; }
+.bl-end { font: 500 10px var(--mono); color: var(--fg5); }
+.bl-rib-wrap { display: grid; grid-template-rows: auto 150px auto auto; justify-items: center; align-content: start; gap: 4px; width: 50px; }
+.bl-rib { position: relative; width: 16px; height: 100%; min-height: 110px; border-radius: 8px; background: var(--bg1); border: 1px solid var(--line2); cursor: ns-resize; touch-action: none; }
+.bl-rib::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 1px; background: var(--line3); }
+.bl-rib i { position: absolute; left: 3px; right: 3px; border-radius: 5px; background: var(--fxc); }
+.bl-rlab { font: 600 10px var(--sans); color: var(--fg3); text-transform: uppercase; letter-spacing: .06em; text-align: center; }
+.bl-rlab b { display: block; margin-top: 1px; font: 500 11px var(--mono); color: var(--fg); }
+.bl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; container-type: inline-size; }
+
+.bl-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.bl-card { display: flex; flex-direction: column; gap: 10px; padding: 2px 16px 4px; min-width: 0; }
+.bl-card + .bl-card { border-left: 1px solid var(--line); }
+.bl-card.off .bl-body, .bl-card.off .bl-chips, .bl-card.off .bl-tuned { opacity: .45; }
+.bl-head { display: flex; align-items: center; gap: 10px; }
+.bl-name { flex: none; height: 22px; padding: 0 0 0 8px; border: 0; border-left: 3px solid var(--line3); border-radius: 2px; background: transparent;
+  font: 700 12px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--fg5); text-align: left; cursor: pointer; }
+.bl-name.on { border-left-color: var(--blc); color: var(--blc); }
+.bl-name:hover { color: var(--fg-hi); }
+.bl-bar { position: relative; flex: 1; height: 18px; border-radius: 4px; background: var(--bg1); border: 1px solid var(--line2); overflow: hidden; cursor: ew-resize; touch-action: none; }
+.bl-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--blc) 35%, var(--bg1)); }
+.bl-bar span { position: relative; display: block; text-align: right; padding-right: 8px; font: 500 10px/18px var(--mono); color: var(--fg2); }
+.bl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bl-body { display: flex; align-items: flex-start; gap: 10px; }
+.bl-knob { flex: none; padding-top: 2px; }
+.bl-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.bl-field { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; height: 40px; padding: 0 6px; border-radius: 6px;
+  cursor: ns-resize; touch-action: none; user-select: none; outline: none; }
+.bl-field:hover, .bl-field:focus-visible { background: var(--bg4); }
+.bl-field:focus-visible { box-shadow: 0 0 0 1px var(--sel-ring); }
+.bl-flab { font: 600 10px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--fg5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-fval { font: 500 12.5px var(--mono); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-field.auto .bl-fval { color: var(--amber); }
+.bl-fline { position: relative; height: 2px; margin-top: 1px; background: var(--line); border-radius: 1px; }
+.bl-fline i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--blc, var(--fxc)); border-radius: 1px; }
+.bl-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 1px solid var(--line2); border-radius: 12px;
+  background: var(--bg3); color: var(--fg2); font: 500 10.5px var(--sans); white-space: nowrap; cursor: pointer; }
+.bl-chip:hover { border-color: var(--line3); color: var(--fg-hi); }
+.bl-chip svg { opacity: .6; }
+.bl-ctag { font: 600 10px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--fg5); }
+.bl-hold.on { border-color: var(--fxc); color: var(--fxc); background: color-mix(in srgb, var(--fxc) 12%, var(--bg3)); }
+.bl-tuned { margin-top: -4px; font: 500 10px var(--mono); color: var(--fg4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 16px 0; border-top: 1px solid var(--line); }
+.bl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.bl-group .bl-field { min-width: 62px; }
+.bl-sub { font: 650 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--fg4); padding-right: 4px; }
+.bl-wave { flex: none; }
+.bl-wave path { fill: none; stroke: var(--fxc); stroke-width: 1.5; }
+/* a narrow window: each stage's knob sits above its fields, so the values keep their width */
+@container (max-width: 760px) {
+  .bl-card { padding: 2px 10px 4px; }
+  .bl-body { flex-direction: column; align-items: stretch; gap: 6px; }
+  .bl-knob { align-self: center; }
+  .bl-grid { gap: 4px 4px; }
+  .bl-field { padding: 0 3px; }
+  .bl-fval { font-size: 11.5px; }
+}

@@ -143,17 +143,23 @@ pub trait Instrument: Send {
     fn process(&mut self, events: &[InstEvent], l: &mut [f32], r: &mut [f32], ctx: &ProcessCtx);
 }
 
-/// Most parameters a built-in effect can have (the delay has the most).
-pub const MAX_PARAMS: usize = 32;
+/// Most parameters a built-in effect can have (Bloom has the most).
+pub const MAX_PARAMS: usize = 48;
 
 /// Parameters of a built-in effect, already resolved to numbers on the
 /// non-audio side. Fixed size so it travels through a ring buffer by value.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ParamBlock {
     /// Built-in effect parameters, in the order of the type's parameter list (see `fx::params`).
     pub values: [f32; MAX_PARAMS],
     /// EQ bands (unused slots have `on = false`).
     pub bands: [BandParams; 24],
+}
+
+impl Default for ParamBlock {
+    fn default() -> Self {
+        Self { values: [0.0; MAX_PARAMS], bands: [BandParams::default(); 24] }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

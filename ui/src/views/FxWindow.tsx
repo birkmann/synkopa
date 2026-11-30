@@ -50,6 +50,8 @@ import { dbOf, fOf, mbGeom, mbHit, MultibandViz } from './fx/multiband';
 import { MasterViz, msBalDb, msFreq, msGeom, msHit, msLvlDb } from './fx/master';
 import { MasterHeader } from './fx/MasterHeader';
 import { PatinaViz } from './fx/patina';
+import { bloomGeom, bloomHit, BloomViz, cloudBack, cloudSt } from './fx/bloom';
+import { BloomPanel } from './fx/BloomPanel';
 
 
 function makeViz(f: Fx): Viz | null {
@@ -76,10 +78,11 @@ function makeViz(f: Fx): Viz | null {
     case 'multiband': return new MultibandViz();
     case 'master': return new MasterViz();
     case 'patina': return new PatinaViz();
+    case 'bloom': return new BloomViz();
     default: return null;
   }
 }
-const VIZ_H: Partial<Record<Fx['type'], number>> = { eq: 300, reverb: 300, tune: 280, fet: 250, sat: 240, deess: 230, denoise: 240, voice: 250, rider: 220, half: 250, delay: 230, warp: 360, chorus: 170, phaser: 220, gate: 210, filter: 220, stereo: 250, analyzer: 360, multiband: 270, patina: 170, master: 340 };
+const VIZ_H: Partial<Record<Fx['type'], number>> = { eq: 300, reverb: 300, tune: 280, fet: 250, sat: 240, deess: 230, denoise: 240, voice: 250, rider: 220, half: 250, delay: 230, warp: 360, chorus: 170, phaser: 220, gate: 210, filter: 220, stereo: 250, analyzer: 360, multiband: 270, patina: 170, bloom: 210, master: 340 };
 
 const HINTS: Partial<Record<Fx['type'], TranslationKey>> = {
   eq: 'c.fx.hint.eq',
@@ -101,6 +104,7 @@ const HINTS: Partial<Record<Fx['type'], TranslationKey>> = {
   multiband: 'c.fx.hint.multiband',
   master: 'c.fx.hint.master',
   patina: 'c.fx.hint.patina',
+  bloom: 'c.fx.hint.bloom',
 };
 
 export { moveWindow };
@@ -585,7 +589,8 @@ function Body(props: { fx: Fx }): JSX.Element {
       </Show>
       <Show when={kind() === 'tune'}><TuneHeader fx={props.fx} /></Show>
       <Show when={kind() === 'master'}><MasterHeader fx={props.fx} /></Show>
-      <Show when={kind() !== 'eq'}><Sections fx={props.fx} /></Show>
+      <Show when={kind() === 'bloom'}><BloomPanel fx={props.fx} /></Show>
+      <Show when={kind() !== 'eq' && kind() !== 'bloom'}><Sections fx={props.fx} /></Show>
     </>
   );
 }
@@ -661,6 +666,7 @@ function VizCanvas(props: { fxId: Id; pw: PlugWin; height: number }) {
     else if (got.f.type === 'multiband') mbDown(e, got.f);
     else if (got.f.type === 'master') msDown(e, got.f);
     else if (got.f.type === 'warp') warpDown(e, cv, props.fxId, viz as WarpViz, () => version++);
+    else if (got.f.type === 'bloom') bloomDown(e, got.f);
     else if (got.f.type === 'fet' && e.button === 0) {
       const m = fetModes.get(props.fxId) === 'out' ? 'gr' : 'out';
       fetModes.set(props.fxId, m); version++; say(m === 'gr' ? t('c.fx.meterGr') : t('c.fx.meterOut'));
@@ -679,6 +685,10 @@ function VizCanvas(props: { fxId: Id; pw: PlugWin; height: number }) {
       const v = viz as ReverbViz, { x, y, W, H } = rel(e), on = verbHit(got.f, x, y, W, H);
       if (on !== v.hover) { v.hover = on; version++; }
       cv.style.cursor = on ? VERB_CURSOR[on] : 'default';
+    } else if (got.f.type === 'bloom') {
+      const v = viz as BloomViz, { x, y, W, H } = rel(e), on = bloomHit(got.f, x, y, W, H);
+      if (on !== v.hover) { v.hover = on; version++; }
+      cv.style.cursor = on === 'gspray' ? 'ew-resize' : on === 'gpitch' ? 'ns-resize' : 'default';
     } else if (got.f.type === 'warp') {
       if (warpHover(e, cv, props.fxId, viz as WarpViz)) version++;
     } else if (got.f.type === 'half') {
@@ -708,6 +718,7 @@ function VizCanvas(props: { fxId: Id; pw: PlugWin; height: number }) {
     if (got.f.type === 'deess') { const d = viz as DeessViz; d.hoverThr = d.hoverFreq = false; version++; }
     if (got.f.type === 'voice') { (viz as VoiceViz).hover = false; version++; }
     if (got.f.type === 'half') { (viz as HalfViz).hover = null; version++; }
+    if (got.f.type === 'bloom') { (viz as BloomViz).hover = null; version++; }
     if (got.f.type === 'reverb') { (viz as ReverbViz).hover = null; version++; }
     if (got.f.type === 'analyzer') { (viz as AnalyzerViz).hover = null; version++; }
     if (got.f.type === 'multiband') { (viz as MultibandViz).hover = null; version++; }
@@ -758,6 +769,30 @@ function VizCanvas(props: { fxId: Id; pw: PlugWin; height: number }) {
     };
     at(e.clientX);
     track(ev => at(ev.clientX), () => g.end(), 'ew-resize');
+  };
+  /** Bloom cloud: drag the spray edge sideways (how far back grains start) or the base pitch line
+   *  up and down (whole semitones); one undo step each, double-click = back to the default. */
+  const bloomDown = (e: PointerEvent, f: Fx) => {
+    if (e.button !== 0) return;
+    const { x, y, W, H } = rel(e), id = bloomHit(f, x, y, W, H); if (!id) return;
+    const pd = defOf(f, id); if (!pd) return;
+    e.preventDefault();
+    const name = tName(pd.label);
+    if (e.altKey || dblCheck('bloom' + id + props.fxId)) { const op = setParam(props.fxId, id, pd.def); if (op) commit([op], name); return; }
+    const g = new Gesture(name), v = viz as BloomViz, r = cv.getBoundingClientRect(), G = bloomGeom(r.width, r.height);
+    v.drag = id; version++;
+    track(ev => {
+      const cur = findFx(props.fxId)?.f; if (!cur) return;
+      let val: number;
+      if (id === 'gspray') {
+        // the edge shows spray + the 15 ms minimum jitter; Motion scales spray, so undo that here
+        const m = (cur.params.motion ?? 0) / 100;
+        const back = cloudBack(G, ev.clientX - r.left) - 0.015;
+        val = Math.round(clamp((back - Math.max(0, m) * 0.3) / 2 ** (m * 1.5), pd.min, pd.max) * 100) / 100;
+      } else val = Math.round(clamp(cloudSt(G, ev.clientY - r.top), pd.min, pd.max));
+      const op = setParam(props.fxId, id, val); if (op) g.update([op]);
+      say(name + ': ' + fmtLong(pd, findFx(props.fxId)?.f.params[id] ?? val));
+    }, () => { g.end(); v.drag = null; version++; }, id === 'gspray' ? 'ew-resize' : 'ns-resize');
   };
   /** Multiband: drag a crossover sideways or a threshold up and down (one undo step); double-click = default. */
   const mbDown = (e: PointerEvent, f: Fx) => {

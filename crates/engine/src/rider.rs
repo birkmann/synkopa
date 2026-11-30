@@ -303,7 +303,7 @@ impl Rider {
     }
 
     fn configure(&mut self) {
-        let v = self.params.map(|p| p.values).unwrap_or_default();
+        let v = self.params.map(|p| p.values).unwrap_or([0.0; crate::processor::MAX_PARAMS]);
         self.speed = if self.params.is_some() { v[idx::SPEED].round().clamp(0.0, 1.0) as usize } else { 0 };
         self.mode = if self.params.is_some() { look_mode(v[idx::LOOK]) } else { look::SHORT };
         (self.wf, self.wp) = windows(self.speed);

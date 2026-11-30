@@ -230,6 +230,9 @@ pub enum FxKind {
     Multiband,
     /// Lo-fi character: noise, wobble, drive, digital and tape wear under one Magnitude (`dsp::patina`).
     Patina,
+    /// Creative transformer: granular cloud, a resonator bank tuned to the song's key and a
+    /// pitch-shifting diffuse feedback network, under four macros (`dsp::bloom`).
+    Bloom,
     /// Mastering chain: tone EQ, three-band glue, width, clipper, true-peak limiter; set from a
     /// whole-song listen (`dsp::master`, `mastering`).
     Master,

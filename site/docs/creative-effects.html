@@ -73,6 +73,7 @@
           <a href="#reverb">Reverb</a>
           <a href="#half-speed">Half-Speed</a>
           <a href="#warp">Warp</a>
+          <a href="#bloom">Bloom</a>
           <a href="#chorus">Chorus</a>
           <a href="#phaser">Phaser</a>
           <a href="#saturator">Saturator</a>
@@ -256,6 +257,42 @@
                 <li>Lower <strong>Time mix</strong> to blend in some of the original rhythm.</li>
               </ol>
             </figcaption>
+          </figure>
+        </section>
+
+        <section>
+          <h2 id="bloom" class="plugin-title"><svg class="plugin-icon" aria-hidden="true" width="24" height="24"><use href="images/plugin-icons.svg#bloom"></use></svg>Bloom</h2>
+          <p><strong>Use it when</strong> you recorded a few chords and want something new out of them: a pad, a drone, bells, a shimmering cloud or a rhythmic pattern. Bloom has three stages. <strong>Grains</strong> replays tiny pieces of the last 4 seconds, shifted, reversed and scattered. <strong>Resonate</strong> is a bank of tuned strings that ring along with what you play. <strong>Shimmer</strong> is a reverb whose echoes climb in pitch. Every preset is a different mix of the three.</p>
+          <h3>Quick start: a pad from a guitar</h3>
+          <ol>
+            <li>Set the song's key in the piano roll (<strong>Key</strong>), so Resonate rings on the right notes.</li>
+            <li>Add <strong>Bloom</strong> to a recorded chord part and play it.<span class="result">The first preset, <strong>Velvet cloud</strong>, turns the chords into a soft, moving pad.</span></li>
+            <li>Step through the presets with the arrows next to the preset name. Try <strong>Bells</strong>, <strong>Reverse halo</strong> and <strong>Scale arpeggio</strong>.</li>
+            <li>Drag the dot on the <strong>Motion · Density</strong> pad up and right for a busier, livelier sound; double-click it to go back to the preset.</li>
+            <li>Lower the window's <strong>Mix</strong> to hear some of the original chords under the effect.</li>
+          </ol>
+          <h3>The picture</h3>
+          <p>On the left, the grain cloud: time runs from 4 seconds ago (left) to now (right), pitch from low to high. Dots are grains playing; purple ones play backwards. Drag the bright vertical line to set how far back grains may start (<strong>Spray</strong>) and the horizontal line to set their pitch. On the right, the strings Resonate is tuned to, over a keyboard, each lit by how hard it rings, and below them the Shimmer's echoes: spaced by its time, fading by its feedback, climbing by its interval.</p>
+          <h3>Controls</h3>
+          <dl class="terms">
+            <dt>Macros</dt>
+            <dd>The pad moves <strong>Motion</strong> (sideways: how much grains wander, reverse and pan) and <strong>Density</strong> (up and down: more grains, longer ringing, more feedback). The two ribbons beside it are <strong>Pitch</strong> (more harmonies and brightness) and <strong>Space</strong> (more, longer and wider shimmer). The centre is the preset as it was designed. With the pad focused, the arrow keys step Motion (left and right) and Density (up and down); right-click it to automate either. With automation recording on, a pad drag records both.</dd>
+            <dt>Stages</dt>
+            <dd>Click a stage's name to switch it off or back on; the bar beside it sets how much of it you hear. The knob is the stage's main control (Size, Decay, Feedback). The other values are fields: drag up or down (hold <strong>Shift</strong> for fine steps), use the wheel or the arrow keys, double-click for the default, right-click to automate. Chips pick modes from a list.</dd>
+            <dt>Grains</dt>
+            <dd><strong>Size</strong> of each grain, <strong>Rate</strong> per second or a <strong>Sync</strong> note value, <strong>Spray</strong> (how far back they start), <strong>Jumps</strong> (how often a grain jumps in pitch, by octaves, octaves and fifths, a small detune, freely or by steps of the scale), <strong>Reverse</strong>, <strong>Feedback</strong>, <strong>Pan spread</strong> (how far left and right grains are placed). <strong>Hold</strong> stops recording, so the grains keep playing the last 4 seconds while you play something else.</dd>
+            <dt>Resonate</dt>
+            <dd>Tuned to the song's key and scale (<strong>Song</strong>) or to one you choose; the card shows what it rings on. A string only rings when the input has that note in it, so it follows the chord you play. <strong>Fifths</strong>, <strong>Triad</strong> or the whole <strong>Scale</strong> picks the notes; <strong>Decay</strong>, <strong>Bright</strong> and <strong>Inharm.</strong> (from string to bell to metal bar) shape the ring.</dd>
+            <dt>Shimmer</dt>
+            <dd>The interval each echo climbs (<strong>+12</strong>, <strong>+7</strong>, <strong>−12</strong>, <strong>+24</strong>, both octaves, a detune, or reversed), <strong>Shift</strong> (how much of each echo is shifted), <strong>Time</strong> or a <strong>Sync</strong> note value, <strong>Feedback</strong>, <strong>Diffusion</strong> (low: distinct echoes, high: a wash) and <strong>Damping</strong>.</dd>
+            <dt>Pulse</dt>
+            <dd>A movement in time with the song. Pick a note value to start it, then what it moves: the <strong>Filter</strong>, the level (<strong>Pump</strong>), when <strong>Grains</strong> may start, or their <strong>Pitch</strong> in steps of the scale (a melody over your chords). The small picture shows the shape.</dd>
+            <dt>Colour and Output</dt>
+            <dd>A resonant <strong>Filter</strong> and <strong>Drive</strong> on the effect, <strong>Low cut</strong> and <strong>High cut</strong>, and <strong>Duck</strong>, which turns the effect down while you play and lets it bloom in the gaps. The last chip sets the order of Grains and Resonate.</dd>
+          </dl>
+          <p>Bloom keeps its own output close to the level of what goes in, so switching presets does not jump in loudness. Limits: Resonate follows the song's key, not the chord at each moment; in a song with no key it is tuned to C (the Scale voicing then rings all 12 notes). Bloom adds no latency.</p>
+          <figure class="plugin-shot">
+            <a class="shot" href="images/plugin-bloom.webp"><img src="images/plugin-bloom.webp" width="1120" height="564" alt="Bloom: the grain cloud, the Resonate strings and the Shimmer echoes above the macro pad, the three stage columns and the Pulse, Colour and Output strip." loading="lazy"></a>
           </figure>
         </section>
 

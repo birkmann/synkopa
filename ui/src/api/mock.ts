@@ -29,6 +29,7 @@ import { songEnd } from '../lib/export';
 import { MASTER_TARGETS, THIRDS, toneDb } from '../lib/master';
 import { eqCurve } from '../lib/eq';
 import { CLICK_RATE, patinaScaled, toCents, wearCutoff, wowDepth } from '../lib/patina';
+import { bloomEff, bloomKey, sprayLanes, voicingNotes } from '../lib/bloom';
 import { ATTACK as MB_ATTACK, BAND_IN_DB as MB_BAND_IN_DB, bandGain as mbBandGain, MAKEUP_DB as MB_MAKEUP_DB, RELEASE as MB_RELEASE } from '../lib/multiband';
 import { clamp, dbg } from '../lib/format';
 import { t } from '../lib/i18n';
@@ -873,6 +874,27 @@ export class MockBackend implements Backend {
       meters[15] = (pr.amount ?? 100) / 100;
       sim.m[1] = ((sim.m[1] ?? 0) + CLICK_RATE[ty] * dt * (k[0] > 0 ? 1 : 0)) % 16777216; meters[16] = sim.m[1];
       for (let i = 0; i < SPEC_BANDS; i++) specOut[i] = specIn[i] - (BAND_F[i] > meters[8] ? 12 * Math.log2(BAND_F[i] / meters[8]) : 0);
+    } else if (fx.type === 'bloom') {
+      // dsp::bloom meters: [0..12) grains ±(st + 48 + back/4 s), [12..28) modes round(midi·10) + level,
+      // [28] shimmer peak, [29] grain peak, [30] leveler dB, [31] duck dB (see views/fx/bloom.ts)
+      const e = bloomEff(pr), on = level > 0.002;
+      const k = bloomKey(e, this.p.key, this.p.scale ?? 1);
+      const lanes = sprayLanes(e.gPmode, e.gPspray);
+      const n = e.gMix > 0 ? Math.min(12, Math.round((e.gBeats > 0 ? this.p.bpm / 60 / e.gBeats : e.gRate) * e.gSize)) : 0;
+      for (let i = 0; i < 12; i++) {
+        if (i >= n || !on) { meters[i] = 0; continue; }
+        const lane = Math.random() < e.gPspray ? lanes[1 + Math.floor(Math.random() * Math.max(1, lanes.length - 1))] ?? 0 : 0;
+        const st = Math.round(e.gPitch + lane), back = Math.min(3.99, 0.015 + Math.random() * e.gSpray);
+        const v = st + 48 + back / 4 * 0.999;
+        meters[i] = Math.random() < e.gRev ? -v : v;
+      }
+      const notes = e.rMix > 0 ? voicingNotes(k.key, k.scale, e.rVoice, k.none) : [];
+      for (let i = 0; i < 16; i++) {
+        const m = notes[i];
+        meters[12 + i] = m == null ? 0 : m * 10 + Math.min(0.999, on ? 0.35 + 0.5 * Math.random() * level * 4 : 0.05);
+      }
+      meters[28] = on ? e.sMix * level * 2 : (sim.m[2] ?? 0) * 0.9; sim.m[2] = meters[28];
+      meters[29] = on ? e.gMix * level * 2 : 0; meters[30] = 0; meters[31] = on ? -e.duck * 6 : 0;
     } else if (fx.type === 'delay') {
       // dsp::delay meters: [0]/[1] read heads ms (LFO on time), [2] loop dB, [3] drive dB, [4] LFO, [5] model, [6] wet dB, [7] time ms, [8] ducking dB
       const model = Math.round(pr.model ?? 1), base = delayMs(pr, this.p.bpm), lfo = Math.sin(t * 2 * Math.PI * (pr.rate ?? 0.5));

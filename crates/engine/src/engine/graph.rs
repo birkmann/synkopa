@@ -66,7 +66,7 @@ impl Engine {
             c.fx_errors = errs;
             c.plugin_lat = hosted;
             c.live_fx = graph.inserts.iter().flat_map(|i| i.fx.iter().map(|s| (s.id, s.kind))).collect();
-            c.sent_params = c.project.inserts.iter().flat_map(|m| m.fx.iter()).map(|f| (f.id, fx_send(f))).collect();
+            c.sent_params = c.project.inserts.iter().flat_map(|m| m.fx.iter()).map(|f| (f.id, fx_send(f, &c.project))).collect();
             // fresh processors got their maps in `build_graph`; carried ones keep what they had
             let fresh: HashSet<Id> = graph.inserts.iter().flat_map(|i| i.fx.iter()).filter(|s| s.proc.is_some()).map(|s| s.id).collect();
             c.sent_maps.retain(|id, _| now.contains_key(id) && !fresh.contains(id));
@@ -85,7 +85,7 @@ impl Engine {
                 .inserts
                 .iter()
                 .flat_map(|m| m.fx.iter())
-                .map(|f| (f.id, fx_send(f)))
+                .map(|f| (f.id, fx_send(f, &c.project)))
                 .filter(|(id, pb)| c.sent_params.get(id) != Some(pb))
                 .collect();
             for (id, (params, mix)) in changed {
@@ -208,8 +208,8 @@ pub(crate) fn live_audition(c: &Core) -> HashMap<Id, Id> {
     c.audition.iter().filter(|(cp, t)| c.project.comp(**cp).is_some_and(|x| x.take(**t).is_some())).map(|(a, b)| (*a, *b)).collect()
 }
 
-fn fx_send(f: &Fx) -> (Option<ParamBlock>, f32) {
-    (if f.kind == FxKind::Plugin { None } else { Some(param_block(f)) }, f.mix.clamp(0.0, 1.0))
+fn fx_send(f: &Fx, p: &crate::model::Project) -> (Option<ParamBlock>, f32) {
+    (if f.kind == FxKind::Plugin { None } else { Some(param_block_in(f, p.key, p.scale)) }, f.mix.clamp(0.0, 1.0))
 }
 
 pub(crate) fn c_watch(w: &[Id]) -> Vec<Id> {
@@ -571,7 +571,7 @@ pub(crate) fn build_graph(
                     } else {
                         let mut pr = crate::dsp::create(f.kind).unwrap();
                         pr.prepare(sr, max_block);
-                        pr.set_params(&param_block(f));
+                        pr.set_params(&param_block_in(f, p.key, p.scale));
                         if let Some(m) = &f.maps {
                             let _ = pr.swap_data(Box::new(m.clone()));
                         }
@@ -601,7 +601,7 @@ pub(crate) fn build_graph(
                 m.fx.iter()
                     .zip(procs)
                     .map(|(f, proc)| {
-                        let params = if f.kind == FxKind::Plugin { None } else { Some(param_block(f)) };
+                        let params = if f.kind == FxKind::Plugin { None } else { Some(param_block_in(f, p.key, p.scale)) };
                         FxSlot::new(f.id, f.kind, f.bypass, f.mix.clamp(0.0, 1.0), proc, params, fx_latency(f, sr, hosted))
                             .with_key(key_of(k, f))
                     })

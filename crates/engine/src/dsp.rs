@@ -2,6 +2,7 @@
 
 use std::f32::consts::PI;
 
+pub mod bloom;
 pub mod delay;
 pub mod ducker;
 pub mod filter;
@@ -78,6 +79,7 @@ pub fn create(kind: FxKind) -> Option<Box<dyn Processor>> {
         FxKind::Analyzer => Box::new(loudness::Loudness::default()),
         FxKind::Multiband => Box::new(multiband::Multiband::default()),
         FxKind::Patina => Box::new(patina::Patina::default()),
+        FxKind::Bloom => Box::new(bloom::Bloom::default()),
         FxKind::Master => Box::new(master::Master::default()),
         FxKind::Reverb => Box::new(reverb_v2::ReverbV2::default()),
         FxKind::Limit => Box::new(limiter_v2::LimiterV2::default()),

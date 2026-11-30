@@ -8,6 +8,13 @@ shown in the app after an update and is published as the release notes (see
 
 ### Added
 
+- **Bloom: turn recorded chords into something new.** A new effect with three stages: **Grains**
+  (tiny pieces of the last 4 seconds, shifted, reversed and scattered), **Resonate** (tuned
+  strings that ring along with your chords, in the song's key) and **Shimmer** (echoes that climb
+  in pitch). 23 presets, from Velvet cloud and Glass cathedral to Bells, Scale arpeggio and
+  Breathing pad. Shape any preset with the **Motion · Density** pad and the **Pitch** and
+  **Space** ribbons; a tempo-synced **Pulse** can sweep the filter, pump the level, gate the
+  grains or play a melody in the scale. Presets stay level-matched and Bloom adds no latency.
 - **FLAC export.** Pick **FLAC** in the export dialog (or write a `.flac` file from the CLI):
   lossless and far smaller than WAV, in 16- or 24-bit, the format distributors and streaming
   platforms ask for. Stems export to FLAC too.

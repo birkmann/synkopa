@@ -26,6 +26,7 @@
     "chorus",
     "phaser",
     "patina",
+    "bloom",
     "stereo",
     "reverb",
     "limit",
@@ -50,6 +51,482 @@
         "name": "Broadcast (−23 LUFS)",
         "params": {
           "target": 3.0
+        }
+      }
+    ],
+    "bloom": [
+      {
+        "name": "Aksamitna chmura",
+        "params": {}
+      },
+      {
+        "name": "Szklana katedra",
+        "params": {
+          "duck": 40.0,
+          "gdens": 10.0,
+          "gfb": 20.0,
+          "gpmode": 0.0,
+          "gpspray": 20.0,
+          "grev": 50.0,
+          "gsize": 600.0,
+          "gspray": 1.0,
+          "highcut": 11000.0,
+          "lowcut": 260.0,
+          "rmix": 0.0,
+          "samt": 70.0,
+          "sdamp": 4500.0,
+          "sdiff": 80.0,
+          "sfb": 68.0,
+          "smix": 70.0,
+          "spitch": 6.0
+        }
+      },
+      {
+        "name": "Smyczki z gitary",
+        "params": {
+          "gdens": 20.0,
+          "gfb": 0.0,
+          "gpan": 70.0,
+          "gpspray": 0.0,
+          "grev": 0.0,
+          "gsize": 650.0,
+          "gspray": 0.6,
+          "lowcut": 100.0,
+          "rbright": 40.0,
+          "rdecay": 3.0,
+          "rmix": 30.0,
+          "rvoice": 1.0,
+          "samt": 0.0,
+          "sdamp": 4500.0,
+          "sdiff": 90.0,
+          "sfb": 75.0,
+          "smix": 45.0
+        }
+      },
+      {
+        "name": "Zamrożony akord",
+        "params": {
+          "gdens": 24.0,
+          "gfb": 70.0,
+          "gpan": 70.0,
+          "gpspray": 0.0,
+          "grev": 50.0,
+          "gsize": 800.0,
+          "gspray": 0.4,
+          "lowcut": 80.0,
+          "rmix": 0.0,
+          "samt": 0.0,
+          "sdamp": 5000.0,
+          "sdiff": 95.0,
+          "sfb": 85.0,
+          "smix": 50.0
+        }
+      },
+      {
+        "name": "Lodowiec",
+        "params": {
+          "gdens": 8.0,
+          "gfb": 50.0,
+          "gpitch": 0.0,
+          "gpmode": 0.0,
+          "gpspray": 30.0,
+          "grev": 50.0,
+          "gsize": 800.0,
+          "gspray": 3.0,
+          "lowcut": 110.0,
+          "rbright": 35.0,
+          "rdecay": 8.0,
+          "rinharm": 5.0,
+          "rmix": 60.0,
+          "rvoice": 0.0,
+          "samt": 30.0,
+          "sdamp": 2600.0,
+          "sdiff": 95.0,
+          "sfb": 85.0,
+          "smix": 60.0,
+          "spitch": 2.0
+        }
+      },
+      {
+        "name": "Organy podziemne",
+        "params": {
+          "gdens": 12.0,
+          "gfb": 20.0,
+          "gpmode": 0.0,
+          "gpspray": 60.0,
+          "grev": 60.0,
+          "gsize": 700.0,
+          "gspray": 1.5,
+          "lowcut": 90.0,
+          "rbright": 30.0,
+          "rdecay": 2.2,
+          "rmix": 0.0,
+          "rvoice": 1.0,
+          "samt": 60.0,
+          "sdamp": 2500.0,
+          "sdiff": 90.0,
+          "sfb": 80.0,
+          "smix": 75.0,
+          "spitch": 2.0
+        }
+      },
+      {
+        "name": "Anielski pył",
+        "params": {
+          "duck": 50.0,
+          "gdens": 16.0,
+          "gfb": 0.0,
+          "gpan": 90.0,
+          "gpitch": 12.0,
+          "gpspray": 0.0,
+          "grev": 0.0,
+          "gsize": 120.0,
+          "gspray": 0.25,
+          "highcut": 9000.0,
+          "lowcut": 240.0,
+          "rmix": 0.0,
+          "samt": 60.0,
+          "sdamp": 6000.0,
+          "sdiff": 90.0,
+          "sfb": 65.0,
+          "smix": 65.0,
+          "spitch": 1.0,
+          "ssync": 3.0
+        }
+      },
+      {
+        "name": "Odwrócona aureola",
+        "params": {
+          "gdens": 12.0,
+          "gfb": 15.0,
+          "gmix": 100.0,
+          "gpan": 70.0,
+          "gpspray": 0.0,
+          "grev": 100.0,
+          "gsize": 450.0,
+          "gspray": 0.5,
+          "highcut": 10000.0,
+          "lowcut": 220.0,
+          "rmix": 0.0,
+          "samt": 45.0,
+          "sdamp": 3500.0,
+          "sdiff": 70.0,
+          "sfb": 60.0,
+          "smix": 50.0,
+          "spitch": 0.0
+        }
+      },
+      {
+        "name": "Kryształowe echa",
+        "params": {
+          "duck": 30.0,
+          "gdens": 8.0,
+          "gfb": 0.0,
+          "gmix": 40.0,
+          "gpspray": 0.0,
+          "grev": 100.0,
+          "gsize": 200.0,
+          "gspray": 0.1,
+          "highcut": 10000.0,
+          "lowcut": 180.0,
+          "rmix": 0.0,
+          "samt": 70.0,
+          "sdamp": 6000.0,
+          "sdiff": 15.0,
+          "sfb": 55.0,
+          "smix": 50.0,
+          "spitch": 0.0,
+          "ssync": 2.0
+        }
+      },
+      {
+        "name": "Oktawa w górę",
+        "params": {
+          "gdens": 20.0,
+          "gfb": 10.0,
+          "gpitch": 12.0,
+          "gpmode": 0.0,
+          "gpspray": 20.0,
+          "grev": 30.0,
+          "gsize": 250.0,
+          "gspray": 0.6,
+          "highcut": 9000.0,
+          "lowcut": 200.0,
+          "rmix": 0.0,
+          "samt": 30.0,
+          "sdamp": 6000.0,
+          "sdiff": 90.0,
+          "sfb": 70.0,
+          "smix": 40.0,
+          "spitch": 0.0
+        }
+      },
+      {
+        "name": "Zatopiony gamelan",
+        "params": {
+          "gdens": 12.0,
+          "gfb": 0.0,
+          "gmix": 60.0,
+          "gpan": 75.0,
+          "gpmode": 0.0,
+          "gpspray": 30.0,
+          "grev": 40.0,
+          "gsize": 95.0,
+          "gspray": 0.3,
+          "rbright": 72.0,
+          "rdecay": 2.8,
+          "rinharm": 62.0,
+          "rmix": 85.0,
+          "route": 1.0,
+          "rvoice": 1.0,
+          "samt": 0.0,
+          "sdamp": 6000.0,
+          "sdiff": 90.0,
+          "sfb": 70.0,
+          "smix": 35.0
+        }
+      },
+      {
+        "name": "Pozytywka",
+        "params": {
+          "gmix": 0.0,
+          "lowcut": 250.0,
+          "rbright": 88.0,
+          "rdecay": 0.9,
+          "rinharm": 84.0,
+          "rmix": 100.0,
+          "rvoice": 0.0,
+          "samt": 50.0,
+          "sdamp": 12000.0,
+          "sdiff": 25.0,
+          "sfb": 55.0,
+          "smix": 40.0,
+          "spitch": 0.0,
+          "ssync": 1.0
+        }
+      },
+      {
+        "name": "Dzwony",
+        "params": {
+          "gmix": 0.0,
+          "lowcut": 100.0,
+          "rbright": 60.0,
+          "rdecay": 6.0,
+          "rinharm": 70.0,
+          "rmix": 100.0,
+          "rvoice": 0.0,
+          "samt": 20.0,
+          "sdamp": 6000.0,
+          "sdiff": 90.0,
+          "sfb": 80.0,
+          "smix": 45.0
+        }
+      },
+      {
+        "name": "Struny rezonansowe",
+        "params": {
+          "gmix": 0.0,
+          "lowcut": 60.0,
+          "rbright": 45.0,
+          "rdecay": 5.0,
+          "rinharm": 10.0,
+          "rmix": 100.0,
+          "rvoice": 2.0,
+          "samt": 0.0,
+          "sdamp": 6000.0,
+          "sdiff": 85.0,
+          "sfb": 60.0,
+          "smix": 35.0
+        }
+      },
+      {
+        "name": "Arpeggio skali",
+        "params": {
+          "gfb": 0.0,
+          "gpan": 60.0,
+          "gpmode": 4.0,
+          "gpspray": 0.0,
+          "grev": 0.0,
+          "gsize": 180.0,
+          "gspray": 0.15,
+          "gsync": 3.0,
+          "ldepth": 100.0,
+          "lowcut": 150.0,
+          "lrate": 2.0,
+          "lshape": 4.0,
+          "ltarget": 3.0,
+          "rmix": 0.0,
+          "samt": 0.0,
+          "sdamp": 5000.0,
+          "sdiff": 85.0,
+          "sfb": 70.0,
+          "smix": 35.0
+        }
+      },
+      {
+        "name": "Oddychający pad",
+        "params": {
+          "ldepth": 75.0,
+          "lrate": 3.0,
+          "lshape": 2.0,
+          "ltarget": 1.0,
+          "smix": 45.0
+        }
+      },
+      {
+        "name": "Filtrowany puls",
+        "params": {
+          "drive": 35.0,
+          "fcut": 5000.0,
+          "fres": 60.0,
+          "gdens": 20.0,
+          "gsize": 300.0,
+          "ldepth": 70.0,
+          "lowcut": 120.0,
+          "lrate": 2.0,
+          "lshape": 3.0,
+          "ltarget": 0.0,
+          "smix": 30.0
+        }
+      },
+      {
+        "name": "Pryzmat 1/16",
+        "params": {
+          "gfb": 0.0,
+          "gpan": 85.0,
+          "gpmode": 0.0,
+          "gpspray": 40.0,
+          "grev": 45.0,
+          "gsize": 110.0,
+          "gspray": 0.15,
+          "gsync": 2.0,
+          "lowcut": 120.0,
+          "rbright": 75.0,
+          "rdecay": 0.18,
+          "rinharm": 20.0,
+          "rmix": 70.0,
+          "rvoice": 1.0,
+          "samt": 0.0,
+          "sdamp": 6000.0,
+          "sdiff": 85.0,
+          "sfb": 60.0,
+          "smix": 25.0
+        }
+      },
+      {
+        "name": "Szklane krople",
+        "params": {
+          "gfb": 0.0,
+          "gpan": 80.0,
+          "gpmode": 1.0,
+          "gpspray": 40.0,
+          "grev": 0.0,
+          "gsize": 120.0,
+          "gspray": 0.1,
+          "gsync": 2.0,
+          "highcut": 9000.0,
+          "lowcut": 300.0,
+          "rmix": 0.0,
+          "samt": 50.0,
+          "sdamp": 6000.0,
+          "sdiff": 60.0,
+          "sfb": 60.0,
+          "smix": 45.0,
+          "spitch": 0.0,
+          "ssync": 0.0
+        }
+      },
+      {
+        "name": "Wstecz na ósemki",
+        "params": {
+          "gfb": 0.0,
+          "gpan": 50.0,
+          "gpspray": 0.0,
+          "grev": 100.0,
+          "gsize": 220.0,
+          "gspray": 0.25,
+          "gsync": 3.0,
+          "lowcut": 80.0,
+          "rmix": 0.0,
+          "samt": 0.0,
+          "sdamp": 7000.0,
+          "sdiff": 85.0,
+          "sfb": 60.0,
+          "smix": 30.0
+        }
+      },
+      {
+        "name": "Mgła",
+        "params": {
+          "gdens": 24.0,
+          "gfb": 0.0,
+          "gpan": 100.0,
+          "gpmode": 2.0,
+          "gpspray": 60.0,
+          "grev": 60.0,
+          "gsize": 140.0,
+          "gspray": 1.2,
+          "highcut": 7000.0,
+          "lowcut": 260.0,
+          "rmix": 0.0,
+          "samt": 0.0,
+          "sdamp": 4000.0,
+          "sdiff": 95.0,
+          "sfb": 62.0,
+          "smix": 55.0
+        }
+      },
+      {
+        "name": "Zardzewiała struna",
+        "params": {
+          "drive": 45.0,
+          "fcut": 6500.0,
+          "fres": 20.0,
+          "gdens": 12.0,
+          "gfb": 0.0,
+          "gpmode": 0.0,
+          "gpspray": 0.0,
+          "grev": 80.0,
+          "gsize": 160.0,
+          "gspray": 0.8,
+          "lowcut": 90.0,
+          "rbright": 55.0,
+          "rdecay": 3.5,
+          "rinharm": 6.0,
+          "rmix": 60.0,
+          "route": 1.0,
+          "rvoice": 1.0,
+          "samt": 0.0,
+          "sdamp": 4000.0,
+          "sdiff": 90.0,
+          "sfb": 70.0,
+          "smix": 35.0
+        }
+      },
+      {
+        "name": "Pod wodą",
+        "params": {
+          "fcut": 2400.0,
+          "fres": 35.0,
+          "gdens": 10.0,
+          "gfb": 10.0,
+          "gpitch": -12.0,
+          "gpspray": 0.0,
+          "grev": 30.0,
+          "gsize": 300.0,
+          "gspray": 0.5,
+          "highcut": 20000.0,
+          "ldepth": 45.0,
+          "lowcut": 150.0,
+          "lrate": 5.0,
+          "lshape": 0.0,
+          "ltarget": 0.0,
+          "rmix": 0.0,
+          "samt": 0.0,
+          "sdamp": 1500.0,
+          "sdiff": 90.0,
+          "sfb": 70.0,
+          "smix": 50.0
         }
       }
     ],
@@ -3241,6 +3718,482 @@
             "4.5 dB"
           ],
           "unit": ""
+        }
+      ]
+    },
+    "bloom": {
+      "name": "Bloom",
+      "params": [
+        {
+          "def": 0.0,
+          "id": "route",
+          "label": "Routing",
+          "log": false,
+          "max": 2.0,
+          "min": 0.0,
+          "options": [
+            "Serial",
+            "Modal",
+            "Parallel"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 100.0,
+          "id": "gmix",
+          "label": "Grains",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 240.0,
+          "id": "gsize",
+          "label": "Grain size",
+          "log": true,
+          "max": 800.0,
+          "min": 10.0,
+          "unit": "ms"
+        },
+        {
+          "def": 18.0,
+          "id": "gdens",
+          "label": "Density",
+          "log": true,
+          "max": 48.0,
+          "min": 1.0,
+          "unit": "/s"
+        },
+        {
+          "def": 0.0,
+          "id": "gsync",
+          "label": "Grain sync",
+          "log": false,
+          "max": 6.0,
+          "min": 0.0,
+          "options": [
+            "Free",
+            "1/32",
+            "1/16",
+            "1/8",
+            "1/4",
+            "1/2",
+            "1 bar"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 0.45,
+          "id": "gspray",
+          "label": "Spray",
+          "log": false,
+          "max": 4.0,
+          "min": 0.0,
+          "unit": "s"
+        },
+        {
+          "def": 0.0,
+          "id": "gpitch",
+          "label": "Grain pitch",
+          "log": false,
+          "max": 24.0,
+          "min": -24.0,
+          "unit": "st"
+        },
+        {
+          "def": 1.0,
+          "id": "gpmode",
+          "label": "Pitch spray mode",
+          "log": false,
+          "max": 4.0,
+          "min": 0.0,
+          "options": [
+            "Octaves",
+            "Oct + 5th",
+            "Detune",
+            "Free",
+            "Scale"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 35.0,
+          "id": "gpspray",
+          "label": "Pitch spray",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 75.0,
+          "id": "grev",
+          "label": "Reverse",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 85.0,
+          "id": "gpan",
+          "label": "Pan spread",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 35.0,
+          "id": "gfb",
+          "label": "Grain feedback",
+          "log": false,
+          "max": 80.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "ghold",
+          "label": "Hold",
+          "log": false,
+          "max": 1.0,
+          "min": 0.0,
+          "options": [
+            "Off",
+            "On"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 0.0,
+          "id": "rmix",
+          "label": "Resonate",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "rkey",
+          "label": "Key",
+          "log": false,
+          "max": 12.0,
+          "min": 0.0,
+          "options": [
+            "Song",
+            "C",
+            "C#",
+            "D",
+            "D#",
+            "E",
+            "F",
+            "F#",
+            "G",
+            "G#",
+            "A",
+            "A#",
+            "B"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 0.0,
+          "id": "rscale",
+          "label": "Scale",
+          "log": false,
+          "max": 5.0,
+          "min": 0.0,
+          "options": [
+            "Song",
+            "Chromatic",
+            "Major",
+            "Minor",
+            "Maj pent",
+            "Min pent"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 1.0,
+          "id": "rvoice",
+          "label": "Voicing",
+          "log": false,
+          "max": 2.0,
+          "min": 0.0,
+          "options": [
+            "Fifths",
+            "Triad",
+            "Scale"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 1.5,
+          "id": "rdecay",
+          "label": "Decay",
+          "log": true,
+          "max": 12.0,
+          "min": 0.02,
+          "unit": "s"
+        },
+        {
+          "def": 50.0,
+          "id": "rbright",
+          "label": "Brightness",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "rinharm",
+          "label": "Inharmonicity",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 40.0,
+          "id": "smix",
+          "label": "Shimmer",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "spitch",
+          "label": "Interval",
+          "log": false,
+          "max": 6.0,
+          "min": 0.0,
+          "options": [
+            "+12",
+            "+7",
+            "−12",
+            "+24",
+            "±12",
+            "Detune",
+            "Rev +12"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 0.0,
+          "id": "samt",
+          "label": "Shift",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 75.0,
+          "id": "sfb",
+          "label": "Feedback",
+          "log": false,
+          "max": 98.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 90.0,
+          "id": "sdiff",
+          "label": "Diffusion",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 180.0,
+          "id": "stime",
+          "label": "Time",
+          "log": true,
+          "max": 1500.0,
+          "min": 15.0,
+          "unit": "ms"
+        },
+        {
+          "def": 0.0,
+          "id": "ssync",
+          "label": "Time sync",
+          "log": false,
+          "max": 6.0,
+          "min": 0.0,
+          "options": [
+            "Free",
+            "1/16",
+            "1/8",
+            "1/8.",
+            "1/4",
+            "1/4.",
+            "1/2"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 3500.0,
+          "id": "sdamp",
+          "label": "Damping",
+          "log": true,
+          "max": 16000.0,
+          "min": 800.0,
+          "unit": "Hz"
+        },
+        {
+          "def": 0.0,
+          "id": "density",
+          "label": "Density",
+          "log": false,
+          "max": 100.0,
+          "min": -100.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "pitch",
+          "label": "Pitch",
+          "log": false,
+          "max": 100.0,
+          "min": -100.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "motion",
+          "label": "Motion",
+          "log": false,
+          "max": 100.0,
+          "min": -100.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "space",
+          "label": "Space",
+          "log": false,
+          "max": 100.0,
+          "min": -100.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "duck",
+          "label": "Duck",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 140.0,
+          "id": "lowcut",
+          "label": "Low cut",
+          "log": true,
+          "max": 1000.0,
+          "min": 20.0,
+          "unit": "Hz"
+        },
+        {
+          "def": 20000.0,
+          "id": "highcut",
+          "label": "High cut",
+          "log": true,
+          "max": 20000.0,
+          "min": 1000.0,
+          "unit": "Hz"
+        },
+        {
+          "def": 0.0,
+          "id": "lrate",
+          "label": "Pulse rate",
+          "log": false,
+          "max": 6.0,
+          "min": 0.0,
+          "options": [
+            "Off",
+            "1/16",
+            "1/8",
+            "1/4",
+            "1/2",
+            "1 bar",
+            "2 bars"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 0.0,
+          "id": "lshape",
+          "label": "Pulse shape",
+          "log": false,
+          "max": 4.0,
+          "min": 0.0,
+          "options": [
+            "Sine",
+            "Triangle",
+            "Ramp",
+            "Square",
+            "Random"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 50.0,
+          "id": "ldepth",
+          "label": "Pulse depth",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "ltarget",
+          "label": "Pulse target",
+          "log": false,
+          "max": 3.0,
+          "min": 0.0,
+          "options": [
+            "Filter",
+            "Pump",
+            "Grains",
+            "Pitch"
+          ],
+          "unit": ""
+        },
+        {
+          "def": 20000.0,
+          "id": "fcut",
+          "label": "Filter",
+          "log": true,
+          "max": 20000.0,
+          "min": 200.0,
+          "unit": "Hz"
+        },
+        {
+          "def": 0.0,
+          "id": "fres",
+          "label": "Resonance",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
+        },
+        {
+          "def": 0.0,
+          "id": "drive",
+          "label": "Drive",
+          "log": false,
+          "max": 100.0,
+          "min": 0.0,
+          "unit": "%"
         }
       ]
     },

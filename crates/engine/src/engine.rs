@@ -14,7 +14,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::Analyzer;
-use crate::catalog::param_block;
+use crate::catalog::param_block_in;
 use crate::errors::{ERR_INVALID_TARGET, ERR_REVISION_CONFLICT};
 use crate::midi::{self, MidiMsg, MidiRecorder};
 use crate::model::*;

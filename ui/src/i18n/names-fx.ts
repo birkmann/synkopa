@@ -1,5 +1,28 @@
 // Engine-owned names shown by effects and the mixer (effect preset names, styles, parameter labels, choices): Polish -> English.
 export const names: Record<string, string> = {
+  // bloom: presets (crates/engine/src/catalog.rs)
+  'Aksamitna chmura': 'Velvet cloud',
+  'Szklana katedra': 'Glass cathedral',
+  'Smyczki z gitary': 'Strings from guitar',
+  'Zamrożony akord': 'Frozen chord',
+  'Lodowiec': 'Glacier',
+  'Organy podziemne': 'Underground organ',
+  'Anielski pył': 'Angel dust',
+  'Odwrócona aureola': 'Reverse halo',
+  'Kryształowe echa': 'Crystal echoes',
+  'Zatopiony gamelan': 'Sunken gamelan',
+  'Pozytywka': 'Music box',
+  'Dzwony': 'Bells',
+  'Struny rezonansowe': 'Sympathetic strings',
+  'Pryzmat 1/16': 'Prism 1/16',
+  'Szklane krople': 'Glass drops',
+  'Wstecz na ósemki': 'Backwards eighths',
+  'Mgła': 'Mist',
+  'Zardzewiała struna': 'Rusted string',
+  'Pod wodą': 'Underwater',
+  'Arpeggio skali': 'Scale arpeggio',
+  'Oddychający pad': 'Breathing pad',
+  'Filtrowany puls': 'Filtered pulse',
   // patina: noise types, routes, tape speeds, presets (crates/engine/src/dsp/patina.rs, catalog.rs)
   'Winyl': 'Vinyl',
   'Winyl — kurz': 'Vinyl — dust',
