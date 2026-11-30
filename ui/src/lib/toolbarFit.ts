@@ -7,17 +7,18 @@
 
 /** The levels, least needed first (what each one hides is in styles.css). */
 export const FIT_LEVELS = [
-  'labels',      // f1: the panel buttons' names (Browser, Channel rack, Mixer)
-  'typing',      // f2: the typing keyboard's name and octave, Follow's name
-  'loop',        // f3: the loop range text
-  'ask',         // f4: Ask (F1), Ctrl K's key cap
-  'keyname',     // f5: the song key's name (its tiny keyboard stays)
-  'cpu',         // f6: the CPU meter (Settings → Audio keeps the underrun count)
-  'tap',         // f7: TAP and the BPM tag (TAP stays in the tempo's right-click menu)
-  'pattern',     // f8: the pattern name trimmed, its + button
-  'key',         // f9: the song key (the Piano roll keeps it)
-  'patname',     // f10: the pattern selector down to its number
-  'panels',      // f11: the panel buttons (F5–F9 and the View menu still open them)
+  'labels',      // f1: the panel buttons' names (Browser, Piano roll, Channel rack, Mixer)
+  'roll',        // f2: the Piano roll button (F7 and the View menu open it; a laptop's 1366 px has no room for it)
+  'typing',      // f3: the typing keyboard's name and octave, Follow's name
+  'loop',        // f4: the loop range text
+  'ask',         // f5: Ask (F1), Ctrl K's key cap
+  'keyname',     // f6: the song key's name (its tiny keyboard stays)
+  'cpu',         // f7: the CPU meter (Settings → Audio keeps the underrun count)
+  'tap',         // f8: TAP and the BPM tag (TAP stays in the tempo's right-click menu)
+  'pattern',     // f9: the pattern name trimmed, its + button
+  'key',         // f10: the song key (the Piano roll keeps it)
+  'patname',     // f11: the pattern selector down to its number
+  'panels',      // f12: the panel buttons (F5–F9 and the View menu still open them)
 ] as const;
 export const FIT_MAX = FIT_LEVELS.length;
 

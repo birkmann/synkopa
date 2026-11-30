@@ -223,7 +223,7 @@ export function Toolbar() {
             <button class="cmdbtn" title={t('a.cmd.title') + ' (Ctrl+K)'} aria-label={t('a.cmd.title')} onClick={() => setPaletteOpen(true)}>
               <Icon d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14z M20 20l-4-4" size={13} /><kbd>Ctrl K</kbd>
             </button>
-            <AskButton />
+            <Show when={prefs().askButton}><AskButton /></Show>
             <MissingChip />
             {/* the project's name is the window's (taskbar) title; here only the unsaved mark, with the path on hover */}
             <Show when={S.dirty}><span data-drag class="projName" title={(S.path ?? t('a.tb.unsavedProj')) + t('a.tb.unsavedChanges')}><span data-drag class="dirty">•</span></span></Show>
@@ -317,11 +317,15 @@ export function Toolbar() {
               </button>
             </Show>
             {/* FL's window buttons: what is open is lit; a click brings a closed (or buried) window back. The Piano
-                roll opens from a channel or a clip (F7, View menu): a button for it would open whichever channel is selected */}
+                roll button opens the selected channel's notes (the last one played or picked), like F7 */}
             <div class="panelstrip">
               <button class={['tbtn icon panelbtn', { on: U.pickOpen }]} onClick={() => setU('pickOpen', !U.pickOpen)} title={t('a.tb.browserTip')} aria-label={t('a.mn.browser')} aria-pressed={U.pickOpen ? 'true' : 'false'}>
                 <Icon d="M3 5h18v14H3z M9 5v14 M5 9h2 M5 12h2 M5 15h2" size={14} />
                 <span class="lbl">{t('a.mn.browser')}</span>
+              </button>
+              <button class={['tbtn icon panelbtn rollbtn', { on: !!U.rollWin }]} onClick={toggleRollShown} title={t('a.tb.rollTip')} aria-label={t('a.mn.roll')} aria-pressed={U.rollWin ? 'true' : 'false'}>
+                <Icon d="M3 4h18v16H3z M3 9h4 M3 14h4 M7 4v16 M10 7h5 M12 12h6 M10 17h4" size={14} />
+                <span class="lbl">{t('a.mn.roll')}</span>
               </button>
               <button class={['tbtn icon panelbtn', { on: !!U.rackWin }]} onClick={toggleRackShown} title={t('a.tb.rackTip')} aria-label={t('a.mn.rack')} aria-pressed={U.rackWin ? 'true' : 'false'}>
                 <Icon d="M3 5h4v4H3z M10 5h4v4h-4z M17 5h4v4h-4z M3 15h4v4H3z M10 15h4v4h-4z M17 15h4v4h-4z" size={14} />

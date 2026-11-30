@@ -34,6 +34,10 @@ import { planRoute, rangeSelect, toggleSelect } from '../lib/mixer';
 export const RACK_LEFT = 212, RACK_HEAD = 34, RACK_ROW = 32;
 /** Frame around the step grid (px): left of the first step and right of the last; above and below the rows. */
 export const RACK_PAD_X = 10, RACK_PAD_Y = 8;
+/** The column of select lights right of the step grid (FL), px. */
+export const RACK_SEL_W = 18;
+/** Horizontal room around the step grid in the rack: its left margin, the select lights, the border. */
+export const RACK_FRAME_X = RACK_PAD_X + RACK_SEL_W + 2;
 /**
  * Channel Rack step cell width and the inset of its button (px), per the "Step spacing" setting.
  * Every spacing keeps a 16 px button; only the gap between neighbours grows (4 / 8 / 12 px).
@@ -167,7 +171,7 @@ const focusSoon = (k: WinKey) => requestAnimationFrame(() => (document.querySele
  * The Channel Rack's width for a pattern of `steps` steps at window position `x`: the pattern and
  * its greyed extra bar at the comfortable step width, up to ~4 bars and the screen's right edge.
  */
-export const rackWidthFor = (steps: number, x: number) => rackFitWidth(steps, { left: RACK_LEFT, cw: stepW(), pad: 2 * RACK_PAD_X + 2, min: RACK_MIN_W, room: window.innerWidth - x - 10 });
+export const rackWidthFor = (steps: number, x: number) => rackFitWidth(steps, { left: RACK_LEFT, cw: stepW(), pad: RACK_FRAME_X, min: RACK_MIN_W, room: window.innerWidth - x - 10 });
 /** The rack's place and width for `steps` steps: as wide as the pattern needs, sliding left before it would scroll (the screen is the only limit). */
 export const rackPlaceFor = (steps: number, x: number) => fitOnScreen(x, rackWidthFor(steps, 10), window.innerWidth);
 /** F6: open the Channel Rack (or bring it to the front). */
@@ -648,13 +652,14 @@ export function addSampler(sourceId: Id, root?: number, index?: number) {
  * root key), or with nothing given the files picked in the dialog. Resolve the insertion index
  * after import so it follows its anchor if the rack order changes while loading the files.
  */
-export async function addSamplerFiles(files?: SampleFile[] | null, index?: () => number | undefined) {
+/** How many sampler channels were added (0 when cancelled or failed). */
+export async function addSamplerFiles(files?: SampleFile[] | null, index?: () => number | undefined): Promise<number> {
   try {
     const list: SampleFile[] | undefined = files ?? (await be().pickAudioFiles())?.map(path => ({ path }));
-    if (!list?.length) return;
+    if (!list?.length) return 0;
     const ids = await importSources(list);
     const at = index?.();
-    if (ids.length === 1) { addSampler(ids[0], list[0]?.root, at); return; }
+    if (ids.length === 1) { const n = channels().length; addSampler(ids[0], list[0]?.root, at); return channels().length - n; }
     // several files dropped at once are one edit: one Ctrl+Z takes them all back
     const colors = channels().map(c => c.color); // each new channel its own colour, not all the next free one
     const made = ids.flatMap((id, k) => {
@@ -663,11 +668,12 @@ export async function addSamplerFiles(files?: SampleFile[] | null, index?: () =>
       const color = nextChannelColor(colors); colors.push(color);
       return [{ ...samplerChannel(allocId(), s, list[k]?.root ?? clipRoot), color }];
     });
-    if (!made.length) return;
+    if (!made.length) return 0;
     commit(made.map((c, k) => chanOp(c, {}, at != null ? at + k : undefined)), t('b.st.addSampler'));
     selectChannel(made[made.length - 1].id);
     say(t('b.st.samplersSay', { n: made.length }));
-  } catch (e) { say(t('b.st.samplerErr', { err: String(e) })); }
+    return made.length;
+  } catch (e) { say(t('b.st.samplerErr', { err: String(e) })); return 0; }
 }
 export async function cloneChannel(c: Channel) {
   // a plugin's sound lives in its running instance until the project is saved: the copy starts from that

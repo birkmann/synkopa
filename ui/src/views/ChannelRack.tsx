@@ -10,12 +10,12 @@ import { t } from '../lib/i18n';
 import { TOTAL_BEATS, VOL_UNITY, type Channel } from '../api/types';
 import { clamp, panText, volText } from '../lib/format';
 import { barsText, cellsBetween, channelStepsOf, clearChannel, copyChannelNotes, gridW, pasteChannelNotes, stepAt, isRollRow, keyOf, loopStepsOf, notesText, barOf, rotate, setKeyAt, setPanAt, setShiftAt, setStep, setVelAt, shiftOf, MAX_SHIFT, stepsOf, type ChannelClip } from '../lib/pattern';
-import { moveIndex, rackMoveIndex } from '../lib/rack';
+import { moveIndex, rackMoveIndex, rackSnapWidth } from '../lib/rack';
 import { noteName } from '../lib/pitch';
 import { autoDisplay, autoTweak, autoWheel, isAutomated, isOverridden, paramMenu, type Tweak } from '../state/automation';
 import { commit, Gesture } from '../state/edit';
 import {
-  addBar, RACK_MIN_W, stepPad, stepW, audition, chanById, chanKindLabel, chanOp, channels, closeRack, curPat, openRoll, patOp, playStep, putNotes, RACK_LEFT, RACK_ROW,
+  addBar, RACK_MIN_W, stepPad, stepW, audition, chanById, chanKindLabel, chanOp, channels, closeRack, curPat, openRoll, patOp, playStep, putNotes, RACK_LEFT, RACK_FRAME_X, RACK_ROW, RACK_SEL_W,
   rackFront, rackPlaceFor, removeBar, selChan, selectChannel, selectChannelRange, toggleChannelSelected, isChannelSelected, scrollPattern, toggleChanMute, toggleChanSolo, chanAudible,
   rackChannels, rackFilter, setRackFilter,
 } from '../state/pattern';
@@ -35,7 +35,7 @@ import { PanelFrame, WinControls } from './PanelFrame';
 import { paneDock } from '../state/docking';
 import { findPane, PANE_MIN } from '../lib/dock';
 import { prefs } from '../state/prefs';
-import { insertBoxClick, wheelInsert } from '../ui/InsertPicker';
+import { insertBoxClick, insertBoxDown, wheelInsert } from '../ui/InsertPicker';
 import { toggleChannelWindow } from './ChannelWindow';
 import { drawKeyGraph, drawLane, drawRack, drawRackHead, type RackGeo, laneColor } from './patternDraw';
 import { addChannelMenu, chanMenu, chanInsertChoice, insertMenu, insLabel, insTitle, patGeom, PatternChip, useDataVersion, useSize } from './patternShared';
@@ -144,8 +144,9 @@ function Rack(props: { z: number; docked?: boolean }) {
     selectChannel(c.id);
     if (rollRows().has(c.id) && step < G.end) {
       // a melodic line (lengths / chords): the steps cannot show it — the piano roll does (FL: click the mini roll)
-      // stop here: the rack's own pointerdown would bring the rack back over the roll
-      if (e.button === 0) { e.stopPropagation(); openRoll(c.id); }
+      // stop here: the rack's own pointerdown would bring the rack back over the roll. Either
+      // button opens it: a right press has nothing to clear on a row the steps cannot show
+      e.stopPropagation(); openRoll(c.id);
       return;
     }
     // a looped row is editable only inside its cell: the rest does not play (FL's looping
@@ -465,7 +466,8 @@ function Rack(props: { z: number; docked?: boolean }) {
     scrollPattern(headAcc > 0 ? 1 : -1); headAcc = 0;
   };
   return (
-    <PanelFrame name={t('a.mn.rack')} {...patGeom('rackWin')} z={props.z} class="rackwin" minW={RACK_MIN_W} minH={200} compactH={230} docked={props.docked} dockId="rack" front={rackFront} onKey={onKey} onHeadWheel={headWheel}
+    <PanelFrame name={t('a.mn.rack')} {...patGeom('rackWin')} z={props.z} class="rackwin" minW={RACK_MIN_W} minH={200} compactH={230}
+      snapW={w => rackSnapWidth(w, { left: RACK_LEFT, cw: stepW(), pad: RACK_FRAME_X, min: RACK_MIN_W, max: window.innerWidth - (U.rackWin?.x ?? 0) - 10 })} fixedH={() => prefs().rackAutoH} docked={props.docked} dockId="rack" front={rackFront} onKey={onKey} onHeadWheel={headWheel}
       controls={<WinControls dock={paneDock('rack')} close={{ tip: t(props.docked ? 'b.dk.closeRack' : 'b.pe.close'), act: closeRack }} />}
       head={<>
         <span class="tile" style={{ width: '20px', height: '20px', background: pt().color + '2e', color: pt().color }}><Icon d={RACK_ICON} size={12} /></span>
@@ -508,6 +510,13 @@ function Rack(props: { z: number; docked?: boolean }) {
             <Show when={!chans().length}><div class="pstate">{t('b.pe.noChannels')}</div></Show>
             <Show when={hbar()}>{b => <div class="hbar"><div style={{ left: b().left + 'px', width: b().width + 'px' }} onPointerDown={hbarDown} /></div>}</Show>
           </div>
+          {/* FL's select lights: one per channel, a wide target that selects it for playing
+              (typing keyboard, MIDI, the piano roll) without opening its window */}
+          <div class="racksel" style={{ width: RACK_SEL_W + 'px' }}>
+            <div style={{ transform: `translateY(${-scroll().y}px)` }}>
+              <For each={chans()}>{c => <SelLight c={c} />}</For>
+            </div>
+          </div>
           <Show when={moveSlot() != null}>
             <div class="rack-move-line" style={{ transform: `translateY(${moveSlot()! * RACK_ROW - scroll().y}px)` }} />
           </Show>
@@ -535,6 +544,27 @@ function Rack(props: { z: number; docked?: boolean }) {
         </div>
       </div>
     </PanelFrame>
+  );
+}
+
+/** One select light (FL): click = this channel, Shift = a range, Ctrl+Shift = one more or one less. */
+function SelLight(props: { c: Channel }) {
+  const on = () => isChannelSelected(props.c.id);
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    // the rack takes the keyboard (arrows, clipboard) like a click anywhere else in it: the
+    // window's own focus handler does not see this press
+    (e.currentTarget as HTMLElement).closest<HTMLElement>('.patwin')?.focus({ preventScroll: true });
+    e.preventDefault(); e.stopPropagation();
+    if (e.shiftKey) return (e.ctrlKey || e.metaKey) ? toggleChannelSelected(props.c.id) : selectChannelRange(props.c.id);
+    if (e.ctrlKey || e.metaKey) return toggleChannelSelected(props.c.id);
+    selectChannel(props.c.id);
+  };
+  return (
+    <button class={['rksel', { on: on() }]} style={{ height: RACK_ROW + 'px' }} aria-pressed={on() ? 'true' : 'false'}
+      aria-label={t('b.rk.selLabel', { name: props.c.name })} title={t('b.rk.selTitle')}
+      onPointerDown={down} onClick={e => { if (e.detail === 0) selectChannel(props.c.id); }}
+      onContextMenu={e => e.preventDefault()}><span /></button>
   );
 }
 
@@ -586,7 +616,7 @@ function ChanRow(props: { c: Channel; onMenu: (c: Channel, e: MouseEvent) => voi
         onEnd={() => { vg?.end(); vg = null; }} onReset={() => commit([volOp(VOL_UNITY)], t('b.cw.volCh'))}
         onWheel={v => autoWheel(volT(), 'cv' + c().id, t('b.cw.volCh'), v, vv => [volOp(vv)])} />
       <button class={['cins', { auto: c().insert == null }]} title={insTitle(c())}
-        onPointerDown={e => e.stopPropagation()} onClick={insClick}
+        onPointerDown={insertBoxDown(() => chanInsertChoice(live()))} onClick={insClick}
         onWheel={e => wheelInsert(chanInsertChoice(c()), e)}>{insLabel(c())}</button>
       <button class={['cname', { sel: sel() }]}
         title={t(c().kind === 'plugin' ? 'b.pe.cnameTitlePlugin' : 'b.pe.cnameTitle', { name: c().name, kind: chanKindLabel(c()) }) + (S.fxErrors[c().id] ? '\n' + t('c.fx.instNotLoaded', { e: S.fxErrors[c().id] }) : '')}

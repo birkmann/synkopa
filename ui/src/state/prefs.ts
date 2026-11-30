@@ -2,7 +2,7 @@
 // ui/theme.ts; audio and MIDI devices are saved by the engine.
 import { createSignal } from '../lib/reactive';
 import { setLang, type Lang } from '../lib/i18n';
-import { be } from '../api/backend';
+import { getBackend } from '../api/backend';
 import * as A from './actions';
 import { U } from './ui';
 import { setFullscreen } from './fullscreen';
@@ -34,13 +34,17 @@ export interface Prefs {
   rackAutoH: boolean;
   /** the mix assistant: while playing, inserts covering each other get a badge on their strip */
   mixAssistant: boolean;
+  /** the Ask ChatGPT button in the toolbar (F1 and Help → Ask ChatGPT work either way) */
+  askButton: boolean;
+  /** the toolbar clock shows minutes:seconds:centiseconds instead of bar:beat:16th (FL: click the time display) */
+  clockTime: boolean;
 }
 
 /** the interface scales offered (Settings → Look, View → Interface scale) */
 export const UI_SCALES = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const;
 
 const KEY = 'wave.prefs';
-const DEFAULTS: Prefs = { lang: 'en', uiScale: 1, clipIcons: true, noteAudition: true, autosaveMin: 2, hints: true, cpuMeter: true, startFullscreen: false, rackSpacing: 'normal', rackAutoH: true, mixAssistant: true };
+const DEFAULTS: Prefs = { lang: 'en', uiScale: 1, clipIcons: true, noteAudition: true, autosaveMin: 2, hints: true, cpuMeter: true, startFullscreen: false, rackSpacing: 'normal', rackAutoH: true, mixAssistant: true, askButton: true, clockTime: false };
 
 function load(): Prefs {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { ...DEFAULTS, ...v, lang: v.lang === 'pl' ? 'pl' : 'en', uiScale: (UI_SCALES as readonly number[]).includes(v.uiScale) ? v.uiScale : DEFAULTS.uiScale, rackSpacing: ['roomy', 'wide'].includes(v.rackSpacing) ? v.rackSpacing : 'normal' }; } catch { return { ...DEFAULTS }; }
@@ -83,8 +87,11 @@ function applyPref(k: keyof Prefs, p: Prefs) {
 }
 
 async function applyScale(z: number) {
-  // the webview's own zoom keeps text crisp; a browser (or a refusing webview) falls back to CSS zoom
-  if (await be().win?.setZoom(z) === true) return;
+  // the webview's own zoom keeps text crisp; a browser (or a refusing webview) falls back to CSS zoom.
+  // The saved scale is applied at startup, before the backend is up: wait for it (be() would throw
+  // and the scale silently stayed at 100% on every launch).
+  const b = await getBackend();
+  if (await b.win?.setZoom(z) === true) return;
   // CSS zoom. 100vh is measured before the zoom, so the app would be z times the window's
   // height and its bottom (the mixer) cut off: --ui-zoom lets the layout divide it back out.
   const st = document.documentElement.style as CSSStyleDeclaration & { zoom: string };

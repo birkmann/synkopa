@@ -301,6 +301,17 @@ async fn source_onsets(app: St<'_>, id: u64) -> R<Response> {
     Ok(Response::new(b))
 }
 
+/// The sampler's waveform: [min,max] pairs in `bins` columns, from the samples.
+#[tauri::command]
+async fn source_wave(app: St<'_>, id: u64, norm: Option<bool>, rev: Option<bool>, bins: usize) -> R<Response> {
+    let p = app.engine.source_wave(id, norm.unwrap_or(false), rev.unwrap_or(false), bins).ok_or("no such source")?;
+    let mut b = Vec::with_capacity(p.len() * 4);
+    for x in p {
+        b.extend_from_slice(&x.to_le_bytes());
+    }
+    Ok(Response::new(b))
+}
+
 #[tauri::command]
 async fn source_peaks(app: St<'_>, id: u64, norm: Option<bool>, rev: Option<bool>) -> R<Response> {
     let p = app.engine.source_peaks(id, norm.unwrap_or(false), rev.unwrap_or(false)).ok_or("no such source")?;
@@ -1643,6 +1654,7 @@ pub fn run(project_arg: Option<&str>) {
             watch_fx,
             import_audio,
             source_peaks,
+            source_wave,
             source_onsets,
             clip_peaks,
             pitch_analyze,

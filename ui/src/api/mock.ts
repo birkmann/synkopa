@@ -1019,6 +1019,20 @@ export class MockBackend implements Backend {
     if (norm) { let m = 0; for (const v of pk) m = Math.max(m, Math.abs(v)); const g = m > 1e-6 ? dbg(-0.3) / m : 1; for (let i = 0; i < pk.length; i++) pk[i] *= g; }
     return pk;
   }
+  /** Like the engine's `source_wave`: exactly `bins` columns (1..8192) over the whole source.
+   *  The mock has no samples, so its 100/s peaks are spread (or merged) to that many. */
+  async sourceWave(id: Id, norm: boolean, rev: boolean, bins: number) {
+    const pk = await this.sourcePeaks(id, norm, rev), n = pk.length / 2;
+    const B = Math.min(8192, Math.max(1, Math.round(bins))), out = new Float32Array(B * 2);
+    if (!n) return out;
+    for (let b = 0; b < B; b++) {
+      const a = Math.floor(b * n / B), e = Math.min(n, Math.max(a + 1, Math.floor((b + 1) * n / B)));
+      let mn = 0, mx = 0;
+      for (let i = a; i < e; i++) { mn = Math.min(mn, pk[2 * i]); mx = Math.max(mx, pk[2 * i + 1]); }
+      out[2 * b] = mn; out[2 * b + 1] = mx;
+    }
+    return out;
+  }
   private renderReady = 0;
   async clipPeaks(clipId: Id) {
     await delay(Math.max(0, this.renderReady - performance.now())); // the render of the last gesture

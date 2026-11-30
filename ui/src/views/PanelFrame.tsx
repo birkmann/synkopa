@@ -60,6 +60,10 @@ export function PanelFrame(props: {
   head: JSX.Element;
   /** Right end of the title bar: a `WinControls`. */
   controls: JSX.Element;
+  /** Snaps a width dragged with the grip (the Channel Rack: whole beats, FL). */
+  snapW?: (w: number) => number;
+  /** The height follows the content (the Channel Rack's Auto height): the grip only resizes sideways. */
+  fixedH?: () => boolean;
   /** Below this height (px) the window hides its status / hint footer (`.pstatus`). */
   compactH?: number;
   /** Wheel over the title bar. */
@@ -79,7 +83,11 @@ export function PanelFrame(props: {
   const resize = (e: PointerEvent) => {
     if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
     const sx = e.clientX, sy = e.clientY, o = { ...props.geom() };
-    track(ev => put({ w: clamp(o.w + ev.clientX - sx, props.minW, window.innerWidth - 20), h: clamp(o.h + ev.clientY - sy, props.minH, window.innerHeight - 20) }), null, 'nwse-resize');
+    const fixedH = !!props.fixedH?.();
+    track(ev => {
+      const w = clamp(o.w + ev.clientX - sx, props.minW, window.innerWidth - 20);
+      put({ w: props.snapW ? props.snapW(w) : w, ...(fixedH ? {} : { h: clamp(o.h + ev.clientY - sy, props.minH, window.innerHeight - 20) }) });
+    }, null, fixedH ? 'ew-resize' : 'nwse-resize');
   };
   return (
     // to the front in the capture phase (`captureOn`), before the contents act on the press: a channel
@@ -97,7 +105,7 @@ export function PanelFrame(props: {
       </div>
       {/* the content behind an error boundary: a failure shows in the window, whose title bar still moves, docks and closes it */}
       <PanelBoundary name={props.name}>{props.children}</PanelBoundary>
-      {!props.docked && <div class="resizer" onPointerDown={resize} title={t('b.pe.resize')} />}
+      {!props.docked && <div class={['resizer', { ew: !!props.fixedH?.() }]} onPointerDown={resize} title={t(props.fixedH?.() ? 'b.pe.resizeW' : 'b.pe.resize')} />}
     </div>
   );
 }

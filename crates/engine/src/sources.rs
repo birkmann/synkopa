@@ -108,6 +108,40 @@ impl Audio {
     }
 }
 
+/// The most [min,max] pairs `Audio::wave` returns (a 4K screen at 2x is under this).
+pub const MAX_WAVE_BINS: usize = 8192;
+
+impl Audio {
+    /// [min,max] pairs over the whole sound in exactly `bins` columns (1..=`MAX_WAVE_BINS`),
+    /// from the samples themselves: a waveform as sharp as the screen for a short sample, where
+    /// the 100/s `peaks` give a one-shot only a few dozen columns (a lo-fi staircase when
+    /// stretched over the sampler's width). Columns narrower than a sample repeat it.
+    pub fn wave(&self, bins: usize) -> Vec<f32> {
+        let bins = bins.clamp(1, MAX_WAVE_BINS);
+        let off = wave_audio_file::PAD_LEAD;
+        let mut out = Vec::with_capacity(bins * 2);
+        if self.frames == 0 {
+            out.resize(bins * 2, 0.0);
+            return out;
+        }
+        for b in 0..bins {
+            let a = b * self.frames / bins;
+            let e = ((b + 1) * self.frames / bins).max(a + 1).min(self.frames);
+            let (mut mn, mut mx) = (0f32, 0f32);
+            for f in a..e {
+                for c in 0..2 {
+                    let v = self.data[(off + f) * 2 + c];
+                    mn = mn.min(v);
+                    mx = mx.max(v);
+                }
+            }
+            out.push(mn);
+            out.push(mx);
+        }
+        out
+    }
+}
+
 fn peaks_of(interleaved: &[f32], sr: u32) -> Vec<f32> {
     let per = ((sr as f64 / PEAK_RATE) as usize).max(1);
     let frames = interleaved.len() / 2;
@@ -1025,6 +1059,40 @@ pub fn write_flac(path: &Path, interleaved: &[f32], sr: u32, bits: u16, dither: 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn wave_draws_a_short_sample_at_the_screen_resolution() {
+        // a 30 ms click at 48 kHz: 3 overview pairs, but every column of the sampler is its own
+        let frames = 1440;
+        let mut d = vec![0f32; frames * 2];
+        for f in 0..frames {
+            let v = (f as f32 / 20.0).sin() * (1.0 - f as f32 / frames as f32);
+            d[f * 2] = v;
+            d[f * 2 + 1] = v * 0.5;
+        }
+        let a = Audio::from_stereo(d.clone(), 48_000, 2);
+        assert_eq!(a.peaks.len() / 2, 3);
+        let w = a.wave(480);
+        assert_eq!(w.len(), 960);
+        // each column covers exactly its 3 frames, padding excluded
+        for b in [0usize, 100, 479] {
+            let s = &d[b * 6..b * 6 + 6];
+            assert_eq!(w[b * 2], s.iter().cloned().fold(0f32, f32::min));
+            assert_eq!(w[b * 2 + 1], s.iter().cloned().fold(0f32, f32::max));
+        }
+        // the decay reads left to right
+        assert!(w[1] > w[959]);
+    }
+
+    #[test]
+    fn wave_with_more_columns_than_frames_repeats_samples_and_is_bounded() {
+        let a = Audio::from_stereo(vec![0.5, 0.5, -0.5, -0.5], 48_000, 1);
+        let w = a.wave(4);
+        assert_eq!(w, vec![0.0, 0.5, 0.0, 0.5, -0.5, 0.0, -0.5, 0.0]);
+        assert_eq!(a.wave(1_000_000).len(), MAX_WAVE_BINS * 2);
+        assert_eq!(a.wave(0).len(), 2);
+        assert_eq!(Audio::from_stereo(vec![], 48_000, 1).wave(3), vec![0.0; 6]);
+    }
+
     use super::*;
 
     fn audio(frames: usize) -> Arc<Audio> {

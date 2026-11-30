@@ -561,3 +561,16 @@ describe('export and template guards in the mock', () => {
     expect(seen!.dirty).toBe(true);
   });
 });
+
+describe('sampler waveform (sourceWave) in the mock', () => {
+  it('returns exactly the columns asked for, bounded like the engine', async () => {
+    const be = new MockBackend();
+    const id = (await be.getState()).project.sources[0].id;
+    const pk = await be.sourcePeaks(id);
+    const w = await be.sourceWave(id, false, false, 700);
+    expect(w.length).toBe(1400);
+    expect(Math.max(...w)).toBeCloseTo(Math.max(...pk), 5);
+    expect((await be.sourceWave(id, false, false, 1e6)).length).toBe(8192 * 2);
+    expect((await be.sourceWave(id, false, false, 0)).length).toBe(2);
+  });
+});

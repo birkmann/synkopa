@@ -24,6 +24,20 @@ export function rackFitWidth(steps: number, o: { left: number; cw: number; pad: 
 }
 
 /**
+ * A width the user drags the floating rack to, snapped to the grid (FL): the nearest width that
+ * shows whole beats (4 steps), so the window never ends in a cut-off step. Kept within `min`
+ * and `max` (the screen), in beats while those allow it.
+ */
+export function rackSnapWidth(w: number, o: { left: number; cw: number; pad: number; min: number; max: number }): number {
+  const at = (beats: number) => o.left + gridW(beats * 4, o.cw) + o.pad;
+  const beat = at(2) - at(1);
+  let n = Math.max(1, Math.round((w - at(1)) / beat) + 1);
+  while (n > 1 && at(n) > o.max) n--;
+  while (at(n) < o.min && at(n + 1) <= o.max) n++;
+  return Math.round(Math.max(o.min, Math.min(at(n), o.max)));
+}
+
+/**
  * The docked Channel Rack's width (px) when the user has not set one: the pattern's own steps
  * (no greyed extra bar) at the compact step width `cw`, no less than `min`. Docked, the rack shares
  * the row with the Playlist, so it takes what the beat needs, up to `RACK_DOCK_FIT_STEPS` (a 4-bar

@@ -484,6 +484,23 @@ const STRIP_W = 86, STRIP_MARGIN = 4;
 /** Where each strip row was scrolled (the docked row is built again after the Mix view, and the other way round). */
 const stripScroll = { dock: 0, full: 0 };
 
+/**
+ * The mouse wheel over the strip row scrolls it sideways (FL's mixer): the row only scrolls
+ * horizontally, so a plain wheel did nothing. Faders and knobs take the wheel themselves (they
+ * stop it), and a list inside a strip that can scroll vertically keeps its own wheel.
+ */
+export function wheelStrips(row: HTMLElement, e: WheelEvent) {
+  if (e.defaultPrevented || e.ctrlKey || row.scrollWidth <= row.clientWidth) return;
+  const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : 0; // a sideways wheel/trackpad already scrolls
+  if (!d) return;
+  for (let n = e.target as HTMLElement | null; n && n !== row; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) return;
+  }
+  e.preventDefault();
+  row.scrollLeft += e.deltaMode === 1 ? d * STRIP_W / 3 : e.deltaMode === 2 ? d * row.clientWidth : d;
+}
+
 /** Names of the samples whose clips play into insert `id` on their own (the clip editor's MIXER). */
 function samplesOn(id: Id): string[] {
   const refs = new Set(S.project.clips.filter(c => c.kind === 'audio' && c.insert === id).map(c => c.ref));
@@ -505,9 +522,11 @@ function Strips(props: { full: boolean }) {
     el.scrollLeft = stripScroll[key];
     sync();
     el.addEventListener('scroll', sync, { passive: true });
+    const wheel = (e: WheelEvent) => wheelStrips(el, e);
+    el.addEventListener('wheel', wheel, { passive: false });
     const ro = new ResizeObserver(sync); ro.observe(el);
     const stop = addFrameTask(meterTask);
-    onCleanup(() => { el.removeEventListener('scroll', sync); ro.disconnect(); stop(); });
+    onCleanup(() => { el.removeEventListener('scroll', sync); el.removeEventListener('wheel', wheel); ro.disconnect(); stop(); });
   });
   // an insert asked for elsewhere (double-click on a window's header, a track's number): scroll its strip into view
   // (a request already shown is not repeated when the row mounts again: it keeps its own scroll)

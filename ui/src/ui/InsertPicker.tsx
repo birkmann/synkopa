@@ -5,7 +5,8 @@ import { onCleanup } from '../lib/reactive';
 import type { Id, Op } from '../api/types';
 import { t } from '../lib/i18n';
 import { routeToFreeInsert } from '../lib/mixer';
-import { commit, wheelEdit } from '../state/edit';
+import { commit, Gesture, wheelEdit } from '../state/edit';
+import { track } from './drag';
 import { allocId, insName, rawOf, S } from '../state/store';
 import { showInsert } from '../state/mixView';
 import { openMenu, say, setU, type MenuItem } from '../state/ui';
@@ -66,6 +67,45 @@ export function wheelInsert(p: InsertChoice, e: WheelEvent) {
   say(t('d.smp.routedTo', { name: choiceName(p, l[j]) }));
 }
 
+/** Vertical travel (px) per insert while dragging the box. */
+export const INSERT_DRAG_STEP = 10;
+/** The insert `steps` away from `value` in the box's list (drag up = higher numbers, FL), clamped to it. */
+export function insertAfterDrag(p: InsertChoice, from: Id | null, steps: number): Id | null {
+  const l = choiceIds(p), i = l.indexOf(from);
+  if (i < 0) return from;
+  return l[Math.min(l.length - 1, Math.max(0, i + steps))];
+}
+/** Set by a drag on a box, so the click that ends the press does not open its menu. */
+let dragged = false;
+/** Cancels a click's menu still waiting for a possible double-click (a drag that starts then wins). */
+let cancelPendingMenu: (() => void) | null = null;
+
+/**
+ * FL's FX-track box: press and drag up / down to step through the inserts (the wheel does the
+ * same one at a time). One undo step for the whole drag; a press that does not move is a click.
+ */
+export function insertBoxDown(p: () => InsertChoice) {
+  return (e: PointerEvent) => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    // the route at the press: the drag counts from it (`p()` can be live props that follow each step)
+    const c0 = p(), from = c0.value, sy = e.clientY;
+    let g: Gesture | null = null, cur = from;
+    track(ev => {
+      const steps = Math.trunc((sy - ev.clientY) / INSERT_DRAG_STEP);
+      if (!g && Math.abs(sy - ev.clientY) < 4) return;
+      if (!g) { g = new Gesture(c0.label); cancelPendingMenu?.(); }
+      dragged = true;
+      const next = insertAfterDrag(c0, from, steps);
+      if (next === cur) return;
+      cur = next;
+      g.update(c0.ops(next));
+      select(next);
+      say(t('d.smp.routedTo', { name: choiceName(c0, next) }));
+    }, () => { g?.end(); setTimeout(() => { dragged = false; }, 0); }, 'ns-resize');
+  };
+}
+
 /** The box's text: the insert's number in the mixer, M for Master, — for the null choice (FL's FX-track box). */
 export function insertBoxLabel(p: InsertChoice): string {
   if (p.value == null) return '—';
@@ -92,6 +132,7 @@ export function insertBoxClick(p: () => InsertChoice, menu: (r: DOMRect) => void
   let timer = 0;
   onCleanup(() => clearTimeout(timer));
   return (e: MouseEvent) => {
+    if (dragged) { dragged = false; return; }
     if (timer) {
       clearTimeout(timer); timer = 0;
       const c = p();
@@ -99,7 +140,8 @@ export function insertBoxClick(p: () => InsertChoice, menu: (r: DOMRect) => void
       return;
     }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    timer = window.setTimeout(() => { timer = 0; menu(r); }, 250);
+    timer = window.setTimeout(() => { timer = 0; cancelPendingMenu = null; menu(r); }, 250);
+    cancelPendingMenu = () => { clearTimeout(timer); timer = 0; cancelPendingMenu = null; };
   };
 }
 
@@ -108,7 +150,7 @@ export function InsertPicker(props: InsertChoice & { title: string }) {
   const name = () => { const m = props.value == null ? undefined : S.project.inserts.find(x => x.id === props.value); return m ? (m.id === 0 ? 'Master' : m.name) : props.nullLabel ?? ''; };
   const click = insertBoxClick(() => props, r => insertChoiceMenu(props, props.label, r.left, r.bottom + 2));
   return (
-    <button class="chip inspick" title={props.title + '\n' + t('d.smp.mixer.boxTip')} aria-haspopup="menu" onClick={click} onWheel={e => wheelInsert(props, e)}>
+    <button class="chip inspick" title={props.title + '\n' + t('d.smp.mixer.boxTip')} aria-haspopup="menu" onPointerDown={insertBoxDown(() => props)} onClick={click} onWheel={e => wheelInsert(props, e)}>
       {t('a.mn.mixer')}
       <span class={['cins', { auto: props.value == null }]}>{insertBoxLabel(props)}</span>
       <span class="insnm ell">{name()}</span>

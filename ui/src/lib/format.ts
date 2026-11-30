@@ -47,6 +47,12 @@ export function fmtClock(b: number, sigs?: readonly SigPoint[]): string {
   if (b < 0) return 'COUNT ' + Math.ceil(-b);
   return fmtBbs(Math.floor(b * 4 + 1e-9) / 4, 2, sigs);
 }
+/** Wall-clock time as FL's M:SS:CS (minutes, seconds, centiseconds); a count-in as COUNT n. */
+export function fmtTime(sec: number): string {
+  if (sec < 0) return 'COUNT ' + Math.ceil(-sec);
+  const cs = Math.floor(sec * 100 + 1e-6), m = Math.floor(cs / 6000), s = Math.floor(cs / 100) % 60;
+  return m + ':' + String(s).padStart(2, '0') + ':' + String(cs % 100).padStart(2, '0');
+}
 export function fmtBytes(n: number): string {
   if (n >= 1e9) return (n / 1e9).toFixed(1) + ' GB';
   if (n >= 1e6) return (n / 1e6).toFixed(0) + ' MB';

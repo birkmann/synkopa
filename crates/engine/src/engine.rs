@@ -1446,6 +1446,13 @@ impl Engine {
         Some(crate::slices::onsets(&audio))
     }
 
+    /// [min,max] pairs in exactly `bins` columns, from the samples (the sampler's waveform: a
+    /// short sample drawn sharp, not from the 100/s overview). Computed after the lock is let go.
+    pub fn source_wave(&self, id: Id, norm: bool, rev: bool, bins: usize) -> Option<Vec<f32>> {
+        let a = self.core.lock().sources.variant(id, norm, rev)?;
+        Some(a.wave(bins))
+    }
+
     /// [min,max] pairs at 100/s for drawing.
     pub fn source_peaks(&self, id: Id, norm: bool, rev: bool) -> Option<Vec<f32>> {
         let mut c = self.core.lock();

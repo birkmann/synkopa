@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { samplerDefault, type Channel, type Note, type Project } from '../api/types';
 import { applyAll } from './applyOps';
 import { copyChannelNotes, gridW, pasteChannelNotes } from './pattern';
-import { fitOnScreen, moveIndex, RACK_DOCK_FIT_STEPS, RACK_FIT_STEPS, rackDockFitWidth, rackFitWidth, rackMoveIndex, rackSampleDrop } from './rack';
+import { fitOnScreen, moveIndex, RACK_DOCK_FIT_STEPS, RACK_FIT_STEPS, rackDockFitWidth, rackFitWidth, rackSnapWidth, rackMoveIndex, rackSampleDrop } from './rack';
 
 const geo = { left: 212, cw: 22, pad: 8, min: 480, room: 5000 };
 const ch = (id: number, name: string): Channel => ({ id, name, color: '#4f8ef7', kind: 'sample', source: 1, sampler: samplerDefault(), vol: 0.7937, pan: 0, mute: false, solo: false, insert: null, root: 60 });
@@ -117,5 +117,27 @@ describe('rackDockFitWidth', () => {
   it('stops at one bar, so a long pattern scrolls instead of squeezing the Playlist', () => {
     expect(rackDockFitWidth(64, g)).toBe(rackDockFitWidth(RACK_DOCK_FIT_STEPS, g));
     expect(rackDockFitWidth(64, g)).toBeLessThan(rackFitWidth(64, { ...g, room: 5000 }));
+  });
+});
+
+describe('Channel Rack resize snaps to the grid', () => {
+  const o = { left: 212, cw: 22, pad: 8, min: 480, max: 1400 };
+  const at = (beats: number) => 212 + gridW(beats * 4, 22) + 8;
+  it('snaps a dragged width to the nearest whole beat', () => {
+    expect(rackSnapWidth(at(8) + 10, o)).toBe(at(8));
+    expect(rackSnapWidth(at(8) + 60, o)).toBe(at(9));
+    expect(rackSnapWidth(at(12) - 5, o)).toBe(at(12));
+  });
+  it('never goes below the minimum or past the screen', () => {
+    expect(rackSnapWidth(100, o)).toBe(at(3));
+    expect(at(3)).toBeGreaterThanOrEqual(480);
+    expect(rackSnapWidth(9999, o)).toBeLessThanOrEqual(1400);
+    expect([...Array(40).keys()].map(at)).toContain(rackSnapWidth(9999, o));
+    expect(rackSnapWidth(9999, o) + (at(2) - at(1))).toBeGreaterThan(1400); // the widest whole-beat width that fits
+  });
+  it('stays inside a screen too narrow for whole beats', () => {
+    const w = rackSnapWidth(600, { ...o, min: 480, max: 490 });
+    expect(w).toBeGreaterThanOrEqual(480);
+    expect(w).toBeLessThanOrEqual(490);
   });
 });

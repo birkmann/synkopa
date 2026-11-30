@@ -11,6 +11,7 @@ import { ensurePluginScan, pluginScan, runPluginScan } from '../state/pluginScan
 import { isTypingKey } from '../state/typingKeys';
 import { commit } from '../state/edit';
 import { pickInsert, type InsertChoice } from '../ui/InsertPicker';
+import { toggleChannelWindow } from './ChannelWindow';
 import {
   addBar, addKeys, addMusicBox, addPlugin, addSampler, addSamplerFiles, addSynth, audition, chanKindLabel, chanOp, channels, clonePattern, cloneChannel, curPat, deleteChannel,
   deletePattern, type InstrumentPick, newPattern, nextEmptyPattern, openPattern, openRack, openRoll, putBurnLoop, putChannelLoop, putNotes, recolorPattern, removeBar, renamePattern, scrollPattern, replaceChannel, replaceWithFile, setChannel, setCurPattern, splitByChannel,
@@ -220,13 +221,18 @@ function pluginItems(pick: (p: InstrumentPick) => void): MenuItem[] {
 
 export function addChannelMenu(x: number, y: number) {
   const add = (p: InstrumentPick) => {
+    const before = U.selCh;
     if (p.kind === 'synth') addSynth(p.preset);
     else if (p.kind === 'keys') addKeys();
     else if (p.kind === 'musicbox') addMusicBox();
     else if (p.kind === 'plugin') addPlugin(p.plugin);
     else addSampler(p.source);
+    // FL: an instrument picked from the menu opens its window (a plugin its editor) to shape it
+    // right away. Samples dragged onto the rack in bulk do not: that would be a stack of windows.
+    if (U.selCh != null && U.selCh !== before) toggleChannelWindow(U.selCh);
   };
-  const items = instrumentItems(add, f => void addSamplerFiles(f ? [f] : null));
+  // one sample picked from the menu (library or file dialog) opens like any instrument; several files do not
+  const items = instrumentItems(add, f => void addSamplerFiles(f ? [f] : null).then(n => { if (n === 1 && U.selCh != null) toggleChannelWindow(U.selCh); }));
   const h = Math.min(window.innerHeight - 20, 80 + items.length * 26);
   openMenu(x, Math.min(y, window.innerHeight - h - 8), items, h);
 }

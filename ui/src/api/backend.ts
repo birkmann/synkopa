@@ -60,6 +60,10 @@ export interface Backend {
   /** Native "open files" dialog for audio; null when cancelled. */
   pickAudioFiles(): Promise<string[] | null>;
   sourcePeaks(id: Id, norm?: boolean, rev?: boolean): Promise<Float32Array>;
+  /** The sampler's waveform: [min,max] pairs in exactly `bins` columns (1..8192) over the whole
+   *  source, from its samples, so a short sample is as sharp as the screen (the 100/s
+   *  `sourcePeaks` give a one-shot only a few dozen columns). */
+  sourceWave(id: Id, norm: boolean, rev: boolean, bins: number): Promise<Float32Array>;
   /** Candidate slice points of a source (the sampler's slice mode): [position 0..1, strength 0..1] pairs. */
   sourceOnsets(id: Id): Promise<Float32Array>;
   /** Like sourcePeaks, but of what the clip actually plays (norm/rev/pitch edits applied); whole source length. */
@@ -425,6 +429,7 @@ export function tauriBackend(): Backend {
       return r == null ? null : Array.isArray(r) ? r : [r];
     },
     sourcePeaks: async (id, norm, rev) => toF32(await invoke('source_peaks', { id, norm: !!norm, rev: !!rev })),
+    sourceWave: async (id, norm, rev, bins) => toF32(await invoke('source_wave', { id, norm, rev, bins: Math.round(bins) })),
     sourceOnsets: async id => toF32(await invoke('source_onsets', { id })),
     clipPeaks: async clipId => toF32(await invoke('clip_peaks', { clipId })),
     pitchAnalyze: clipId => invoke('pitch_analyze', { clipId }),
