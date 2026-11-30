@@ -195,6 +195,7 @@ pub fn land_takes(p: &mut Project, track: u32, passes: &[(Id, f64, f64)]) {
                 && overlaps(c)
                 && !c.rev
                 && !c.norm
+                && c.warp.is_empty()
                 && c.tune.as_ref().is_none_or(|t| t.notes.is_empty() && t.pencil.is_empty())
         })
         .cloned()
@@ -225,6 +226,7 @@ pub fn land_takes(p: &mut Project, track: u32, passes: &[(Id, f64, f64)]) {
             pitch: 0.0,
             insert: None,
             root: crate::model::CLIP_ROOT,
+            warp: Vec::new(),
         });
         return;
     }
@@ -270,6 +272,7 @@ pub fn land_takes(p: &mut Project, track: u32, passes: &[(Id, f64, f64)]) {
         pitch: 0.0,
         insert: None,
         root: crate::model::CLIP_ROOT,
+        warp: Vec::new(),
     });
     p.comps.push(comp);
 }

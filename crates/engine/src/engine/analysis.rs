@@ -140,7 +140,8 @@ impl Engine {
         let mut c = self.core.lock();
         let bpm = c.project.bpm;
         let a = c.sources.clip_source_audio(&clip, false, bpm).ok_or(EngineError::Msg("audio not loaded".into()))?;
-        Ok((a, clip.source_span(bpm)))
+        let seconds = a.seconds();
+        Ok((a, clip.warped_source_span(bpm, seconds)))
     }
 
     /// The notes `channel` plays over an audio clip, as a melody reference (`span`: seconds of
@@ -251,7 +252,11 @@ impl Engine {
             .and_then(|m| m.key)
             .is_some_and(|k| transposed_key_uses_flats(k.root, k.minor, clip_transpose(&clip)));
         let model = self.chord_backend().unwrap_or("").to_string();
-        Ok(chords_of_clip(&clip, bpm, &frames, detail, flats, model))
+        let dur = {
+            let c = self.core.lock();
+            c.project.sources.iter().find(|s| s.id == clip.source).map(|s| s.dur).unwrap_or(0.0)
+        };
+        Ok(chords_of_clip(&clip, bpm, dur, &frames, detail, flats, model))
     }
 
     fn source_music(&self, id: Id, norm: bool, rev: bool) -> Option<Arc<crate::music::SourceMusic>> {
@@ -529,14 +534,16 @@ pub struct PitchView {
 }
 
 impl PitchView {
-    /// The part of the source the clip plays, seconds (clamped to the audio).
+    /// The part of the source the clip plays, seconds (clamped to the audio) — through the
+    /// clip's warp map, so a sliced or pinned clip analyzes the audio that actually plays.
     pub fn region(&self) -> (f64, f64) {
-        let (a, b) = self.clip.source_span(self.bpm);
+        let (a, b) = self.clip.warped_source_span(self.bpm, self.seconds);
         (a.clamp(0.0, self.seconds), b.clamp(0.0, self.seconds).max(a.clamp(0.0, self.seconds)))
     }
-    /// Timeline beat of a source second of this clip.
+    /// Timeline beat of a source second of this clip (through the clip's warp map: a
+    /// pinned moment appears where it plays, not where the baseline would put it).
     pub fn beat_of(&self, t: f64) -> f64 {
-        self.clip.start + t * self.clip.stretch / (60.0 / self.bpm.max(1.0)) - self.clip.offset
+        self.clip.start + self.clip.warped_to(t, self.seconds) / (60.0 / self.bpm.max(1.0)) - self.clip.offset
     }
     pub fn spans(&self) -> Vec<(f64, f64)> {
         self.notes.iter().map(|n| (n.start, n.end)).collect()
@@ -561,17 +568,17 @@ pub fn clip_transpose(clip: &Clip) -> i32 {
 pub fn chords_of_clip(
     clip: &Clip,
     bpm: f64,
+    dur: f64,
     frames: &crate::chords::ChordFrames,
     detail: crate::chords::Detail,
     flats: bool,
     model: String,
 ) -> crate::chords::ChordAnalysis {
     let spb = 60.0 / bpm.max(1.0);
-    let s = clip.stretch.max(crate::model::STRETCH_MIN);
-    let beat_of = |t: f64| clip.start + t * s / spb - clip.offset;
+    let beat_of = |t: f64| clip.start + clip.warped_to(t, dur) / spb - clip.offset;
     let span = (clip.start, clip.start + clip.len);
     let transpose = clip_transpose(clip);
-    let segments = crate::chords::decode(frames, clip.source_span(bpm), beat_of, span, detail, transpose, flats);
+    let segments = crate::chords::decode(frames, clip.warped_source_span(bpm, dur), beat_of, span, detail, transpose, flats);
     crate::chords::ChordAnalysis { clip_id: clip.id, start: span.0, end: span.1, detail, transpose, flats, segments, model }
 }
 

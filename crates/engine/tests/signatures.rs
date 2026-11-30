@@ -34,6 +34,7 @@ fn clip(id: Id, track: u32, start: f64, len: f64, pat: Id) -> Clip {
         stretch: 1.0,
         resample: false,
         follow_tempo: false,
+        warp: Vec::new(),
         pitch: 0.0,
         insert: None,
         root: 60,

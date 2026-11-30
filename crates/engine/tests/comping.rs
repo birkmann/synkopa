@@ -74,6 +74,7 @@ fn comp_with(srcs: &[Id], regions: Vec<CompRegion>) -> Comp {
 
 fn comp_clip(start: f64) -> Clip {
     Clip {
+        warp: Vec::new(),
         id: 9100,
         track: 0,
         start,
@@ -396,4 +397,52 @@ fn audition_plays_one_take_live_only() {
     assert!(e.audition(9000, Some(1)).is_err());
     let _ = e.stop();
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn recording_over_a_warped_clip_leaves_its_timing_alone() {
+    // a warped clip cannot become a comp take (takes play their source linearly): the
+    // recording lands as its own material and the timing edits stay exactly as they were
+    let mut p = dry_project();
+    p.sources.push(Source {
+        id: 10,
+        name: "Lead".into(),
+        color: "#e05263".into(),
+        path: String::new(),
+        dur: 8.0,
+        sr: SR,
+        ch: 1,
+        peak_db: 0.0,
+    });
+    let warped = Clip {
+        id: 40,
+        track: 0,
+        start: 4.0,
+        len: 4.0,
+        offset: 0.0,
+        kind: ClipKind::Audio,
+        source: 10,
+        muted: false,
+        gain: 0.0,
+        fade_in: 0.0,
+        fade_out: 0.0,
+        pan: 0.0,
+        norm: false,
+        rev: false,
+        tune: None,
+        stretch: 1.0,
+        resample: false,
+        follow_tempo: false,
+        pitch: 0.0,
+        insert: None,
+        root: CLIP_ROOT,
+        warp: vec![WarpPoint { at: 1.0, to: 1.4 }],
+    };
+    p.clips.push(warped.clone());
+    wave_engine::comp::land_takes(&mut p, 0, &[(11, 6.0, 2.0)]);
+    let got = p.clips.iter().find(|c| c.id == 40).unwrap();
+    assert_eq!(got.warp, warped.warp, "the map survived untouched");
+    assert_eq!(got.kind, ClipKind::Audio);
+    assert!(p.comps.is_empty(), "no comp consumed the warped clip");
+    assert!(p.clips.iter().any(|c| c.start == 6.0 && c.kind == ClipKind::Audio), "the pass landed beside it");
 }

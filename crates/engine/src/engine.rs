@@ -1466,6 +1466,13 @@ impl Engine {
             if clip.kind != ClipKind::Audio {
                 return Err(EngineError::Msg("only audio clips can be trimmed".into()));
             }
+            if clip.warp_active() {
+                // the trimmed file is the region of the *source*, linearly — a warped clip
+                // plays a mapped render of it, so the pins would point at the wrong audio
+                return Err(EngineError::Msg(
+                    "clear the clip's warp markers before trimming it (trim changes the source the markers point into)".into(),
+                ));
+            }
             let audio = c.sources.variant(clip.source, clip.norm, clip.rev).ok_or(EngineError::Msg("audio not loaded".into()))?;
             let sr = audio.sr as f64;
             // the source region (a stretched clip keeps its stretch over the trimmed source)

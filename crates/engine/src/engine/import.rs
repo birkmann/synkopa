@@ -184,6 +184,7 @@ impl Engine {
                         pitch: 0.0,
                         insert: None,
                         root: crate::model::CLIP_ROOT,
+                        warp: Vec::new(),
                     });
                     clip_ids.push(cid);
                 }
@@ -299,6 +300,15 @@ impl Engine {
             s.peak_db = crate::dsp::gain_to_db(audio.peak());
             c.sources.relink(id, &old, &path, audio);
             c.source_errors.remove(&id);
+            // a shorter file leaves markers pointing past its end: bring every clip's map
+            // of this source to what the new duration allows (the op path's own bounds)
+            let clips: Vec<(u64, f64)> =
+                c.project.clips.iter().filter(|c| c.source == id && !c.warp.is_empty()).map(|c| (c.id, c.stretch)).collect();
+            for (cid, stretch) in clips {
+                if let Some(clip) = c.project.clips.iter_mut().find(|c| c.id == cid) {
+                    crate::model::normalize_warp(&mut clip.warp, seconds, stretch);
+                }
+            }
             out.push(Relinked { source_id: id, path, error: None, length_differs });
         }
         push_undo(&mut c, before, Some("Relink audio".into()));

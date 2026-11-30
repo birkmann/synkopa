@@ -4,7 +4,7 @@ import type { JSX } from '@solidjs/web';
 import { captureOn, createSignal, effect, onCleanup, onMount } from '../lib/reactive';
 import { be } from '../api/backend';
 import { CLIP_PITCH, SAMPLE_ROOT, SAMPLER, samplerDefault, type AutoTarget, type Channel, type Clip, type Id, type Op, type SamplerState, type Source } from '../api/types';
-import { FIT_BEATS, fitClip, putSoundClips, TOTAL } from '../lib/clipOps';
+import { FIT_BEATS, fitClip, putSoundClips, TOTAL, warpActive } from '../lib/clipOps';
 import { baseName, clamp, dbg, dbText, panText } from '../lib/format';
 import { t, type TranslationKey } from '../lib/i18n';
 import { envelopeGraph, msText, STAGES, TENSION_KEY, type Bent, type Stage } from '../lib/sampler';
@@ -382,7 +382,7 @@ function ClipSample(props: { clip: () => Clip; source: () => Source }) {
       defaultPosition={-lo / (hi - lo)} op={x => put({ [key]: lo + x * (hi - lo) })} target={target} color={() => src().color} arc={gain ? undefined : 'var(--pan)'} />;
   };
   const fit = (b: number) => {
-    const n = fitClip(plain(c()), b); if (!n) return;
+    const n = fitClip(plain(c()), b, src()?.dur ?? 0); if (!n) return;
     commit([{ op: 'putClips', clips: [n] }], t('d.smp.fit.op'));
     say(t('d.smp.fit.say', { len: fitLabel(b), k: (n.stretch ?? 1).toFixed(2) }) + (n.resample ? '' : t('d.smp.fit.keep')));
   };
@@ -440,7 +440,8 @@ function ClipSample(props: { clip: () => Clip; source: () => Source }) {
       <div class="smprow">
         <div class="seg smpmode" role="radiogroup" aria-label={t('d.smp.method')} title={t('d.smp.methodTip')}>
           <button role="radio" aria-checked={!c().resample ? 'true' : 'false'} class={{ on: !c().resample }} onClick={() => A.setStretchMethod(c(), false)}>{t('a.pl.keepPitch')}</button>
-          <button role="radio" aria-checked={c().resample ? 'true' : 'false'} class={{ on: !!c().resample }} onClick={() => A.setStretchMethod(c(), true)}>{t('a.pl.resample')}</button>
+          <button role="radio" aria-checked={c().resample ? 'true' : 'false'} class={{ on: !!c().resample }} disabled={warpActive(c())}
+            title={warpActive(c()) ? t('d.smp.resampleWarped') : undefined} onClick={() => A.setStretchMethod(c(), true)}>{t('a.pl.resample')}</button>
         </div>
         <span class={['smpstat mono', { bad: !!S.stretching[c().id] }]} title={S.stretching[c().id] || ''}>
           {busy() ? (S.stretching[c().id] ? t('d.smp.renderFail') : t('d.smp.rendering')) : stretch() !== 1 ? '×' + stretch().toFixed(2) : ''}
@@ -455,7 +456,7 @@ function ClipSample(props: { clip: () => Clip; source: () => Source }) {
       <div class="smprow smpfit">
         <span class="tag9">{t('d.smp.fit')}</span>
         <div class="seg"><For each={FIT_BEATS}>{b => {
-          const allowed = () => !!fitClip(plain(c()), b);
+          const allowed = () => !!fitClip(plain(c()), b, src()?.dur ?? 0);
           return <button class={{ on: Math.abs(c().len - b) < 1e-6 }} disabled={!allowed()}
             title={t(allowed() ? 'd.smp.fit.tip' : 'd.smp.fit.no', { len: fitLabel(b) })} onClick={() => fit(b)}>{fitLabel(b)}</button>;
         }}</For></div>

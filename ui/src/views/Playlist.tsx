@@ -3,11 +3,12 @@ import { t as tl } from '../lib/i18n';
 import { createMemo, For, Show } from 'solid-js';
 import { createSignal, effect, onCleanup, onMount, watch } from '../lib/reactive';
 import { InstIcon, laneAutoIcons, trackIcon } from '../ui/instIcons';
-import { STRETCH_MAX, STRETCH_MIN, VOL_UNITY, type Automation, type AutoPoint, type Channel, type Clip, type Comp, type CurveShape, type Id, type Marker, type Op, type Take, type Track } from '../api/types';
+import { VOL_UNITY, type Automation, type AutoPoint, type Channel, type Clip, type Comp, type CurveShape, type Id, type Marker, type Op, type Take, type Track } from '../api/types';
 import { boundaries, boundaryXfade, moveBoundary, setBoundaryXfade, takeEnd, toComp, toTimeline, unusedTakes, usedBeats, writeRange } from '../lib/comp';
 import * as CA from '../state/comp';
 import { compById, LANE_H, takeRow, type TakeRow } from '../state/comp';
-import { clampMove, moveClips, newClip, newTrack, paintCells, placeClipCopy, resizeClip, resizeClips, sliceAcross, stackPatternClips, stretchClip, stretchClips, sharedSound, TOTAL } from '../lib/clipOps';
+import { clampMove, markersAtTransients, moveClips, moveWarp, newClip, newTrack, paintCells, pinWarp, placeClipCopy, removeWarp, resizeClip, resizeClips, sliceAcross, stackPatternClips, stretchClip, stretchClips, sharedSound, TOTAL, warpActive, warpDragBounds, warpedFrom } from '../lib/clipOps';
+import { be } from '../api/backend';
 import { clamp, fmtPos, volText } from '../lib/format';
 import { snapFloor, snapRes, snapRound } from '../lib/snap';
 import * as A from '../state/actions';
@@ -132,7 +133,8 @@ function hasSamplerOf(ref: Id): boolean {
 
 /** `cb`: a comp region boundary (`bnd` = its index in `boundaries(comp.regions)`). */
 /** `head`: on the clip's name bar (the top CLIP_HEAD px), where a right-click opens its menu. */
-interface Hit { c: Clip; edge: 'l' | 'r' | 'fi' | 'fo' | 'cb' | 'menu' | null; bnd?: number; head?: boolean }
+/** `warp`: a warp pin under the pointer (its index in `Clip.warp`); drag re-times around it. */
+interface Hit { c: Clip; edge: 'l' | 'r' | 'fi' | 'fo' | 'cb' | 'menu' | null; bnd?: number; head?: boolean; warp?: number }
 /** Height (px) of a clip's name bar. */
 const CLIP_HEAD = 15;
 /** Trim zone of a clip's edge (px): this far inside the clip, and this far outside it. Together
@@ -746,6 +748,14 @@ export function Playlist() {
           }
         }
       }
+      // a warp pin (under its triangle, in the top of the wave): it wins over the trim zones
+      if (!edge && warpActive(c) && y - cy >= 15 && y - cy <= 30) {
+        const ws = c.warp!;
+        for (let i = 0; i < ws.length; i++) {
+          const px = cx + (ws[i].to / spb - c.offset) * bw;
+          if (Math.abs(x - px) <= 4) return { c, edge: null, warp: i };
+        }
+      }
       // narrow clips keep a body to grab: the trim zones shrink, and vanish on a sliver (the
       // zone outside the clip, EDGE_OUT, still trims it)
       const inClipBody = y - cy >= CLIP_HEAD && (c.kind === 'audio' || c.kind === 'pat');
@@ -841,6 +851,7 @@ export function Playlist() {
       const clip = h.c;
       if (clip.kind !== 'comp') setU('cur', { kind: clip.kind, ref: clip.ref, clipId: clip.id });
       if (h.edge === 'menu') return openClipMenu(e.clientX, e.clientY, clip, p);
+      if (h.warp != null) return warpDrag(e, clip, h.warp);
       if (h.edge === 'fi' || h.edge === 'fo') return fadeDrag(e, clip, h.edge);
       if (h.edge === 'cb') return boundaryDrag(e, clip, h.bnd!);
       if (h.edge === 'l' || h.edge === 'r') return resizeDrag(e, clip, h.edge);
@@ -947,6 +958,7 @@ export function Playlist() {
     // the shortest a trim leaves a clip: one grid unit; with Alt (off the grid) a 64th, whatever the zoom
     const minOf = (alt: boolean) => (alt ? 1 / 16 : Math.max(1 / 16, snapRes(U.snap, U.bw) || 1 / 16));
     const others = U.sel.includes(o.id) ? S.project.clips.filter(c => c.id !== o.id && c.kind === 'audio' && U.sel.includes(c.id)).map(plain) : [];
+    const durOf = (c: Clip) => S.project.sources.find(s => s.id === c.ref)?.dur ?? 0;
     let last = '', moved = false;
     trackEdge(ev => {
       if (!moved && Math.abs(ev.clientX - sx) < 3) return; // a click on an edge is not a stretch
@@ -954,18 +966,43 @@ export function Playlist() {
       const raw = (ev.clientX - gridLeft() - gx0) / U.bw, edge0 = edge === 'r' ? o.start + o.len : o.start;
       const target = snapAt(edge0 + raw, ev.altKey);
       const minL = minOf(ev.altKey);
-      const nc = stretchClip(o, edge, target, minL);
-      const all = [nc, ...stretchClips(others, edge, nc.len / o.len, minL)];
+      const nc = stretchClip(o, edge, target, minL, durOf(o));
+      const all = [nc, ...stretchClips(others, edge, nc.len / o.len, minL, durOf)];
       const key = all.map(c => c.start + ':' + c.len).join('|');
       if (key === last) return;
       last = key;
       g.update([{ op: 'putClips', clips: all }]);
-      // the pointer went past what the stretch range (or the song) allows
+      // the pointer went past what the stretch range (the song, or a marker segment) allows
       const want = edge === 'r' ? target - o.start : o.start + o.len - target;
-      const capped = Math.abs(want - nc.len) > 1e-6 && (nc.stretch === STRETCH_MAX || nc.stretch === STRETCH_MIN);
+      const capped = Math.abs(want - nc.len) > 1e-6;
       say(tl('a.pl.stretchLen', { k: (nc.stretch ?? 1).toFixed(2), len: nc.len.toFixed(2) }) + (capped ? ' · ' + tl('a.pl.stretchLimit') : ''));
     }, () => g.end(), 'ew-resize', { x: true });
   }
+
+  /** A warp pin dragged: the moment it pins stays, the place it lands follows the pointer (free,
+   *  not snapped — lining a transient up with the grid is done by eye, as in Live). The bounds
+   *  keep the map one the engine accepts: the neighbours' spacing and both adjacent segments'
+   *  stretch range (including the implicit ends). */
+  function warpDrag(e: PointerEvent, clip: Clip, i: number) {
+    const g = new Gesture(tl('a.pl.warpMove'));
+    const o = plain(clip), spb = 60 / S.project.bpm, sx = e.clientX;
+    const dur = S.project.sources.find(s => s.id === o.ref)?.dur ?? 0;
+    const to0 = o.warp?.[i]?.to ?? 0;
+    const [lo, hi] = warpDragBounds(o, i, dur);
+    let last = NaN, moved = false;
+    track(ev => {
+      if (!moved && Math.abs(ev.clientX - sx) < 3) return;
+      moved = true;
+      const d = (ev.clientX - sx) / U.bw;
+      const to = clamp(to0 + d * spb, lo, Math.max(lo, hi));
+      if (Math.abs(to - last) < 1e-9) return;
+      last = to;
+      g.update([{ op: 'putClips', clips: [moveWarp(o, i, to)] }]);
+      say(tl('a.pl.warpMoved', { pos: fmtPos(o.start + to / spb - o.offset) }));
+    }, () => g.end(), 'ew-resize');
+  }
+
+
 
   function fadeDrag(e: PointerEvent, clip: Clip, which: 'fi' | 'fo') {
     const g = new Gesture(which === 'fi' ? 'Fade in' : 'Fade out');
@@ -1119,7 +1156,16 @@ export function Playlist() {
       return;
     }
     setU('cur', { kind: h.c.kind, ref: h.c.ref, clipId: h.c.id });
-    if (h.c.kind === 'audio') A.openEditor(h.c.id);
+    if (h.c.kind === 'audio') {
+      // a pin's double-click un-pins it; anywhere else opens the sample editor
+      if (h.warp != null) {
+        const c = plain(h.c);
+        commit([{ op: 'putClips', clips: [removeWarp(c, h.warp)] }], tl('a.pl.warpClear'));
+        say(tl('a.pl.warpPins', { n: (c.warp?.length ?? 1) - 1 }));
+        return;
+      }
+      A.openEditor(h.c.id);
+    }
     if (h.c.kind === 'pat') openPattern(h.c.ref);
   };
 
@@ -1386,6 +1432,41 @@ export function Playlist() {
           { t: 'item', label: tl('a.pl.toSampler'), title: tl(hasSamplerOf(c.ref) ? 'a.pl.toSamplerHave' : 'a.pl.toSamplerTip'), disabled: hasSamplerOf(c.ref), act: () => addSampler(c.ref) } as MenuItem,
           ...(S.stretching[c.id] ? [{ t: 'item', label: tl('a.pl.stretchFailed'), title: S.stretching[c.id], disabled: true, act: () => {} } as MenuItem] : []),
           { t: 'item', label: tl('a.pl.detectTempoKey'), act: () => A.openMusicAnalysis({ clipId: c.id }) } as MenuItem,
+          // warp markers: pin moments of the audio to places of the clip (Live's warp markers)
+          ...(c.kind === 'audio' && !c.resample ? [
+            { t: 'item', label: tl('a.pl.warpAdd'), title: tl('a.pl.warpAddTip'), act: () => {
+              const o = plain(c), spb = 60 / S.project.bpm;
+              const dur = S.project.sources.find(s => s.id === o.ref)?.dur ?? 0;
+              const t = (o.offset + clamp(p.beat - o.start, 0, o.len)) * spb;
+              const nc = pinWarp(o, warpedFrom(o, t, dur), dur);
+              if (!nc) { say(tl('a.pl.warpFull')); return; }
+              commit([{ op: 'putClips', clips: [nc] }], tl('a.pl.warpAdd'));
+              say(tl('a.pl.warpPins', { n: nc.warp?.length ?? 0 }));
+            } } as MenuItem,
+            { t: 'item', label: tl('a.pl.warpTransients'), title: tl(c.rev ? 'a.pl.warpTransientsRev' : 'a.pl.warpTransientsTip'), disabled: !!c.rev, act: () => void (async () => {
+              const ref = c.ref, id = c.id;
+              try {
+                const pairs = await be().sourceOnsets(ref);
+                // the analysis ran off-thread: the clip may have moved, changed its source or
+                // been deleted meanwhile — build on what is there NOW, never on the stale copy
+                const now = S.project.clips.find(x => x.id === id);
+                // the analysis ran on the keep-pitch audio: a clip that switched kind or to
+                // resampling meanwhile cannot take the map
+                if (!now || now.ref !== ref || now.kind !== 'audio' || now.resample) { say(tl('a.pl.warpGone')); return; }
+                const o = plain(now), dur = S.project.sources.find(s => s.id === ref)?.dur ?? 0;
+                const secs: number[] = [];
+                for (let i = 0; i + 1 < pairs.length; i += 2) secs.push(pairs[i] * dur);
+                const nc = markersAtTransients(o, secs, dur);
+                if (!nc) { say(tl('a.pl.warpFull')); return; }
+                commit([{ op: 'putClips', clips: [nc] }], tl('a.pl.warpTransients'));
+                say(tl('a.pl.warpPins', { n: nc.warp?.length ?? 0 }));
+              } catch { say(tl('a.pl.warpOnsetsFail')); }
+            })() } as MenuItem,
+            ...(c.warp?.length ? [{ t: 'item', label: tl('a.pl.warpClear'), act: () => {
+              commit([{ op: 'putClips', clips: [{ ...plain(c), warp: [] }] }], tl('a.pl.warpClear'));
+              say(tl('a.pl.warpClearDone'));
+            } } as MenuItem] : []),
+          ] : []),
           { t: 'item', label: tl('a.pl.trimRegion'), title: tl('d.smp.trim.tip'), act: () => void A.trimClip(c.id) } as MenuItem,
           { t: 'item', label: tl('a.pl.extractStems'), title: tl('a.pl.extractStemsTip'), act: () => openStems(c.id) } as MenuItem,
           { t: 'item', label: tl('a.pl.toMidi'), title: tl('a.pl.toMidiTip'), disabled: c.ref in S.missing, act: () => openAudioMidi(c.id) } as MenuItem,

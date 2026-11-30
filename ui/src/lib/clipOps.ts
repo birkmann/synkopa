@@ -1,5 +1,5 @@
 // Pure builders for playlist edits. They return new clips / ops; nothing here touches the store.
-import { STRETCH_MAX, STRETCH_MIN, TOTAL_BEATS, VOL_UNITY, type Clip, type Id, type Op, type Project, type Track } from '../api/types';
+import { STRETCH_MAX, STRETCH_MIN, TOTAL_BEATS, VOL_UNITY, WARP_MAX, WARP_SPACING, type Clip, type Id, type Op, type Project, type Track } from '../api/types';
 import { clamp } from './format';
 
 export const TOTAL = TOTAL_BEATS;
@@ -37,6 +37,112 @@ export function sliceClip(c: Clip, b: number, newId: number): [Clip, Clip] | nul
   const a = { ...c, len: b - c.start, fadeOut: 0 };
   const z = { ...c, id: newId, start: b, len: c.start + c.len - b, offset: c.offset + (b - c.start), fadeIn: 0 };
   return [a, z];
+}
+
+// Warp markers (audio clips). The map lives on the clip in seconds on both sides — source
+// `at`, stretched-audio `to` — so splits and trims never touch it, and only the stretch
+// builders below rescale it (with the offset they already scale).
+
+/** Whether a warp map (not the plain `stretch` slope) shapes this clip's audio. */
+export function warpActive(c: Clip): boolean {
+  return c.kind === 'audio' && !c.resample && !!c.warp?.length;
+}
+
+/** The stretched-audio second the source second `s` plays at (the mirror of `Clip::warped_to`). */
+export function warpedTo(c: Clip, s: number, dur: number): number {
+  let prev: [number, number] = [0, 0];
+  for (const w of c.warp ?? []) {
+    if (s <= w.at) return prev[1] + (s - prev[0]) * (w.to - prev[1]) / (w.at - prev[0]);
+    prev = [w.at, w.to];
+  }
+  const end = dur * (c.stretch ?? 1);
+  return prev[1] + (s - prev[0]) * (end - prev[1]) / (dur - prev[0]);
+}
+
+/** The source second played at stretched second `t` (the mirror of `Clip::warped_from`). */
+export function warpedFrom(c: Clip, t: number, dur: number): number {
+  let prev: [number, number] = [0, 0];
+  for (const w of c.warp ?? []) {
+    if (t <= w.to) return prev[0] + (t - prev[1]) * (w.at - prev[0]) / (w.to - prev[1]);
+    prev = [w.at, w.to];
+  }
+  const end = dur * (c.stretch ?? 1);
+  return prev[0] + (t - prev[1]) * (dur - prev[0]) / (end - prev[1]);
+}
+
+/** `c` with a marker pinned at source second `at`, landing where the current map puts it
+ *  (so pinning never jumps the audio; dragging the pin then re-times around it). Null when
+ *  the clip is full or the spot is taken (markers sit `WARP_SPACING` apart). */
+export function pinWarp(c: Clip, at: number, dur: number): Clip | null {
+  if ((c.warp?.length ?? 0) >= WARP_MAX) return null;
+  // the engine's spacing runs from the implicit (0, 0) to the end anchor: a pin inside
+  // WARP_SPACING of either end would be rejected by putClips
+  if (at < WARP_SPACING || at > dur - WARP_SPACING) return null;
+  if (c.warp?.some(w => Math.abs(w.at - at) < WARP_SPACING)) return null;
+  const warp = [...(c.warp ?? []), { at, to: warpedTo(c, at, dur) }].sort((a, b) => a.at - b.at);
+  return { ...c, warp };
+}
+
+/** `c` with marker `i` moved to land at stretched second `to` (its audio moment stays). */
+export function moveWarp(c: Clip, i: number, to: number): Clip {
+  const warp = (c.warp ?? []).map((w, k) => (k === i ? { ...w, to } : w));
+  return { ...c, warp };
+}
+
+/** `c` without marker `i`. */
+export function removeWarp(c: Clip, i: number): Clip {
+  const warp = (c.warp ?? []).filter((_, k) => k !== i);
+  return { ...c, warp };
+}
+
+/** Markers pinned at every onset position (`seconds` into the source), landing where the
+ *  current map puts each; the clip keeps playing as it does until they are dragged. The
+ *  existing markers are never touched: an onset too close to one (or to an accepted one)
+ *  is skipped, so pinning can never move audio that was already pinned. */
+export function markersAtTransients(c: Clip, seconds: readonly number[], dur: number): Clip | null {
+  const warp = [...(c.warp ?? [])];
+  for (const at of [...seconds].sort((a, b) => a - b)) {
+    if (warp.length >= WARP_MAX) break;
+    // endpoints too: the engine's spacing reaches from (0, 0) to the end anchor
+    if (at < WARP_SPACING || at > dur - WARP_SPACING) continue;
+    if (warp.some(w => Math.abs(w.at - at) < WARP_SPACING)) continue;
+    warp.push({ at, to: warpedTo(c, at, dur) });
+  }
+  return { ...c, warp: warp.sort((a, b) => a.at - b.at) };
+}
+
+/** The stretch factors a marker map still allows: every segment slope (the markers' and the
+ *  two implicit ends) scales with the whole-clip factor, and no segment may leave
+ *  `STRETCH_MIN..STRETCH_MAX`. Null when there is no map (the baseline bounds apply). */
+export function warpScaleBounds(c: Clip, dur: number): [number, number] | null {
+  if (!c.warp?.length || !(dur > 0)) return null;
+  let prev: [number, number] = [0, 0];
+  const pts: [number, number][] = [...c.warp.map(w => [w.at, w.to] as [number, number]), [dur, dur * (c.stretch ?? 1)]];
+  let kLo = 0, kHi = Infinity;
+  for (const [at, to] of pts) {
+    const slope = (to - prev[1]) / (at - prev[0]);
+    kLo = Math.max(kLo, STRETCH_MIN / slope);
+    kHi = Math.min(kHi, STRETCH_MAX / slope);
+    prev = [at, to];
+  }
+  return [kLo, kHi];
+}
+
+/** The stretched-second bounds a drag may move marker `i` into: its neighbours' spacing and
+ *  the ratio limits of both adjacent segments (including the implicit ends), so the map the
+ *  drag submits is always one the engine accepts. */
+export function warpDragBounds(c: Clip, i: number, dur: number): [number, number] {
+  const ws = c.warp ?? [], s = c.stretch ?? 1;
+  const at = ws[i]?.at ?? 0, to0 = ws[i]?.to ?? 0;
+  const left: [number, number] = i > 0 ? [ws[i - 1].at, ws[i - 1].to] : [0, 0];
+  const right: [number, number] = i + 1 < ws.length ? [ws[i + 1].at, ws[i + 1].to] : [dur, dur * s];
+  let lo = left[1] + STRETCH_MIN * (at - left[0]);
+  let hi = left[1] + STRETCH_MAX * (at - left[0]);
+  lo = Math.max(lo, right[1] - STRETCH_MAX * (right[0] - at));
+  hi = Math.min(hi, right[1] - STRETCH_MIN * (right[0] - at));
+  lo = Math.max(lo, WARP_SPACING, (i > 0 ? ws[i - 1].to : 0) + WARP_SPACING);
+  hi = Math.min(hi, right[1] - WARP_SPACING);
+  return [Math.min(lo, to0), Math.max(hi, to0)];
 }
 
 /** Span to shift a duplicate by: the selection length rounded up to the snap unit. */
@@ -85,24 +191,37 @@ export function resizeClip(o: Clip, edge: 'l' | 'r', target: number, minL: numbe
  * clip keeps showing the same part of its source). The stretch is kept within
  * STRETCH_MIN..STRETCH_MAX and the clip on the timeline and at least `minL` long.
  */
-export function stretchClip(o: Clip, edge: 'l' | 'r', target: number, minL: number): Clip {
+export function stretchClip(o: Clip, edge: 'l' | 'r', target: number, minL: number, dur: number): Clip {
   const s0 = o.stretch ?? 1, end = o.start + o.len;
-  // lengths the stretch limits and the song allow
-  const lo = Math.max(minL, o.len * STRETCH_MIN / s0), hi = Math.min(o.len * STRETCH_MAX / s0, edge === 'r' ? TOTAL - o.start : end);
+  // lengths the stretch limits, the marker segments' and the song allow (a factor scales
+  // every marker segment's slope with the clip, so the map bounds the drag too)
+  let lo = Math.max(minL, o.len * STRETCH_MIN / s0), hi = Math.min(o.len * STRETCH_MAX / s0, edge === 'r' ? TOTAL - o.start : end);
+  const wb = warpScaleBounds(o, dur);
+  if (wb) {
+    lo = Math.max(lo, o.len * wb[0]);
+    hi = Math.min(hi, o.len * wb[1]);
+  }
   if (hi < lo) return o;
   const len = clamp(edge === 'r' ? target - o.start : end - target, lo, hi);
   const k = len / o.len, s = s0 * k;
-  // a stretch back to (almost) 1 snaps to exactly 1, so the clip plays its file untouched
-  const exact = Math.abs(s - 1) < 1e-6;
-  const n: Clip = { ...o, followTempo: true, len: exact ? o.len / s0 : len, offset: exact ? o.offset / s0 : o.offset * k };
+  // a stretch back to (almost) 1 snaps to exactly 1, so the clip plays its file untouched —
+  // but the snap divides the markers by s0, and that factor was never bounds-checked: a map
+  // with a segment already at the limit would tip out of range (s0 = 1.0000005 with a head
+  // segment at ×0.25 snaps the segment to ×0.2499999). Snap only when 1/s0 stays in bounds;
+  // else keep the stretched result, which k's clamping already made valid.
+  const snapOk = !wb || (1 / s0 >= wb[0] - 1e-9 && 1 / s0 <= wb[1] + 1e-9);
+  const exact = Math.abs(s - 1) < 1e-6 && snapOk;
+  // the markers' `to` lives on the same stretched axis the offset scales on
+  const warp = o.warp?.map(w => ({ at: w.at, to: exact ? w.to / s0 : w.to * k }));
+  const n: Clip = { ...o, followTempo: true, len: exact ? o.len / s0 : len, offset: exact ? o.offset / s0 : o.offset * k, warp };
   if (exact) delete n.stretch; else n.stretch = s;
   if (edge === 'l') n.start = end - n.len;
   return n;
 }
 
 /** Stretch several clips together by the factor the dragged clip's length changed (`k`). */
-export function stretchClips(clips: Clip[], edge: 'l' | 'r', k: number, minL: number): Clip[] {
-  return clips.map(o => stretchClip(o, edge, edge === 'r' ? o.start + o.len * k : o.start + o.len - o.len * k, minL));
+export function stretchClips(clips: Clip[], edge: 'l' | 'r', k: number, minL: number, durOf: (c: Clip) => number): Clip[] {
+  return clips.map(o => stretchClip(o, edge, edge === 'r' ? o.start + o.len * k : o.start + o.len - o.len * k, minL, durOf(o)));
 }
 
 /**
@@ -160,14 +279,19 @@ export const FIT_BEATS = [1, 2, 4, 8, 16, 32] as const;
 /**
  * The audio clip stretched so the part of its audio it plays lasts `beats` (FL's TIME → Beat/Bar #):
  * the stretch scales by `beats / len`, the offset with it (so the same audio plays), the start stays.
- * Null when that needs a stretch outside `STRETCH_MIN..STRETCH_MAX` or runs past the song's end.
+ * `dur` is the source's length in seconds (its marker map is in source seconds). Null when that
+ * needs a stretch outside `STRETCH_MIN..STRETCH_MAX` or the marker segments' range, or runs past
+ * the song's end.
  */
-export function fitClip(c: Clip, beats: number): Clip | null {
+export function fitClip(c: Clip, beats: number, dur: number): Clip | null {
   if (c.kind !== 'audio' || !(beats > 0) || !(c.len > 0)) return null;
   const s = c.stretch ?? 1, k = beats / c.len, ns = s * k;
   if (ns < STRETCH_MIN - 1e-9 || ns > STRETCH_MAX + 1e-9 || c.start + beats > TOTAL_BEATS + 1e-9) return null;
+  // a factor outside what the marker segments allow would build a map the engine refuses
+  const wb = warpScaleBounds(c, dur);
+  if (wb && (k < wb[0] - 1e-9 || k > wb[1] + 1e-9)) return null;
   const r = (x: number) => Math.round(x * 1e9) / 1e9;
-  return { ...c, followTempo: true, stretch: r(Math.min(STRETCH_MAX, Math.max(STRETCH_MIN, ns))), offset: r(c.offset * k), len: beats };
+  return { ...c, followTempo: true, stretch: r(Math.min(STRETCH_MAX, Math.max(STRETCH_MIN, ns))), offset: r(c.offset * k), len: beats, warp: c.warp?.map(w => ({ at: w.at, to: r(w.to * k) })) };
 }
 
 /**
