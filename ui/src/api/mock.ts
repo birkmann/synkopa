@@ -45,7 +45,7 @@ import type {
   AudioConfig, AudioStatus, LatencyReport, AnyBuiltinKind, AutoVocalPlan, AutoVocalResult, AutoVocalStyle, Catalog, MasterListenResult, Clip, ExportAudioOptions, ExportResult, ExportStemsOptions, ExportStemsResult, F0ModelStatus, Fx, Id, KeysStatus, LibraryFiles, LibraryList, Melody, MelodyChannel, MidiDevice, MidiStatus, MusicAnalysis, ChordAnalysis, ChordDetail, ChordModelStatus, ChordQuality, ChordSegment, ChordsToPatternResult, Op, OpenResult, PitchAnalysis, PitchTarget, Project, RefTune, MidiBecomes, MidiExportResult, MidiImportArgs, MidiImportResult, MidiInfo, Channel, Note, Pattern, SaveResult, RecentProject, Source, StateDto, Track, TransportDto, PluginInfo, PluginParam, PluginRef, PluginScan, PluginCrashSuspect, RelinkCandidate,
   ExtractStemsResult, StemId, StemModelStatus, StemsProgress,
 } from './types';
-import { exportRange, exportSeconds, patternProject, patternSilent, stemInserts, uniqueFileStems } from '../lib/export';
+import { exportRange, exportSeconds, patternProject, patternSilent, safeFileStem, stemInserts, uniqueFileStems } from '../lib/export';
 import { MockUpdates } from './mockUpdates';
 import { MOCK_LV2 } from './mockPlugins';
 import { UNSAFE_PLUGIN, VOL_UNITY } from './types';
@@ -2174,6 +2174,35 @@ export class MockBackend implements Backend {
     this.activeDraft = undefined;
     this.resetTo(demo ? demoProject() : emptyProject(), null); this.recovery = null; return this.dto();
   }
+  // the user's templates: named snapshots of whole projects (a same-name save replaces)
+  private templates = new Map<string, { savedMs: number; project: Project }>();
+
+  async templateList() {
+    return [...this.templates.entries()]
+      .sort((a, b) => a[0].toLowerCase().localeCompare(b[0].toLowerCase()) || a[0].localeCompare(b[0]))
+      .map(([name, { savedMs, project }]) => ({ name, savedMs, bpm: project.bpm, tracks: project.tracks.length }));
+  }
+  async templateSave(name: string) {
+    const stem = safeFileStem(name.trim());
+    if (name.trim() === '' || /^_+$/.test(stem)) throw new Error('template name is empty');
+    const key = [...this.templates.keys()].find(k => k.toLowerCase() === stem.toLowerCase()) ?? stem;
+    this.templates.set(key, { savedMs: Date.now(), project: structuredClone(this.p) });
+  }
+  async templateOpen(name: string, ifRevision?: number) {
+    // like the engine: a refused reset (recording) keeps the project and its recovery copy
+    if (this.rec) throw new Error('recording: stop it first');
+    if (ifRevision != null && ifRevision !== this.revision) throw new Error(`${ERR_REVISION_CONFLICT} project changed`);
+    const stem = safeFileStem(name.trim());
+    const key = [...this.templates.keys()].find(k => k.toLowerCase() === stem.toLowerCase());
+    if (!key) throw new Error(`no template named ${name}`);
+    await this.draftKeep();
+    this.activeDraft = undefined;
+    this.resetTo(structuredClone(this.templates.get(key)!.project), null);
+    this.revision++; // a template opens unnamed with unsaved content, like a draft
+    this.recovery = null;
+    this.emit('state', this.dto()); // subscribers saw resetTo's clean clone; the open is dirty
+    return this.dto();
+  }
   /** Tests: the next native file dialog is dismissed, as when the user presses Cancel. */
   dismissNextDialog = false;
   private dialog(): boolean { const ok = !this.dismissNextDialog; this.dismissNextDialog = false; return ok; }
@@ -2290,7 +2319,7 @@ export class MockBackend implements Backend {
     const tail = opts.format !== 'mp3' && opts.wrapTail ? 0 : opts.tail;
     // a pattern bounce plays at one constant tempo (the base BPM, like PAT mode)
     const secs = exportSeconds(from, to, this.p.bpm, tail, opts.pattern != null ? undefined : this.p.tempoPoints);
-    const name = (this.path ? this.path.replace(/\.(synkopa|wave)$/i, '') : 'C:\\Users\\michal\\Music\\Song') + (opts.format === 'mp3' ? '.mp3' : '.wav');
+    const name = (this.path ? this.path.replace(/\.(synkopa|wave)$/i, '') : 'C:\\Users\\michal\\Music\\Song') + (opts.format === 'mp3' ? '.mp3' : opts.format === 'flac' ? '.flac' : '.wav');
     // a short offline bounce with the engine's progress reports, so the dialog's readout and cancel work
     if (!(await this.mockBounce(0, 1, name.split(/[\\/]/).pop()!, from, to, 12))) return { cancelled: true };
     this.emit('export-progress', { done: 1, total: 1, name: '', stage: 'done', frac: 1, beat: to, peak: 0, wave: [] });
@@ -2341,8 +2370,15 @@ export class MockBackend implements Backend {
   async exportCancel() { this.exportAbort = true; }
   /** The checks of lib.rs `export_span`: a pattern export names a pattern that exists and has no wrapped tail. */
   private checkExportRange(opts: ExportAudioOptions) {
+    const fmt = opts.format ?? 'wav';
+    if (fmt === 'flac') {
+      const bits = (opts as { wavBits?: number }).wavBits;
+      if (bits != null && bits !== 16 && bits !== 24) throw new Error('FLAC bit depth must be 16 or 24');
+    }
+    const wrap = 'wrapTail' in opts && (opts as { wrapTail?: boolean }).wrapTail === true;
+    if (fmt !== 'wav' && wrap) throw new Error('wrap tail requires WAV export');
     if (opts.pattern == null) return;
-    if (opts.format !== 'mp3' && opts.wrapTail) throw new Error('wrap tail is for a loop of the song, not a pattern export');
+    if (fmt !== 'mp3' && wrap) throw new Error('wrap tail is for a loop of the song, not a pattern export');
     if (!this.p.patterns.some(x => x.id === opts.pattern)) throw new Error('that pattern no longer exists');
   }
   /** One file of a mock export: prepare, `steps` render reports with a growing waveform, write. False when cancelled. */

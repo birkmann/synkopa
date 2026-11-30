@@ -70,7 +70,7 @@ describe('telemetry decoder', () => {
     const sc = Array.from({ length: SCOPE_LEN }, (_, i) => Math.sin(i));
     const buf = encodeFrame({
       seq: 42, beat: -2.5, playing: true, recording: true, previewing: false, inLevel: 0.5, previewPos: -1, cpu: 0.25,
-      ins: [{ id: 0, l: 0.1, r: 0.2 }, { id: 7, l: 0.3, r: 0.4 }],
+      ins: [{ id: 0, l: 0.1, r: 0.2, rl: 0.05, rr: 0.06 }, { id: 7, l: 0.3, r: 0.4, rl: 0.15, rr: 0.16 }],
       fx: [{ id: 904, inPeak: 0.6, outPeak: 0.7, grDb: -3, specIn: spec, specOut: spec.map(x => x - 1), scopeIn: sc, scopeOut: sc }],
       rec: { track: 5, clipStart: 16.25, seconds: 1.5, peakOffset: 100, peaks: [-0.5, 0.5, -0.25, 0.25] },
     });
@@ -82,7 +82,7 @@ describe('telemetry decoder', () => {
     expect(f.seq).toBe(42); expect(f.beat).toBe(-2.5);
     expect(f.playing).toBe(true); expect(f.recording).toBe(true); expect(f.previewing).toBe(false);
     expect(f.inLevel).toBeCloseTo(0.5); expect(f.cpu).toBeCloseTo(0.25); expect(f.previewPos).toBe(-1);
-    expect(f.ins.get(7)).toEqual({ l: expect.closeTo(0.3), r: expect.closeTo(0.4) });
+    expect(f.ins.get(7)).toEqual({ l: expect.closeTo(0.3), r: expect.closeTo(0.4), rl: expect.closeTo(0.15), rr: expect.closeTo(0.16) });
     expect(f.fxIds).toEqual([904]);
     const fx = d.fx.get(904)!;
     expect(fx.grDb).toBeCloseTo(-3); expect(fx.specIn[10]).toBe(-10); expect(fx.specOut[127]).toBe(-128);

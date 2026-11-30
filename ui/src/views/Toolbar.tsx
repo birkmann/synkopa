@@ -2,7 +2,7 @@ import { isFullscreen, setFullscreen, toggleFullscreen } from '../state/fullscre
 import { curPat, newPattern, openRack, patMode, rackFloating, rollFloating, scrollPattern, toggleRackShown, toggleRollShown } from '../state/pattern';
 import { patternMenu } from './patternShared';
 import { APP_GLYPH as G } from '../ui/menuIcons';
-import { drafts, forgetRecent, recent, recentLabels, refreshRecent } from '../state/recent';
+import { drafts, forgetRecent, recent, recentLabels, refreshRecent, templates } from '../state/recent';
 import { samePath } from '../lib/paths';
 import { lang, t, type TranslationKey } from '../lib/i18n';
 import { setTypingOn, typingBase, typingOn } from '../state/typingKeys';
@@ -12,7 +12,7 @@ import { createMemo, For, Show } from 'solid-js';
 import { createSignal, effect, onCleanup, onMount, watch } from '../lib/reactive';
 import { be } from '../api/backend';
 import { notify } from '../state/notice';
-import { clamp, fmtPos, TapTracker } from '../lib/format';
+import { baseName, clamp, fmtPos, TapTracker } from '../lib/format';
 import { compiledSig } from '../lib/signatures';
 import { snapLabel } from '../lib/snap';
 
@@ -23,7 +23,7 @@ import * as MK from '../state/markers';
 import { commit, Gesture, wheelEdit } from '../state/edit';
 import { S } from '../state/store';
 import { curBeat, tele } from '../state/telemetry';
-import { closeMenu, openMenu, say, setU, U, type MenuItem, type Tool } from '../state/ui';
+import { closeMenu, openMenu, openRename, say, setU, U, type MenuItem, type Tool } from '../state/ui';
 import { anyTucked } from '../state/winOrder';
 import { checkUpdates, showWhatsNew } from '../state/updates';
 import { toggleMixer, toggleMixView } from '../state/mixView';
@@ -426,16 +426,31 @@ function MenuBar() {
     for (const m of ms) items.push({ t: 'item', label: (m.name || t('a.mk.unnamed')) + ' · ' + fmtPos(m.at, sigs()), title: t('a.mk.jumpTip'), act: () => MK.jumpTo(m.id) });
     return items;
   };
+  /** File → New from template: every saved template, named rows like the recents'. */
+  const templateItems = (): MenuItem[] => {
+    const rows = templates();
+    if (!rows.length) return [{ t: 'item', label: t('a.mn.templatesNone'), disabled: true, act: () => {} }];
+    return rows.map(r => {
+      const details = r.bpm != null ? ' · ' + t('a.mn.draftDetails', { bpm: r.bpm, n: r.tracks ?? 0 }) : '';
+      return { t: 'item', label: r.name + details, title: t('a.mn.newTemplate.tip', { name: r.name }), disabled: U.openingProject, act: () => void A.templateNew(r.name) };
+    });
+  };
   const menus: [TranslationKey, () => MenuItem[]][] = [
     ['a.mn.file', () => [
       { t: 'item', label: t('a.mn.new'), glyph: G.new, kbd: 'Ctrl+Shift+N', disabled: U.openingProject, act: () => void A.projectNew() },
       { t: 'item', label: t('a.mn.open'), glyph: G.open, kbd: 'Ctrl+O', disabled: U.openingProject, act: () => void A.projectOpen() },
       { t: 'sub', label: t('a.mn.openRecent'), glyph: G.open, items: recentItems() },
+      { t: 'sub', label: t('a.mn.newTemplate'), glyph: G.new, items: templateItems() },
       { t: 'item', label: t('a.mn.openDemo'), glyph: G.open, title: t('a.mn.openDemoTip'), disabled: U.openingProject, act: () => void A.projectNew(true) },
       { t: 'sep' },
       { t: 'item', label: t('a.mn.save'), glyph: G.save, kbd: 'Ctrl+S', act: () => void A.projectSave(false) },
       { t: 'item', label: t('a.mn.saveAs'), glyph: G.saveAs, kbd: 'Ctrl+Shift+S', act: () => void A.projectSave(true) },
       { t: 'item', label: t('a.mn.saveVersion'), glyph: G.saveAs, kbd: 'Ctrl+N', title: t('a.mn.saveVersionTip'), act: () => void A.projectSave(false, true) },
+      { t: 'item', label: t('a.mn.saveTemplate'), glyph: G.saveAs, title: t('a.mn.saveTemplateTip'), act: () => {
+        // the name prompt opens just below the menu bar (the menu itself is gone by now)
+        const suggested = S.path ? baseName(S.path).replace(/\.(synkopa|wave)$/i, '') : '';
+        openRename(24, 40, suggested, v => void A.templateSave(v), t('a.mn.saveTemplate'));
+      } },
       { t: 'sep' },
       { t: 'item', label: t('a.mn.export'), glyph: G.export, kbd: 'Ctrl+Shift+R', act: () => setU('exportOpen', true) },
       { t: 'item', label: t('a.pl.inPlace'), glyph: G.export, kbd: 'Ctrl+Alt+E', title: t('a.pl.inPlaceTip'), disabled: !S.project.clips.some(c => U.sel.includes(c.id) && c.kind !== 'auto') && !S.project.loop, act: () => void A.exportInPlace() },

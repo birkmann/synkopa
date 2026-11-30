@@ -950,6 +950,49 @@ pub fn write_mp3(path: &Path, interleaved: &[f32], sr: u32, kbps: u32, title: Op
     std::fs::write(path, out).map_err(|e| e.to_string())
 }
 
+/// Lossless FLAC of interleaved stereo float at `bits` (16 or 24). Optional ±1 LSB TPDF
+/// dither at the quantization depth, a fresh noise sequence per file, non-finite samples
+/// written as silence — the same quantization law as the PCM WAV writers.
+pub fn write_flac(path: &Path, interleaved: &[f32], sr: u32, bits: u16, dither: bool) -> Result<(), String> {
+    use flacenc::component::BitRepr as _;
+    use flacenc::error::Verify as _;
+    use std::hash::{BuildHasher, RandomState};
+
+    if bits != 16 && bits != 24 {
+        return Err("FLAC bit depth must be 16 or 24".into());
+    }
+    if !interleaved.len().is_multiple_of(2) {
+        return Err("stereo FLAC needs complete frames".into());
+    }
+    if interleaved.is_empty() {
+        return Err("FLAC export needs audio".into());
+    }
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let scale = f64::from(1u32 << (bits - 1));
+    let mut noise = tpdf((RandomState::new().hash_one(path) as u32).max(1));
+    let mut samples = Vec::with_capacity(interleaved.len());
+    for &x in interleaved {
+        let sample = if x.is_finite() { f64::from(x) } else { 0.0 };
+        let d = if dither { f64::from(noise()) } else { 0.0 };
+        let pcm = (sample * scale + d).round().clamp(-scale, scale - 1.0);
+        samples.push(pcm as i32);
+    }
+    let config = flacenc::config::Encoder::default().into_verified().map_err(|e| format!("encoder settings: {e:?}"))?;
+    let source = flacenc::source::MemSource::from_samples(&samples, 2, usize::from(bits), sr as usize);
+    let mut stream =
+        flacenc::encode_with_fixed_block_size(&config, source, config.block_size).map_err(|e| format!("FLAC encoding failed: {e:?}"))?;
+    // flacenc counts the short last block in the minimum block size. The format excludes
+    // that, and symphonia (the app's decoder) refuses such a file, so this fixed-block
+    // stream says min = max as it should.
+    let max_block = stream.stream_info().max_block_size();
+    stream.stream_info_mut().set_block_sizes(max_block, max_block).map_err(|e| format!("FLAC header: {e:?}"))?;
+    let mut sink = flacenc::bitsink::ByteSink::new();
+    stream.write(&mut sink).map_err(|e| format!("FLAC writing failed: {e:?}"))?;
+    std::fs::write(path, sink.as_slice()).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

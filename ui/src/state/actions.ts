@@ -297,6 +297,44 @@ export async function projectOpen(path?: string, draftId?: string) {
 export function offerRelink() {
   if (Object.keys(S.missing).length) setU('missingOpen', true);
 }
+/** File → New from template: a fresh unnamed project with the template's content (asks about
+ *  unsaved changes first; the outgoing unnamed sketch is kept as a draft, like a new project).
+ *  The open carries the revision the user approved — captured before the unsaved-changes
+ *  prompt, recaptured only after a save — so an edit that lands while the dialog is open
+ *  refuses the open instead of replacing a project the user has not seen. */
+export async function templateNew(name: string): Promise<boolean> {
+  endWheelGestures();
+  flushNotebook();
+  await enqueue(() => Promise.resolve());
+  if (U.openingProject || inGesture()) { say(t('d.act.guard.busy')); return false; }
+  const revision = projectRevision(); // before the prompt: a mid-prompt edit must not ride along
+  const answer = await confirmUnsaved(t('d.act.guard.new'));
+  if (answer === 'busy') { say(t('d.act.guard.busy')); return false; }
+  if (answer === 'cancel' || U.openingProject) return false;
+  if (inGesture()) { say(t('d.act.guard.busy')); return false; }
+  setU('openingProject', true);
+  try {
+    if (answer === 'save' && !(await projectSave(false))) return false;
+    if (answer === 'save' && S.dirty) { say(t('d.act.guard.busy')); return false; }
+    const approvedRevision = answer === 'save' ? projectRevision() : revision;
+    acceptReply(await enqueue(() => be().templateOpen(name, approvedRevision)));
+    afterProjectLoad();
+    await refreshRecent();
+    offerRelink();
+    say(t('d.act.tplnew', { name }));
+    return true;
+  } catch (e) { say(t('d.act.newfail', { err: String(e) })); return false; }
+  finally { setU('openingProject', false); }
+}
+/** File → Save as template…: keep the whole project under a name (an existing one of that name is replaced). */
+export async function templateSave(name: string): Promise<boolean> {
+  try {
+    await enqueue(() => be().templateSave(name));
+    await refreshRecent();
+    say(t('d.act.tplsaved', { name }));
+    return true;
+  } catch (e) { say(t('d.act.savefail', { err: String(e) })); return false; }
+}
 /** File → Import MIDI: pick a .mid (unless given) and show its parts; a new pattern goes at `beat`. */
 export async function midiImport(opts: { path?: string; beat?: number; track?: number; into?: { pattern: Id; ch: Id } } = {}) {
   try {

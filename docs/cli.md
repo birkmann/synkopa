@@ -381,6 +381,10 @@ start. The result is one loop long. In the CLI, use `--wrap-tail` with the
 project loop or specify both `--from` and `--to`. This works for stereo mixes
 and stems.
 
+A `.flac` output (or `--format flac`) writes lossless FLAC instead —
+16- or 24-bit PCM (`--wav-bits`, default 24), far smaller than the same WAV,
+what distributors and streaming platforms want. Wrap tail is WAV-only.
+
 ### Stems
 
 ```sh

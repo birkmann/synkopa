@@ -19,6 +19,25 @@ use crate::synth::{Dest, NoteEnd, VoiceKind, VoicePool};
 pub const MAX_INSERTS: usize = 128;
 pub const WATCH_SLOTS: usize = 8;
 pub const TAP_CAPACITY: usize = 16384;
+/// RMS meter ballistics: the one-pole time constant on the block mean-square.
+const RMS_TAU: f32 = 0.15;
+
+/// Steps the insert's stored RMS square one block toward zero mean-square — what a silent
+/// block feeds the envelope. Runs on the idle/skip paths, where the fader block (and with it
+/// the usual update) is skipped, so a finished sound decays instead of holding its level.
+fn rms_toward_silence(shared: &Shared, k: usize, n: usize, sr: f32) {
+    if k >= MAX_INSERTS {
+        return;
+    }
+    let bt = n as f32 / sr.max(1.0);
+    let a = bt / (RMS_TAU + bt);
+    for q in [&shared.rms_sq[k].0, &shared.rms_sq[k].1] {
+        let s = fget(q);
+        q.store((s * (1.0 - a)).to_bits(), Relaxed);
+    }
+}
+/// Fraction the stored mean-square keeps per 60 Hz telemetry frame while nothing plays.
+const RMS_IDLE_DECAY: f32 = 0.8;
 
 // ------------------------------------------------------------------ shared state
 
@@ -45,6 +64,10 @@ pub struct Shared {
     pat_gen: AtomicU64,
     /// Per insert *index*: (L, R) peak since last read.
     meters: Vec<(AtomicU32, AtomicU32)>,
+    /// Per insert *index*: (L, R) smoothed mean-square (RMS²). A one-pole on the block
+    /// mean-square, written by the audio callback and faded toward silence on read while
+    /// nothing plays, so a stopped strip does not freeze at its last level.
+    rms_sq: Vec<(AtomicU32, AtomicU32)>,
     gr: Vec<AtomicU32>,
     fx_meters: Vec<[AtomicU32; METERS]>,
     pub sample_rate: AtomicU32,
@@ -101,6 +124,7 @@ impl Shared {
             pat_beat: AtomicU64::new((-1f64).to_bits()),
             pat_gen: AtomicU64::new(0),
             meters: (0..MAX_INSERTS).map(|_| (AtomicU32::new(0), AtomicU32::new(0))).collect(),
+            rms_sq: (0..MAX_INSERTS).map(|_| (AtomicU32::new(0), AtomicU32::new(0))).collect(),
             gr: (0..WATCH_SLOTS).map(|_| AtomicU32::new(0)).collect(),
             fx_meters: (0..WATCH_SLOTS).map(|_| std::array::from_fn(|_| AtomicU32::new(0))).collect(),
             sample_rate: AtomicU32::new(48000),
@@ -131,6 +155,22 @@ impl Shared {
     pub fn take_meter(&self, idx: usize) -> (f32, f32) {
         let (l, r) = &self.meters[idx];
         (f32::from_bits(l.swap(0, Relaxed)), f32::from_bits(r.swap(0, Relaxed)))
+    }
+    /// The insert's smoothed RMS (L, R): a one-pole mean-square envelope. While `playing`
+    /// is false nothing feeds it, so each read fades it toward silence (a stopped strip's
+    /// true RMS is zero, not whatever last played).
+    pub fn take_rms(&self, idx: usize, playing: bool) -> (f32, f32) {
+        let (l, r) = &self.rms_sq[idx];
+        let mut sl = f32::from_bits(l.load(Relaxed));
+        let mut sr = f32::from_bits(r.load(Relaxed));
+        if !playing {
+            // ×0.8 per 60 Hz frame: inaudible (~-35 dB) after about half a second
+            sl *= RMS_IDLE_DECAY;
+            sr *= RMS_IDLE_DECAY;
+            l.store(sl.to_bits(), Relaxed);
+            r.store(sr.to_bits(), Relaxed);
+        }
+        (sl.sqrt(), sr.sqrt())
     }
     pub fn take_in_level(&self) -> f32 {
         f32::from_bits(self.in_level.swap(0, Relaxed))
@@ -2688,6 +2728,7 @@ fn process_insert(
     ins.idle = gate == Gate::Idle;
     if ins.idle {
         // no signal in, nothing left in the effects or the delay line: nothing out
+        rms_toward_silence(shared, k, n, ctx.sample_rate);
         ins.g_cur = if ins.on { ins.gain } else { 0.0 };
         return;
     }
@@ -2715,19 +2756,39 @@ fn process_insert(
         let g0 = ins.g_cur;
         let step = (target - g0) / n as f32;
         let (mut pl, mut pr) = (0f32, 0f32);
+        let (mut sql, mut sqr) = (0f32, 0f32);
         for i in 0..n {
             let gg = g0 + step * (i + 1) as f32;
-            ins.l[i] *= gg * gl;
-            ins.r[i] *= gg * gr;
-            pl = pl.max(ins.l[i].abs());
-            pr = pr.max(ins.r[i].abs());
+            let (l, r) = (ins.l[i] * (gg * gl), ins.r[i] * (gg * gr));
+            ins.l[i] = l;
+            ins.r[i] = r;
+            pl = pl.max(l.abs());
+            pr = pr.max(r.abs());
+            sql += l * l;
+            sqr += r * r;
         }
         if k < MAX_INSERTS {
             fmax(&shared.meters[k].0, pl);
             fmax(&shared.meters[k].1, pr);
+            // RMS ballistics: a one-pole on the block mean-square (bilinear coefficient,
+            // allocation-free like the peak above)
+            let a = {
+                let bt = n as f32 / ctx.sample_rate.max(1.0);
+                bt / (RMS_TAU + bt)
+            };
+            let (ql, qr) = (&shared.rms_sq[k].0, &shared.rms_sq[k].1);
+            let sl = fget(ql);
+            ql.store((sl + a * (sql / n as f32 - sl)).to_bits(), Relaxed);
+            let sr = fget(qr);
+            qr.store((sr + a * (sqr / n as f32 - sr)).to_bits(), Relaxed);
         }
     }
     ins.g_cur = target;
+    if gate == Gate::Skip {
+        // parked and silent: the fader block above only runs on Gate::Run, so the envelope
+        // is advanced here instead — a finished sound decays during playback too
+        rms_toward_silence(shared, k, n, ctx.sample_rate);
+    }
     if ins.want_post {
         ins.post_l[..n].copy_from_slice(&ins.l[..n]);
         ins.post_r[..n].copy_from_slice(&ins.r[..n]);

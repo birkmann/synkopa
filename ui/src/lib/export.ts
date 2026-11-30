@@ -152,13 +152,17 @@ export function uniqueFileStems(names: string[]): string[] {
   });
 }
 
-/** What a file of the chosen format is: WAV at a bit depth (32 = float) or MP3 at a bitrate. */
-export type ExportEncoding = { format: 'wav'; bits: 16 | 24 | 32 } | { format: 'mp3'; kbps: number };
+/** What a file of the chosen format is: WAV at a bit depth (32 = float), FLAC at 16/24-bit PCM,
+ *  or MP3 at a bitrate. */
+export type ExportEncoding = { format: 'wav'; bits: 16 | 24 | 32 } | { format: 'flac'; bits: 16 | 24 } | { format: 'mp3'; kbps: number };
 
-/** Approximate size of one stereo file `seconds` long: WAV is exact up to its header; MP3 is CBR. */
+/** Approximate size of one stereo file `seconds` long: WAV is exact up to its header; MP3 is CBR;
+ *  FLAC varies with the music — estimated at ~60% of raw PCM, the rough middle of real-music
+ *  FLAC ratios (dense mixes compress less, quiet ones more). */
 export function exportBytes(seconds: number, rate: number, enc: ExportEncoding): number {
   const s = Math.max(0, seconds);
   if (enc.format === 'mp3') return Math.round(s * enc.kbps * 1000 / 8);
+  if (enc.format === 'flac') return Math.round(Math.round(s * rate) * 2 * (enc.bits / 8) * 0.6);
   return 44 + Math.round(s * rate) * 2 * (enc.bits / 8);
 }
 

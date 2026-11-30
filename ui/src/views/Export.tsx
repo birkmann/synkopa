@@ -1,5 +1,5 @@
-// Export: what to render (mix or stems, song or loop, tail) next to the file format (WAV 16/24/32
-// or MP3, sample rate), with a one-line summary of what will be written and its size. While it
+// Export: what to render (mix or stems, song or loop, tail) next to the file format (WAV 16/24/32,
+// FLAC 16/24 or MP3, sample rate), with a one-line summary of what will be written and its size. While it
 // renders, the dialog shows the engine's progress: the file in progress, a live peak waveform,
 // the song position, elapsed and remaining time, render speed and the peak level.
 import { For, Show } from 'solid-js';
@@ -28,9 +28,15 @@ const BITS = [16, 24, 32] as const;
 const FKEY = 'wave.export.fmt';
 
 type Saved = {
-  mp3?: boolean; stemsMp3?: boolean; kb?: number; stems?: boolean; master?: boolean;
-  wavBits?: number; dither?: boolean; dither16?: boolean; rate?: number; tail?: number;
+  /** The chosen file format ('wav' | 'flac' | 'mp3'); `mp3`/`stemsMp3` are the pre-FLAC booleans. */
+  fmt?: string; stemsFmt?: string; mp3?: boolean; stemsMp3?: boolean;
+  kb?: number; stems?: boolean; master?: boolean;
+  wavBits?: number; flacBits?: number; dither?: boolean; dither16?: boolean; rate?: number; tail?: number;
 };
+
+type Fmt = 'wav' | 'flac' | 'mp3';
+const savedFmt = (s: Saved, key: 'fmt' | 'stemsFmt', legacy: 'mp3' | 'stemsMp3'): Fmt =>
+  s[key] === 'mp3' ? 'mp3' : s[key] === 'flac' ? 'flac' : s[legacy] === true ? 'mp3' : 'wav';
 
 export function Export() {
   return <Show when={U.exportOpen}><DialogBoundary name={t('a.ex.title')} close={() => void cancelExportOrClose()}><ExportDialog /></DialogBoundary></Show>;
@@ -52,33 +58,40 @@ function ExportDialog() {
   const songEmpty = () => rangeKind() !== 'pattern' && !S.project.clips.length;
   const [tailI, setTailI] = createSignal<0 | 1 | 2 | 3>(([0, 1, 2, 3] as const).find(i => i === saved.tail) ?? 1); // 2 s
   const [rateI, setRateI] = createSignal(Math.max(0, RATES.indexOf((saved.rate ?? 48000) as 48000)));
-  const [mixMp3, setMixMp3] = createSignal(!!saved.mp3);
-  const [stemsMp3, setStemsMp3] = createSignal(!!saved.stemsMp3);
+  const [mixFmt, setMixFmt] = createSignal<Fmt>(savedFmt(saved, 'fmt', 'mp3'));
+  const [stemsFmt, setStemsFmt] = createSignal<Fmt>(savedFmt(saved, 'stemsFmt', 'stemsMp3'));
   const [kbI, setKbI] = createSignal(Math.max(0, KBPS.indexOf((saved.kb ?? 320) as 320)));
   const [stems, setStems] = createSignal(!!saved.stems);
   const [master, setMaster] = createSignal(saved.master !== false);
   const [wavBits, setWavBits] = createSignal<16 | 24 | 32>(BITS.find(b => b === saved.wavBits) ?? 32);
+  const [flacBits, setFlacBits] = createSignal<16 | 24>((saved.flacBits === 16 ? 16 : 24));
   // 16-bit is dithered unless turned off (truncation distortion is audible there); 24-bit keeps its own choice
   const [dither24, setDither24] = createSignal(saved.dither === true);
   const [dither16, setDither16] = createSignal(saved.dither16 !== false);
-  const dither = () => wavBits() === 16 ? dither16() : wavBits() === 24 && dither24();
-  const setDither = (v: boolean) => (wavBits() === 16 ? setDither16 : setDither24)(v);
+  const bits = () => fmt() === 'flac' ? flacBits() : wavBits();
+  const dither = () => bits() === 16 ? dither16() : bits() === 24 && dither24();
+  const setDither = (v: boolean) => (bits() === 16 ? setDither16 : setDither24)(v);
   const remember = () => {
     try {
       localStorage.setItem(FKEY, JSON.stringify({
-        mp3: mixMp3(), stemsMp3: stemsMp3(), kb: KBPS[kbI()], stems: stems(), master: master(),
-        wavBits: wavBits(), dither: dither24(), dither16: dither16(), rate: RATES[rateI()], tail: tailI(),
+        fmt: mixFmt(), stemsFmt: stemsFmt(), kb: KBPS[kbI()], stems: stems(), master: master(),
+        wavBits: wavBits(), flacBits: flacBits(), dither: dither24(), dither16: dither16(),
+        rate: RATES[rateI()], tail: tailI(),
       } satisfies Saved));
     } catch { /* ignore */ }
   };
-  const mp3 = () => stems() ? stemsMp3() : mixMp3();
-  const setMp3 = (value: boolean) => { (stems() ? setStemsMp3 : setMixMp3)(value); remember(); };
-  const wav = () => !mp3();
+  const fmt = () => stems() ? stemsFmt() : mixFmt();
+  const setFmt = (value: Fmt) => { (stems() ? setStemsFmt : setMixFmt)(value); remember(); };
+  const mp3 = () => fmt() === 'mp3';
+  const wav = () => fmt() === 'wav';
+  const flac = () => fmt() === 'flac';
   const canWrap = () => wav() && useLoop();
   const tailChoice = () => tailI() === WRAP && !canWrap() ? 1 : tailI();
   const tailSeconds = () => TAILS[tailChoice()];
-  const enc = (): ExportEncoding => mp3() ? { format: 'mp3', kbps: KBPS[kbI()] } : { format: 'wav', bits: wavBits() };
-  const encText = () => mp3() ? `MP3 ${KBPS[kbI()]} kbps` : depthText(wavBits()) + (dither() ? ' + dither' : '');
+  const enc = (): ExportEncoding =>
+    mp3() ? { format: 'mp3', kbps: KBPS[kbI()] } : flac() ? { format: 'flac', bits: flacBits() } : { format: 'wav', bits: wavBits() };
+  const encText = () =>
+    mp3() ? `MP3 ${KBPS[kbI()]} kbps` : flac() ? `FLAC ${flacBits()}-bit` + (dither() ? ' + dither' : '') : depthText(wavBits()) + (dither() ? ' + dither' : '');
 
   const stemNames = () => {
     const id = patId(), p = id != null ? patternProject(S.project, id) : S.project;
@@ -90,7 +103,7 @@ function ExportDialog() {
   // map would apply to pattern-local beats
   const seconds = () => exportSeconds(range().from, range().to, S.project.bpm, tailSeconds(), patId() != null ? undefined : S.project.tempoPoints);
   const bytes = () => exportBytes(seconds(), RATES[rateI()], enc()) * (stems() ? nFiles() : 1);
-  const songName = () => (S.path ? baseName(S.path).replace(/\.(synkopa|wave)$/i, '') : 'Song') + '.' + (mp3() ? 'mp3' : 'wav');
+  const songName = () => (S.path ? baseName(S.path).replace(/\.(synkopa|wave)$/i, '') : 'Song') + '.' + (mp3() ? 'mp3' : flac() ? 'flac' : 'wav');
 
   // ---- progress
   const [busy, setBusy] = createSignal(false);
@@ -134,7 +147,7 @@ function ExportDialog() {
     const p = prog();
     if (!p) return stems() ? t('a.ex.waitFolder') : t('a.ex.waitPick');
     if (p.stage === 'prepare') return t('a.ex.sPrepare');
-    if (p.stage === 'write') return t('a.ex.sWrite', { fmt: mp3() ? 'MP3' : 'WAV' });
+    if (p.stage === 'write') return t('a.ex.sWrite', { fmt: mp3() ? 'MP3' : flac() ? 'FLAC' : 'WAV' });
     return stems() ? t('a.ex.pStem', { i: Math.min(p.done + 1, p.total), n: p.total, name: p.name }) : t('a.ex.pMix', { name: p.name || songName() });
   };
 
@@ -147,6 +160,8 @@ function ExportDialog() {
       const common = { useLoop: useLoop(), pattern: patId(), tail: tailSeconds(), sampleRate: RATES[rateI()] };
       const options: ExportAudioOptions = mp3()
         ? { ...common, format: 'mp3', mp3Kbps: KBPS[kbI()] }
+        : flac()
+        ? { ...common, format: 'flac', wavBits: flacBits(), dither: dither() }
         : { ...common, format: 'wav', wavBits: wavBits(), dither: dither(), wrapTail: tailChoice() === WRAP };
       if (stems()) {
         const r = await be().exportStems({ ...options, includeMaster: master() });
@@ -269,21 +284,23 @@ function ExportDialog() {
               <h4>{t('a.ex.fileFormat')}</h4>
               <div class="form">
                 <label>{t('a.ex.format')}</label>
-                <Segmented options={['WAV', 'MP3']} value={() => (mp3() ? 1 : 0)} pick={i => setMp3(i === 1)} title={t('a.ex.formatTip')} />
-                <Show when={wav()} fallback={<>
-                  <label>{t('a.ex.mp3q')}</label>
-                  <Segmented options={KBPS.map(k => String(k))} value={() => kbI()} pick={i => { setKbI(i); remember(); }} title={t('a.ex.mp3qTip')} />
-                </>}>
+                <Segmented options={['WAV', 'FLAC', 'MP3']} value={() => (mp3() ? 2 : flac() ? 1 : 0)}
+                  pick={i => setFmt(i === 2 ? 'mp3' : i === 1 ? 'flac' : 'wav')} title={t('a.ex.formatTip')} />
+                <Show when={mp3()} fallback={<>
                   <label>{t('a.ex.bitDepth')}</label>
-                  <Segmented options={['16', '24', '32 float']} value={() => BITS.indexOf(wavBits())}
-                    pick={i => { setWavBits(BITS[i]); remember(); }} title={t('a.ex.bitsTip')} />
-                  <Show when={wavBits() !== 32}>
+                  <Segmented options={flac() ? ['16', '24'] : ['16', '24', '32 float']}
+                    value={() => (flac() ? [16, 24].indexOf(flacBits()) : BITS.indexOf(wavBits()))}
+                    pick={i => { if (flac()) setFlacBits(([16, 24] as const)[i]); else setWavBits(BITS[i]); remember(); }} title={t('a.ex.bitsTip')} />
+                  <Show when={flac() || wavBits() !== 32}>
                     <label>{t('a.ex.dither')}</label>
                     <label class="row exchk" title={t('a.ex.ditherTip')}>
                       <input type="checkbox" checked={dither()} onChange={e => { setDither(e.currentTarget.checked); remember(); }} />
                       {t('a.ex.ditherLabel')}
                     </label>
                   </Show>
+                </>}>
+                  <label>{t('a.ex.mp3q')}</label>
+                  <Segmented options={KBPS.map(k => String(k))} value={() => kbI()} pick={i => { setKbI(i); remember(); }} title={t('a.ex.mp3qTip')} />
                 </Show>
                 <label>{t('a.ex.rate')}</label>
                 <Segmented options={['48 kHz', '44.1 kHz']} value={() => rateI()} pick={i => { setRateI(i as 0 | 1); remember(); }} title={t('a.ex.rateTip')} />

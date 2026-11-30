@@ -7,7 +7,7 @@ import type { BeatRange } from '../lib/patLoop';
 import type {
   PreviewWave,
   AudioConfig, AudioDevices, AudioHost, AudioStatus, LatencyReport, Catalog, CliStatus, ExportAudioOptions, ExportProgress, ExportResult, ExportStemsOptions, ExportStemsResult, F0ModelStatus, FxChainLoadResult, FxChainPreset, Id, ImportResult, MidiExportResult, MidiImportArgs, MidiImportResult, MidiInfo, Relinked, RelinkSearch,
-  KeysStatus, LibraryFiles, LibraryList, LibraryProgress, Melody, MelodyChannel, MidiDevice, MidiNoteEvent, MidiStatus, ModelProgress, AppInfo, UpdateInfo, UpdateProgress, MusicAnalysis, AutoVocalPlan, AutoVocalResult, AutoVocalStyle, MasterListenResult, Op, OpenResult, PitchAnalysis, RecentDraft, RecentProject, PitchTarget, RecoveredProject, RefTune, SaveResult, StateDto, TransportDto, PluginScan, PluginParam, PluginCrashSuspect,
+  KeysStatus, LibraryFiles, LibraryList, LibraryProgress, Melody, MelodyChannel, MidiDevice, MidiNoteEvent, MidiStatus, ModelProgress, AppInfo, UpdateInfo, UpdateProgress, MusicAnalysis, AutoVocalPlan, AutoVocalResult, AutoVocalStyle, MasterListenResult, Op, OpenResult, PitchAnalysis, ProjectTemplate, RecentDraft, RecentProject, PitchTarget, RecoveredProject, RefTune, SaveResult, StateDto, TransportDto, PluginScan, PluginParam, PluginCrashSuspect,
   AudioToMidiArgs, AudioToMidiResult, ExtractStemsResult, StemId, StemModelStatus, StemsProgress, ChordAnalysis, ChordDetail, ChordModelStatus, ChordsToPatternResult,
 } from './types';
 
@@ -237,6 +237,9 @@ export interface Backend {
   /** File → Open recent: projects opened or saved lately, newest first (at most 10). */
   draftList(): Promise<RecentDraft[]>;
   draftKeep(): Promise<void>;
+  templateList(): Promise<ProjectTemplate[]>;
+  templateSave(name: string): Promise<void>;
+  templateOpen(name: string, ifRevision?: number): Promise<StateDto>;
   recentProjects(): Promise<RecentProject[]>;
   /** Takes `path` off the recent list; without a path, clears it. */
   recentForget(path?: string): Promise<void>;
@@ -539,6 +542,9 @@ export function tauriBackend(): Backend {
     projectOpen: (path, ifRevision, draftId) => invoke('project_open', { path: path ?? null, ifRevision, draftId }),
     draftList: () => invoke('draft_list'),
     draftKeep: () => invoke('draft_keep'),
+    templateList: () => invoke('template_list'),
+    templateSave: name => invoke('template_save', { name }),
+    templateOpen: (name, ifRevision) => invoke('template_open', { name, ifRevision: ifRevision ?? null }),
     takeProjectOpenRequests: () => invoke('take_project_open_requests'),
     recentProjects: () => invoke('recent_projects'),
     recentForget: path => invoke('recent_forget', { path: path ?? null }),

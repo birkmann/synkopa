@@ -754,7 +754,8 @@ export interface LibFile { name: string; path: string; group: string; root?: num
 export interface LibraryFiles { files: LibFile[]; truncated: boolean }
 export interface LibraryProgress { id: string; done: number; total: number; error?: string }
 
-/** `wavBits`: 16 or 24 = signed PCM, 32 = float (default); `dither` (TPDF, ±1 LSB) only for PCM. */
+/** `wavBits`: 16 or 24 = signed PCM, 32 = float (default); `dither` (TPDF, ±1 LSB) only for PCM.
+ *  The same `wavBits`/`dither` fields drive FLAC (16/24 only, default 24; no wrap tail). */
 export interface WavExportOptions { wavBits?: 16 | 24 | 32; dither?: boolean; wrapTail?: boolean }
 export interface ExportRangeOptions {
   useLoop: boolean; tail: number; sampleRate: number;
@@ -763,6 +764,7 @@ export interface ExportRangeOptions {
 }
 export type ExportAudioOptions = ExportRangeOptions & (
   | ({ format?: 'wav' } & WavExportOptions)
+  | ({ format: 'flac' } & WavExportOptions)
   | { format: 'mp3'; mp3Kbps?: number }
 );
 export type ExportStemsOptions = ExportAudioOptions & { includeMaster: boolean };
@@ -798,7 +800,7 @@ export interface ExportProgress {
  *  `skipped`: inserts that looked busy but rendered silent, so got no file. */
 export type ExportStemsResult =
   | { cancelled: true }
-  | { cancelled?: false; dir: string; fromBeat: number; toBeat: number; tail: number; format: 'wav' | 'mp3'; files: StemFile[]; skipped: string[] };
+  | { cancelled?: false; dir: string; fromBeat: number; toBeat: number; tail: number; format: 'wav' | 'flac' | 'mp3'; files: StemFile[]; skipped: string[] };
 
 /** Result of `projectOpen`; `{ cancelled: true }` when the file dialog was dismissed. */
 export type OpenResult =
@@ -808,6 +810,8 @@ export type OpenResult =
 export type SaveResult = { cancelled: true } | { cancelled?: false; path: string };
 /** File → Open recent: a project opened or saved lately; `exists` false = moved or deleted since. */
 export interface RecentDraft { id: string; savedMs: number; details: { bpm: number; tracks: number } | null }
+/** A user template (`File → New from template`): a named snapshot of a whole project. */
+export interface ProjectTemplate { name: string; savedMs: number; bpm: number | null; tracks: number | null }
 export interface RecentProject { path: string; name: string; dir: string; exists: boolean }
 /** An unsaved project a Synkopa that crashed or was killed left behind (`recovery_list`). */
 /** `project`: the file the unsaved changes belong to (absent: a project that was never saved). */

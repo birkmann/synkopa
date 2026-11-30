@@ -507,3 +507,57 @@ describe('chords in the mock (app/src/chords_actions.rs)', () => {
     await expect(be.chordsToPattern({ clipId, channel: 99999 })).rejects.toThrow(/no channel/);
   });
 });
+
+
+describe('project templates in the mock', () => {
+  it('saves under a name, lists sorted, reopens as an unnamed project and replaces by name', async () => {
+    const be = new MockBackend();
+    await be.applyOps([{ op: 'setBpm', bpm: 96 }]);
+    await be.templateSave('My Beat');
+    await be.applyOps([{ op: 'setBpm', bpm: 140 }]);
+    await be.templateSave('my beat'); // any casing replaces, it never duplicates
+    const rows = await be.templateList();
+    expect(rows.map(r => r.name)).toEqual(['My Beat']); // the first name wins; only the content is replaced
+    expect(rows[0].bpm).toBe(140);
+    // a fresh open becomes an unnamed project with the template's content
+    await be.templateOpen('My Beat');
+    const st = await be.getState();
+    expect(st.project.bpm).toBe(140);
+    expect(st.path).toBeNull();
+    expect(st.dirty).toBe(true);
+    await expect(be.templateOpen('Missing')).rejects.toThrow(/no template/);
+    await expect(be.templateSave('   ')).rejects.toThrow(/empty/);
+    await expect(be.templateSave('///:?')).rejects.toThrow(/empty/);
+  });
+});
+
+
+describe('export and template guards in the mock', () => {
+  const opts = { useLoop: false, tail: 2, sampleRate: 48000 };
+  it('treats an omitted format as WAV, and rejects 32-bit FLAC and stale revisions like the engine', async () => {
+    const be = new MockBackend();
+    // a WAV request may omit `format` (the type allows it): wrap tail works, nothing throws
+    const wav = await be.exportAudio({ ...opts, wrapTail: true });
+    if (wav.cancelled) throw new Error('cancelled');
+    expect(wav.out.endsWith('.wav')).toBe(true);
+    // FLAC refuses 32-bit (the engine errors before writing anything)
+    await expect(be.exportAudio({ ...opts, format: 'flac', wavBits: 32 })).rejects.toThrow(/16 or 24/);
+    const flac = await be.exportAudio({ ...opts, format: 'flac', wavBits: 24 });
+    if (flac.cancelled) throw new Error('cancelled');
+    expect(flac.out.endsWith('.flac')).toBe(true);
+  });
+  it('refuses a template open whose revision the user has not approved, and emits the dirty state', async () => {
+    const be = new MockBackend();
+    await be.templateSave('Guarded');
+    await be.applyOps([{ op: 'setBpm', bpm: 150 }]); // an edit lands after the user approved
+    const st = await be.getState();
+    const approved = st.revision - 1;
+    await expect(be.templateOpen('Guarded', approved)).rejects.toThrow(/changed/);
+    // the approved revision opens, and the state event carries the unsaved project
+    let seen: { dirty: boolean } | null = null;
+    await be.on('state', s => { const dto = s as { dirty: boolean }; seen = { dirty: dto.dirty }; });
+    await be.templateOpen('Guarded', st.revision);
+    await new Promise(r => setTimeout(r, 0)); // emit delivers on the next macrotask
+    expect(seen!.dirty).toBe(true);
+  });
+});

@@ -724,7 +724,14 @@ pub fn stats(x: &[f32], sr: u32) -> Value {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportFormat {
     Wav(WavEncoding),
-    Mp3 { kbps: u32 },
+    /// Lossless FLAC: 16- or 24-bit PCM, the format distributors and streamers want.
+    Flac {
+        bits: u16,
+        dither: bool,
+    },
+    Mp3 {
+        kbps: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -856,13 +863,21 @@ impl<'a> Tracker<'a> {
 }
 
 impl ExportFormat {
-    /// `format`: "wav" (default) or "mp3"; `kbps`: 128/192/256/320 (default 320, mp3 only).
+    /// `format`: "wav" (default), "flac" or "mp3"; `kbps`: 128/192/256/320 (default 320,
+    /// mp3 only); `wav_bits`: 16/24/32 for WAV, 16/24 for FLAC (default 24, flac only).
     pub fn parse(format: Option<&str>, kbps: Option<u32>, wav_bits: Option<u32>, dither: bool) -> R<Self> {
         match format.map(str::to_ascii_lowercase).as_deref() {
             None | Some("wav") => Ok(Self::Wav(WavEncoding::parse(wav_bits, dither)?)),
+            Some("flac") => {
+                let bits = wav_bits.unwrap_or(24);
+                if bits != 16 && bits != 24 {
+                    return Err("FLAC bit depth must be 16 or 24".into());
+                }
+                Ok(Self::Flac { bits: bits as u16, dither })
+            }
             Some("mp3") => {
                 if wav_bits.is_some() || dither {
-                    return Err("WAV bit depth and dither apply only to WAV export".into());
+                    return Err("bit depth and dither do not apply to MP3 export".into());
                 }
                 let kbps = kbps.unwrap_or(320);
                 if ![128, 192, 256, 320].contains(&kbps) {
@@ -870,12 +885,12 @@ impl ExportFormat {
                 }
                 Ok(Self::Mp3 { kbps })
             }
-            Some(o) => Err(format!("format must be wav or mp3, not `{o}`")),
+            Some(o) => Err(format!("format must be wav, flac or mp3, not `{o}`")),
         }
     }
 
     pub fn check_wrap(self, wrap: bool) -> R<()> {
-        if wrap && matches!(self, Self::Mp3 { .. }) {
+        if wrap && !matches!(self, Self::Wav(_)) {
             return Err("wrap tail requires WAV export".into());
         }
         Ok(())
@@ -884,6 +899,7 @@ impl ExportFormat {
     fn write(self, out: &std::path::Path, audio: &[f32], rate: u32, title: Option<&str>) -> R<()> {
         match self {
             Self::Wav(encoding) => encoding.write(out, audio, rate),
+            Self::Flac { bits, dither } => wave_engine::sources::write_flac(out, audio, rate, bits, dither),
             Self::Mp3 { kbps } => wave_engine::sources::write_mp3(out, audio, rate, kbps, title),
         }
     }
@@ -891,6 +907,7 @@ impl ExportFormat {
     pub fn extension(self) -> &'static str {
         match self {
             Self::Wav(_) => "wav",
+            Self::Flac { .. } => "flac",
             Self::Mp3 { .. } => "mp3",
         }
     }
@@ -1155,7 +1172,10 @@ pub fn render(app: &dyn Host, a: &Value) -> R<Value> {
         .transpose()?;
     let dither = arg(a, "dither").and_then(Value::as_bool).unwrap_or(false);
     let stems = arg(a, "stems").and_then(Value::as_bool).unwrap_or(false);
-    let by_ext = (!stems && out.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("mp3"))).then_some("mp3");
+    let by_ext = (!stems)
+        .then(|| out.extension().and_then(|e| e.to_str()))
+        .flatten()
+        .and_then(|ext| ["mp3", "flac"].into_iter().find(|f| ext.eq_ignore_ascii_case(f)));
     let fmt = ExportFormat::parse(
         arg(a, "format").and_then(Value::as_str).or(by_ext),
         opt_f64(a, "mp3Kbps").map(|k| k as u32),
@@ -1169,9 +1189,12 @@ pub fn render(app: &dyn Host, a: &Value) -> R<Value> {
     }
     if stems {
         if !out.is_dir()
-            && out.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("wav") || e.eq_ignore_ascii_case("mp3"))
+            && out
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| ["wav", "mp3", "flac"].into_iter().any(|f| e.eq_ignore_ascii_case(f)))
         {
-            return Err("with stems, `out` is a folder for the files, not a .wav/.mp3 file".into());
+            return Err("with stems, `out` is a folder for the files, not a .wav/.mp3/.flac file".into());
         }
         let master = arg(a, "master").and_then(Value::as_bool).unwrap_or(true);
         // a stem export must not start while the piano is still loading (its stems would be silent)
@@ -2550,6 +2573,10 @@ mod tests {
         assert!(ExportFormat::parse(Some("wav"), None, Some(8), false).is_err());
         assert!(ExportFormat::parse(Some("mp3"), None, Some(24), false).is_err());
         assert!(ExportFormat::parse(Some("mp3"), None, None, true).is_err());
+        assert_eq!(ExportFormat::parse(Some("flac"), None, None, false).unwrap(), ExportFormat::Flac { bits: 24, dither: false });
+        assert_eq!(ExportFormat::parse(Some("flac"), None, Some(16), true).unwrap(), ExportFormat::Flac { bits: 16, dither: true });
+        assert_eq!(ExportFormat::parse(Some("flac"), None, Some(24), true).unwrap().extension(), "flac");
+        assert!(ExportFormat::parse(Some("flac"), None, Some(32), false).is_err());
     }
 
     #[test]

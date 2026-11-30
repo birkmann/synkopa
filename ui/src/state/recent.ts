@@ -2,13 +2,15 @@
 // settings, newest first). Refreshed at start and after every open or save.
 import { createSignal } from '../lib/reactive';
 import { be } from '../api/backend';
-import type { RecentDraft, RecentProject } from '../api/types';
+import type { ProjectTemplate, RecentDraft, RecentProject } from '../api/types';
 
 const [recent, setRecent] = createSignal<RecentProject[]>([]);
 const [drafts, setDrafts] = createSignal<RecentDraft[]>([]);
-export { recent, drafts };
+const [templates, setTemplates] = createSignal<ProjectTemplate[]>([]);
+export { recent, drafts, templates };
 
 export async function refreshRecent() {
+  try { setTemplates(await be().templateList()); } catch { /* keep the last list */ }
   try { setDrafts(await be().draftList()); } catch { /* keep the last list */ }
   try { setRecent(await be().recentProjects()); } catch { /* the list is a convenience: keep the last one shown */ }
 }

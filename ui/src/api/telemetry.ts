@@ -2,7 +2,7 @@
 //
 //   u32 magic 'WAVT' · u32 seq · f64 beat · u8 flags · u8 pad · u16 pad
 //   f32 inLevel · f32 previewPos · f32 cpu
-//   u32 nIns × {u32 insertId, f32 peakL, f32 peakR}
+//   u32 nIns × {u32 insertId, f32 peakL, f32 peakR, f32 rmsL, f32 rmsR}
 //   u32 nFx  × {u32 fxId, f32 inPeak, f32 outPeak, f32 grDb, f32 meters[32], f32 specIn[128], f32 specOut[128], f32 scopeIn[256], f32 scopeOut[256],
 //               u32 nXy, f32 xy[2*nXy] (interleaved L, R of the newest output samples; Stereo and Analyzer only)}
 //   u32 rec (0 | 1 + {u32 track, f64 clipStart, f32 seconds, u32 peakOffset, u32 nPeaks, f32 peaks[2*nPeaks]})
@@ -51,7 +51,8 @@ export interface Frame {
   underruns: number;
   /** Mix assistant collisions, worst first. A new array only when they changed (compare by identity). */
   collisions: Collision[];
-  ins: Map<number, { l: number; r: number }>;
+  /** Per insert: peak L/R since the last frame, and the smoothed RMS L/R (engine-side ballistics). */
+  ins: Map<number, { l: number; r: number; rl: number; rr: number }>;
   /** fx present in *this* frame (analysis frames only). */
   fxIds: number[];
   rec: RecFrame | null;
@@ -88,10 +89,12 @@ export class TelemetryDecoder {
       for (let i = 0; i < nIns; i++) {
         const id = v.getUint32(o, true);
         let e = f.ins.get(id);
-        if (!e) { e = { l: 0, r: 0 }; f.ins.set(id, e); }
+        if (!e) { e = { l: 0, r: 0, rl: 0, rr: 0 }; f.ins.set(id, e); }
         e.l = v.getFloat32(o + 4, true);
         e.r = v.getFloat32(o + 8, true);
-        o += 12;
+        e.rl = v.getFloat32(o + 12, true);
+        e.rr = v.getFloat32(o + 16, true);
+        o += 20;
       }
       const nFx = v.getUint32(o, true); o += 4;
       f.fxIds.length = 0;
@@ -191,7 +194,7 @@ export interface EncFrame {
   patBeat?: number;
   underruns?: number;
   collisions?: Collision[];
-  ins: { id: number; l: number; r: number }[];
+  ins: { id: number; l: number; r: number; rl?: number; rr?: number }[];
   fx: EncFx[];
   rec: null | { track: number; clipStart: number; seconds: number; peakOffset: number; peaks: ArrayLike<number> };
 }
@@ -200,7 +203,7 @@ export function encodeFrame(f: EncFrame): ArrayBuffer {
   const recBytes = f.rec ? 24 + f.rec.peaks.length * 4 : 0;
   const xyBytes = f.fx.reduce((a, e) => a + (e.xy?.length ?? 0) * 4, 0);
   const nCol = f.collisions?.length ?? 0;
-  const size = 36 + f.ins.length * 12 + 4 + f.fx.length * FX_BYTES + xyBytes + 4 + recBytes + 8 + 4 + 4 + nCol * 28;
+  const size = 36 + f.ins.length * 20 + 4 + f.fx.length * FX_BYTES + xyBytes + 4 + recBytes + 8 + 4 + 4 + nCol * 28;
   const buf = new ArrayBuffer(size);
   const v = new DataView(buf);
   v.setUint32(0, MAGIC, true);
@@ -212,7 +215,11 @@ export function encodeFrame(f: EncFrame): ArrayBuffer {
   v.setFloat32(28, f.cpu, true);
   let o = 32;
   v.setUint32(o, f.ins.length, true); o += 4;
-  for (const e of f.ins) { v.setUint32(o, e.id, true); v.setFloat32(o + 4, e.l, true); v.setFloat32(o + 8, e.r, true); o += 12; }
+  for (const e of f.ins) {
+    v.setUint32(o, e.id, true); v.setFloat32(o + 4, e.l, true); v.setFloat32(o + 8, e.r, true);
+    v.setFloat32(o + 12, e.rl ?? 0, true); v.setFloat32(o + 16, e.rr ?? 0, true);
+    o += 20;
+  }
   v.setUint32(o, f.fx.length, true); o += 4;
   const w = (a: ArrayLike<number>, n: number) => { for (let i = 0; i < n; i++) v.setFloat32(o + i * 4, a[i] ?? 0, true); o += n * 4; };
   for (const e of f.fx) {

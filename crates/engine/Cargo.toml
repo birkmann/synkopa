@@ -12,6 +12,7 @@ wave-stretch.workspace = true
 rtrb.workspace = true
 realfft.workspace = true
 hound.workspace = true
+flacenc.workspace = true
 serde.workspace = true
 # Preserve the exact f64 beat positions and lengths when reopening a project.
 serde_json = { workspace = true, features = ["float_roundtrip"] }

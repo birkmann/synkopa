@@ -34,6 +34,7 @@ mod settings;
 mod stems_actions;
 #[cfg(test)]
 mod stems_actions_tests;
+mod templates;
 #[cfg(test)]
 mod ui_prefixes_tests;
 mod updater;
@@ -79,6 +80,7 @@ pub struct App {
     /// Crash-recovery copy of a project that was never saved.
     pub recovery: recovery::Recovery,
     drafts: drafts::Drafts,
+    templates: templates::Templates,
     /// Startup progress: the UI's first state reply waits for the last project here.
     pub boot: Arc<boot::Boot>,
 }
@@ -1115,6 +1117,37 @@ async fn draft_keep(app: St<'_>) -> R<()> {
     tauri::async_runtime::spawn_blocking(move || a.drafts.keep(&a.engine)).await.map_err(es)?
 }
 
+#[tauri::command]
+async fn template_list(app: St<'_>) -> R<Vec<templates::Template>> {
+    let a = app.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || a.templates.list().map_err(es)).await.map_err(es)?
+}
+
+/// Keep the current project as the named template (an existing one of that name is replaced).
+#[tauri::command]
+async fn template_save(app: St<'_>, name: String) -> R<()> {
+    let a = app.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || a.templates.save(&a.engine, &name)).await.map_err(es)?
+}
+
+/// Open a template as a fresh unnamed project; replies like `project_new`. `if_revision` is
+/// the revision the user approved in the UI: an edit that landed meanwhile refuses the open,
+/// so the template cannot silently replace a project the user has not seen.
+#[tauri::command]
+async fn template_open(app: St<'_>, name: String, if_revision: Option<u64>) -> R<StateDto> {
+    let a = app.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        a.drafts.switch(&a.engine, None, || {
+            let revision = if_revision.unwrap_or_else(|| a.engine.revision());
+            a.templates.open(&a.engine, &name, revision).map(|_| ())
+        })
+    })
+    .await
+    .map_err(es)??;
+    app.recovery.clear();
+    Ok(app.engine.state())
+}
+
 /// Unsaved projects left behind by a Synkopa that crashed or was killed, newest first.
 #[tauri::command]
 async fn recovery_list(app: St<'_>) -> R<Vec<recovery::Orphan>> {
@@ -1195,7 +1228,14 @@ async fn export_audio(
     let picked = handle
         .dialog()
         .file()
-        .add_filter(if ext == "mp3" { "MP3 audio" } else { "WAV audio" }, &[ext])
+        .add_filter(
+            match ext {
+                "mp3" => "MP3 audio",
+                "flac" => "FLAC audio",
+                _ => "WAV audio",
+            },
+            &[ext],
+        )
         .set_file_name(&suggested)
         .blocking_save_file()
         .and_then(|p| p.into_path().ok());
@@ -1224,7 +1264,7 @@ async fn export_audio(
     }
 }
 
-/// Export one WAV or MP3 per mixer insert with sound, plus the optional master mix,
+/// Export one WAV, FLAC or MP3 per mixer insert with sound, plus the optional master mix,
 /// into a native folder selection. Emits `export-progress` as files render.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -1674,6 +1714,9 @@ pub fn run(project_arg: Option<&str>) {
             recovery_write,
             draft_list,
             draft_keep,
+            template_list,
+            template_save,
+            template_open,
             recovery_list,
             recovery_restore,
             recovery_discard,
@@ -1777,6 +1820,7 @@ fn start_app(tapp: &mut tauri::App, boot: Arc<boot::Boot>, reopen_last: bool) {
         updater: updater::State::default(),
         handle: std::sync::OnceLock::new(),
         drafts: drafts::Drafts::new(recovery::default_dir().join("Drafts")),
+        templates: templates::Templates::new(wave_engine::engine::scratch_dir().parent().unwrap().join("Templates")),
         recovery: recovery::Recovery::start(recovery::default_dir()),
         boot: boot.clone(),
     });
