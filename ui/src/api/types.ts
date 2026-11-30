@@ -147,7 +147,7 @@ export const KEYS_NOISE = { min: 0, max: 100, def: 100 } as const;
 /** A Keys channel's automatable knobs. */
 export type KeysParam = 'release' | 'dynamics' | 'attack' | 'tone' | 'width' | 'tune' | 'noise';
 export const KEYS_DEFAULT_INSTRUMENT = 'grand-piano';
-export type KeysCategory = 'piano' | 'electric' | 'strings' | 'guitar' | 'mallets';
+export type KeysCategory = 'piano' | 'electric' | 'strings' | 'guitar' | 'winds' | 'mallets';
 export type KeysPhase = 'idle' | 'missing' | 'loading' | 'ready' | 'error';
 /**
  * One instrument of the Keys catalog and where it stands: `installed` = its recordings are on

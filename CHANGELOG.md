@@ -8,6 +8,11 @@ shown in the app after an update and is published as the release notes (see
 
 ### Added
 
+- **Six new instruments in Synkopa Instruments.** **Flute** (sustain, vibrato and staccato; short
+  notes play staccato by themselves), **Kalimba**, **Marimba**, **Glockenspiel**, **Tubular Bells**
+  and an **FM Electric Piano**, the glassy digital piano of 80s ballads and R&B. All are free
+  recordings in the public domain; download each from its card in the instrument library, where
+  the flute sits under the new **Winds** filter.
 - **Bloom: turn recorded chords into something new.** A new effect with three stages: **Grains**
   (tiny pieces of the last 4 seconds, shifted, reversed and scattered), **Resonate** (tuned
   strings that ring along with your chords, in the song's key) and **Shimmer** (echoes that climb

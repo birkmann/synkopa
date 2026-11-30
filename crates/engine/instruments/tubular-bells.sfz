@@ -1,0 +1,31 @@
+// Synkopa Instruments: Tubular Bells.
+// Tubular Bells from the Versilian Community Sample Library by Versilian Studios, CC0-1.0.
+// https://github.com/sgossner/VCSL (c1ea7bcc3c)
+// Mapping by Synkopa.
+// Each note is levelled against its neighbours (scripts/keys-kits.mjs measures the recordings).
+
+<global> ampeg_release=1.6 amp_veltrack=70 global_volume=5.5
+<group> lovel=1 hivel=80
+<region> sample=TB_hit_C4_v2_1.wav lokey=55 hikey=61 pitch_keycenter=60 volume=6.0
+<region> sample=TB_hit_D4_v2_1.wav lokey=62 hikey=63 pitch_keycenter=62 volume=3.3
+<region> sample=TB_hit_E4_v2_1.wav lokey=64 hikey=64 pitch_keycenter=64 volume=-3.7
+<region> sample=TB_hit_F4_v2_2.wav lokey=65 hikey=66 pitch_keycenter=65 volume=-1.7
+<region> sample=TB_hit_G4_v2_1.wav lokey=67 hikey=68 pitch_keycenter=67 volume=-3.7
+<region> sample=TB_hit_A4_v2_1.wav lokey=69 hikey=70 pitch_keycenter=69 volume=-1.6
+<region> sample=TB_hit_B4_v2_1.wav lokey=71 hikey=71 pitch_keycenter=71 volume=0.6
+<region> sample=TB_hit_C5_v2_1.wav lokey=72 hikey=73 pitch_keycenter=72 volume=6.0
+<region> sample=TB_hit_D5_v2_2.wav lokey=74 hikey=75 pitch_keycenter=74 volume=-1.8
+<region> sample=TB_hit_E5_v2_1.wav lokey=76 hikey=76 pitch_keycenter=76
+<region> sample=TB_hit_F5_v2_2.wav lokey=77 hikey=82 pitch_keycenter=77 volume=1.1
+<group> lovel=81 hivel=127
+<region> sample=TB_hit_C4_v4_1.wav lokey=55 hikey=61 pitch_keycenter=60 volume=5.5
+<region> sample=TB_hit_D4_v4_2.wav lokey=62 hikey=63 pitch_keycenter=62
+<region> sample=TB_hit_E4_v4_1.wav lokey=64 hikey=64 pitch_keycenter=64 volume=0.8
+<region> sample=TB_hit_F4_v4_1.wav lokey=65 hikey=66 pitch_keycenter=65 volume=-3.7
+<region> sample=TB_hit_G4_v4_1.wav lokey=67 hikey=68 pitch_keycenter=67
+<region> sample=TB_hit_A4_v4_1.wav lokey=69 hikey=70 pitch_keycenter=69 volume=-0.5
+<region> sample=TB_hit_B4_v4_1.wav lokey=71 hikey=71 pitch_keycenter=71
+<region> sample=TB_hit_C5_v4_1.wav lokey=72 hikey=73 pitch_keycenter=72
+<region> sample=TB_hit_D5_v4_1.wav lokey=74 hikey=75 pitch_keycenter=74 volume=-4.9
+<region> sample=TB_hit_E5_v4_2.wav lokey=76 hikey=76 pitch_keycenter=76 volume=1.1
+<region> sample=TB_hit_F5_v4_1.wav lokey=77 hikey=82 pitch_keycenter=77 volume=1.8

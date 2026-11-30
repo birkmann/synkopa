@@ -89,6 +89,166 @@ async function wavDb(path, seconds) {
   return 10 * Math.log10(sum / (frames * fmt.ch) + 1e-12);
 }
 
+// The key each source's file names call C4 (found by measuring the recordings' pitch).
+// The glockenspiel, kalimba and marimba files are named an octave below what they sound; a
+// tubular bell is named by its strike tone (its strongest partials are an octave above it).
+const GLOCK_C4 = 72, TB_C4 = 60, KAL_C4 = 72, MAR_C4 = 72, FM_C4 = 60;
+
+const trees = {};
+/** Every file path of a source repository at its pinned commit: one GitHub API call, cached in
+ *  target/keys-kits/ (GITHUB_TOKEN, if set, is sent with it). */
+async function repoTree(src, label) {
+  if (trees[label]) return trees[label];
+  const cache = join(root, 'target', 'keys-kits', `${label}-tree-${src.commit.slice(0, 10)}.json`);
+  try { return (trees[label] = JSON.parse(await readFile(cache, 'utf8'))); } catch { /* not cached */ }
+  const headers = process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {};
+  const res = await fetch(`https://api.github.com/repos/${src.repo}/git/trees/${src.commit}?recursive=1`, { headers });
+  if (!res.ok) throw new Error(`${label} tree: HTTP ${res.status}`);
+  trees[label] = (await res.json()).tree.filter(t => t.type === 'blob').map(t => t.path);
+  await mkdir(dirname(cache), { recursive: true });
+  await writeFile(cache, JSON.stringify(trees[label]));
+  return trees[label];
+}
+
+/** Velocity bands for `n` recorded dynamics, soft to loud. */
+const BANDS = { 1: [[1, 127]], 2: [[1, 80], [81, 127]], 3: [[1, 50], [51, 95], [96, 127]], 4: [[1, 40], [41, 75], [76, 105], [106, 127]] };
+
+/** The regions of one folder of recordings: `parse(name)` gives a file's key, dynamic (a
+ *  number, soft to loud) and round robin, or null to leave the file out. Each recorded note
+ *  covers the keys halfway to its neighbours inside `lo..hi`; a dynamic missing at a note
+ *  borrows the nearest recorded one. Returns the kit's files and the `<group>`s. */
+function folderRegions({ tree, dir, parse, lo, hi, prefix = '' }) {
+  const parsed = tree
+    .filter(p => p.startsWith(dir + '/') && !p.slice(dir.length + 1).includes('/') && p.endsWith('.wav'))
+    .map(p => { const n = p.slice(dir.length + 1, -4); const r = parse(n); return r && { n, path: p, rr: 1, v: 0, ...r }; })
+    .filter(Boolean);
+  if (!parsed.length) throw new Error(`${dir}: no recordings`);
+  const dyns = [...new Set(parsed.map(p => p.v))].sort((a, b) => a - b);
+  const sp = spans(parsed.map(p => p.k), lo, hi).filter(r => r.lo <= hi && r.hi >= lo);
+  const files = [];
+  /** The groups; `fix` (from [`evened`]) adds each recording's own `volume` and `tune`. */
+  const text = (fix = new Map()) => {
+    let o = '';
+    dyns.forEach((d, i) => {
+      const [lv, hv] = BANDS[dyns.length][i];
+      o += `<group>${dyns.length > 1 ? ` lovel=${lv} hivel=${hv}` : ''}\n`;
+      for (const r of sp) {
+        const at = parsed.filter(p => p.k === r.root);
+        const near = [...new Set(at.map(p => p.v))].sort((a, b) => Math.abs(dyns.indexOf(a) - i) - Math.abs(dyns.indexOf(b) - i))[0];
+        const takes = at.filter(p => p.v === near).sort((a, b) => a.rr - b.rr);
+        takes.forEach((t, j) => {
+          const file = `${prefix}${t.n}.wav`;
+          if (!files.some(f => f.path === t.path)) files.push({ file, path: t.path, k: t.k, v: t.v });
+          const rr = takes.length > 1 ? ` seq_length=${takes.length} seq_position=${j + 1}` : '';
+          const f = fix.get(file);
+          const own = (f?.volume ? ` volume=${f.volume.toFixed(1)}` : '') + (f?.tune ? ` tune=${f.tune}` : '');
+          o += `<region> sample=${file} lokey=${Math.max(r.lo, lo)} hikey=${Math.min(r.hi, hi)} pitch_keycenter=${r.root}${rr}${own}\n`;
+        });
+      }
+    });
+    return o;
+  };
+  text();
+  return { files, text };
+}
+
+/** A WAV's samples, channels averaged. */
+async function readMono(path) {
+  const b = await readFile(path);
+  let p = 12, fmt, data;
+  while (p + 8 <= b.length) {
+    const id = b.toString('ascii', p, p + 4), size = b.readUInt32LE(p + 4);
+    if (id === 'fmt ') fmt = { tag: b.readUInt16LE(p + 8), ch: b.readUInt16LE(p + 10), sr: b.readUInt32LE(p + 12), bits: b.readUInt16LE(p + 22) };
+    if (id === 'data') { data = { at: p + 8, size: Math.min(size, b.length - p - 8) }; break; }
+    p += 8 + size + (size & 1);
+  }
+  if (!fmt || !data) throw new Error(`${path}: not a WAV`);
+  const bytes = fmt.bits / 8, frames = Math.floor(data.size / bytes / fmt.ch);
+  const x = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) {
+    let s = 0;
+    for (let c = 0; c < fmt.ch; c++) {
+      const o = data.at + (i * fmt.ch + c) * bytes;
+      s += fmt.tag === 3 ? b.readFloatLE(o) : bytes === 3 ? b.readIntLE(o, 3) / 8388608 : b.readInt16LE(o) / 32768;
+    }
+    x[i] = s / fmt.ch;
+  }
+  return { x, sr: fmt.sr };
+}
+
+/** How far (cents) the partial nearest `key`'s pitch is from it, in the half second after the
+ *  attack: a Goertzel scan of ±`span` cents. `null` when the strongest point is at the scan's
+ *  edge (no partial there: the note is not what its name says). */
+function centsOff({ x, sr }, key, span = 70) {
+  const from = Math.min(Math.floor(0.06 * sr), Math.max(0, x.length - 2048));
+  const n = Math.min(Math.floor(0.5 * sr), x.length - from);
+  const power = c => {
+    const w = 2 * Math.PI * 440 * 2 ** ((key - 69 + c / 100) / 12) / sr, k = 2 * Math.cos(w);
+    let a = 0, b = 0;
+    for (let i = 0; i < n; i++) { const t = x[from + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n)) + k * a - b; b = a; a = t; }
+    return a * a + b * b - k * a * b;
+  };
+  let best = -span, bp = 0;
+  for (let c = -span; c <= span; c += 2) { const pw = power(c); if (pw > bp) { bp = pw; best = c; } }
+  return Math.abs(best) >= span ? null : best;
+}
+
+/** Each recording's own `volume` and `tune`, from measuring the files in `dir`.
+ *  `level` (seconds of the start to measure): inside a dynamic, a note that stands out from its
+ *  neighbours is brought to them, and the slope from one end of the range to the other is halved
+ *  (as the guitars are levelled). `tune`: the note is brought onto its key when it is more than
+ *  `tune` cents off. */
+async function evened(dir, files, { level, tune }) {
+  const fix = new Map(files.map(f => [f.file, {}]));
+  const audio = new Map();
+  for (const f of files) audio.set(f.file, await readMono(join(dir, f.file)));
+  if (tune != null) {
+    for (const f of files) {
+      const c = centsOff(audio.get(f.file), f.k);
+      if (c == null) console.warn(`  ${f.file}: no partial at its key`);
+      else if (Math.abs(c) > tune) fix.get(f.file).tune = -c;
+    }
+  }
+  if (level != null) {
+    const db = ({ x, sr }) => { const n = Math.min(x.length, Math.floor(sr * level)); let s = 0; for (let i = 0; i < n; i++) s += x[i] * x[i]; return 10 * Math.log10(s / n + 1e-12); };
+    for (const v of new Set(files.map(f => f.v))) {
+      // one level per note: the mean of its round robins
+      const keys = [...new Set(files.filter(f => f.v === v).map(f => f.k))].sort((a, b) => a - b);
+      const lv = keys.map(k => { const at = files.filter(f => f.v === v && f.k === k); return at.reduce((s, f) => s + db(audio.get(f.file)), 0) / at.length; });
+      const mean = lv.reduce((a, b) => a + b, 0) / lv.length;
+      const near = i => { const w = lv.slice(Math.max(0, i - 2), i + 3).sort((a, b) => a - b); return w[w.length >> 1]; };
+      keys.forEach((k, i) => {
+        const d = Math.max(-6, Math.min(6, mean + 0.5 * (near(i) - mean) - lv[i]));
+        for (const f of files.filter(f => f.v === v && f.k === k)) fix.get(f.file).volume = Math.abs(d) >= 0.5 ? d : 0;
+      });
+    }
+  }
+  return fix;
+}
+
+/** A VCSL instrument mapped straight from one folder (see [`folderRegions`]); `even` has its
+ *  recordings measured and evened ([`evened`]). `kit` is the library kit, `id` the instrument. */
+function vcslKit({ kit, id, name, title, description, what, dir, lo, hi, parse, global, even, notes = [] }) {
+  return {
+    id: kit,
+    name,
+    description,
+    attribution: `${what} from the Versilian Community Sample Library (VCSL) by Versilian Studios LLC, released to the public domain under CC0-1.0.`,
+    source: VCSL,
+    files: async () => {
+      const r = folderRegions({ tree: await repoTree(VCSL, 'vcsl'), dir, lo, hi, parse });
+      const after = async cache => ({
+        [id]: header(title, `${what} from the Versilian Community Sample Library by Versilian Studios`, VCSL, [
+          'Mapping by Synkopa.',
+          ...(even ? ['Each note is levelled against its neighbours (scripts/keys-kits.mjs measures the recordings).'] : []),
+          ...notes,
+        ]) + `\n<global> ${global}\n` + r.text(even ? await evened(cache, r.files, even) : undefined),
+      });
+      return { files: r.files, after };
+    },
+  };
+}
+
 let bgCache;
 /** Every sample file of Black and Green Guitars at the pinned commit (not every note has every
  *  round robin), cached in target/keys-kits/. */
@@ -415,6 +575,74 @@ const KITS = [
     },
   },
 
+  {
+    id: 'flute',
+    name: 'Flute',
+    description: 'VSCO 2 concert flute for Synkopa Instruments: sustain, sustain with vibrato, staccato',
+    attribution: 'Flute from VSCO 2 Community Edition by Versilian Studios LLC, released to the public domain under CC0-1.0.',
+    source: VSCO,
+    files: async () => {
+      const tree = await vscoTree();
+      // VSCO names its notes with C3 = middle C
+      const parse = re => n => { const m = re.exec(n); return m && { k: key(m[1], 72), v: Number(m[2]), rr: Number(m[3]) }; };
+      // keyswitch, label, envelope and level, seconds of each note's start that set its level
+      const arts = [
+        ['susNV', 24, 'Sustain', /^LDFlute_susNV_([A-G]#?\d)_v(\d)_(\d)$/, 'ampeg_attack=0.015 ampeg_release=0.35 global_volume=5.5', 1.5],
+        ['susvib', 25, 'Vibrato', /^LDFlute_susvib_([A-G]#?\d)_v(\d)_(\d)$/, 'ampeg_attack=0.015 ampeg_release=0.35 global_volume=7', 1.5],
+        ['stac', 26, 'Staccato', /^LDFlute_stac_([A-G]#?\d)_v(\d)_rr(\d)$/, 'ampeg_release=0.2 global_volume=13', 0.25],
+      ].map(([dir, sw, label, re, env, level]) => ({ sw, label, env, level, r: folderRegions({ tree, dir: `Woodwinds/Flute/${dir}`, parse: parse(re), lo: 59, hi: 98, prefix: `${dir}-` }) }));
+      const after = async cache => {
+        let o = header('Flute', 'Flute from VSCO 2 Community Edition by Versilian Studios', VSCO, [
+          'Mapping by Synkopa: three articulations on keyswitches C0..D0 (keys 24..26), round robins',
+          'where they were recorded; each note levelled against its neighbours (scripts/keys-kits.mjs',
+          'measures the recordings).',
+        ]);
+        o += '\n<global> sw_lokey=24 sw_hikey=26 sw_default=24 amp_veltrack=55\n';
+        for (const a of arts) o += `\n<master> sw_last=${a.sw} sw_label=${a.label} ${a.env}\n` + a.r.text(await evened(cache, a.r.files, { level: a.level }));
+        return { flute: o };
+      };
+      return { files: arts.flatMap(a => a.r.files), after };
+    },
+  },
+  // `glockenspiel` and `marimba` are the Library's one-dynamic kits: these are their own
+  vcslKit({
+    kit: 'glockenspiel-keys', id: 'glockenspiel', name: 'Glockenspiel (Synkopa Instruments)', title: 'Glockenspiel', what: 'Glockenspiel',
+    description: 'VCSL glockenspiel for Synkopa Instruments: 7 notes x 3 dynamics',
+    dir: 'Idiophones/Struck Idiophones/Glockenspiel', lo: 77, hi: 108,
+    parse: n => { const m = /^glock_(soft|medium|loud)_([A-G]#?\d)_\d+$/.exec(n); return m && { k: key(m[2], GLOCK_C4), v: { soft: 0, medium: 1, loud: 2 }[m[1]] }; },
+    global: 'loop_mode=one_shot amp_veltrack=70 global_volume=21', even: { level: 0.4, tune: 5 },
+  }),
+  vcslKit({
+    kit: 'tubular-bells', id: 'tubular-bells', name: 'Tubular Bells', title: 'Tubular Bells', what: 'Tubular Bells',
+    description: 'VCSL tubular bells for Synkopa Instruments: 11 notes x 2 dynamics',
+    dir: 'Idiophones/Struck Idiophones/Tubular Bells 2', lo: 55, hi: 82,
+    parse: n => { const m = /^TB_hit_([A-G]#?\d)_v(\d)_\d$/.exec(n); return m && { k: key(m[1], TB_C4), v: Number(m[2]) }; },
+    // a struck tube rings for half a minute: a released key damps it like the pedal
+    global: 'ampeg_release=1.6 amp_veltrack=70 global_volume=5.5', even: { level: 0.5 },
+  }),
+  vcslKit({
+    kit: 'kalimba', id: 'kalimba', name: 'Kalimba', title: 'Kalimba', what: 'Kalimba (Tanzania)',
+    description: 'VCSL Tanzanian kalimba for Synkopa Instruments: its 27 tines',
+    dir: 'Idiophones/Plucked Idiophones/Kalimba, Tanzania', lo: 43, hi: 100,
+    // two notes (D#4, F4) are on two tines each: the first of each plays
+    parse: n => { const m = /^MBira3_pluck_Main_([A-G]#?\d)_k(\d+)(alt)?_/.exec(n); return m && !['20', '21'].includes(m[2]) && { k: key(m[1], KAL_C4) }; },
+    global: 'loop_mode=one_shot amp_veltrack=80 global_volume=5.5', even: { level: 0.3, tune: 5 },
+    notes: ['The instrument is tuned by ear: every tine is brought onto its key.'],
+  }),
+  vcslKit({
+    kit: 'marimba-keys', id: 'marimba', name: 'Marimba (Synkopa Instruments)', title: 'Marimba', what: 'Marimba',
+    description: 'VCSL marimba for Synkopa Instruments: 10 notes x 3 dynamics',
+    dir: 'Idiophones/Struck Idiophones/Marimba', lo: 36, hi: 96,
+    parse: n => { const m = /^Marimba_hit_Outrigger_([A-G]#?\d)_(soft|med|loud)_\d+$/.exec(n); return m && { k: key(m[1], MAR_C4), v: { soft: 0, med: 1, loud: 2 }[m[2]] }; },
+    global: 'loop_mode=one_shot amp_veltrack=70 global_volume=21', even: { level: 0.3, tune: 5 },
+  }),
+  vcslKit({
+    kit: 'fm-piano', id: 'fm-piano', name: 'FM Electric Piano', title: 'FM Electric Piano', what: 'TX81Z FM Piano',
+    description: 'Yamaha TX81Z FM electric piano for Synkopa Instruments: 19 notes x 3 dynamics',
+    dir: 'Electrophones/TX81Z/FM Piano', lo: 24, hi: 108,
+    parse: n => { const m = /^FMPiano_([A-G]#?\d)_vl(\d)$/.exec(n); return m && { k: key(m[1], FM_C4), v: Number(m[2]) }; },
+    global: 'ampeg_release=0.3 amp_veltrack=65 global_volume=11.5',
+  }),
   bgGuitar({
     id: 'hollow-body-guitar', name: 'Hollow Body Guitar', folder: 'green', gain: 12.5,
     description: 'Karoryfer Black And Green Guitars, the green Gretsch Anniversary: every semitone, 3 dynamics x 4 round robins, staccato, release noises',

@@ -101,6 +101,26 @@
       "strings": []
     },
     {
+      "articulations": [],
+      "auto": null,
+      "bundled": false,
+      "bytes": 53445234,
+      "category": "electric",
+      "credit": "VCSL by Versilian Studios",
+      "description": "Glassy digital electric piano of 80s ballads and R&B: three dynamics",
+      "id": "fm-piano",
+      "kit": "fm-piano",
+      "license": "CC0-1.0",
+      "name": "FM Electric Piano",
+      "range": [
+        24,
+        96
+      ],
+      "releaseNoise": false,
+      "stereo": false,
+      "strings": []
+    },
+    {
       "articulations": [
         {
           "key": 24,
@@ -205,6 +225,43 @@
     {
       "articulations": [
         {
+          "key": 24,
+          "name": "Sustain"
+        },
+        {
+          "key": 25,
+          "name": "Vibrato"
+        },
+        {
+          "key": 26,
+          "name": "Staccato"
+        }
+      ],
+      "auto": {
+        "long": 24,
+        "seconds": 0.12999999523162842,
+        "short": 26
+      },
+      "bundled": false,
+      "bytes": 84318426,
+      "category": "winds",
+      "credit": "VSCO 2 Community Edition by Versilian Studios",
+      "description": "Concert flute for melodies and counter-lines: sustain, vibrato, staccato",
+      "id": "flute",
+      "kit": "flute",
+      "license": "CC0-1.0",
+      "name": "Flute",
+      "range": [
+        59,
+        98
+      ],
+      "releaseNoise": false,
+      "stereo": true,
+      "strings": []
+    },
+    {
+      "articulations": [
+        {
           "key": 36,
           "name": "Sustain"
         },
@@ -297,6 +354,86 @@
       "range": [
         48,
         91
+      ],
+      "releaseNoise": false,
+      "stereo": true,
+      "strings": []
+    },
+    {
+      "articulations": [],
+      "auto": null,
+      "bundled": false,
+      "bytes": 32026662,
+      "category": "mallets",
+      "credit": "VCSL by Versilian Studios",
+      "description": "Warm wooden bars with a round, short tone: three dynamics",
+      "id": "marimba",
+      "kit": "marimba-keys",
+      "license": "CC0-1.0",
+      "name": "Marimba",
+      "range": [
+        36,
+        96
+      ],
+      "releaseNoise": false,
+      "stereo": true,
+      "strings": []
+    },
+    {
+      "articulations": [],
+      "auto": null,
+      "bundled": false,
+      "bytes": 17189468,
+      "category": "mallets",
+      "credit": "VCSL by Versilian Studios",
+      "description": "Bright steel bars for high, sparkling melodies: three dynamics",
+      "id": "glockenspiel",
+      "kit": "glockenspiel-keys",
+      "license": "CC0-1.0",
+      "name": "Glockenspiel",
+      "range": [
+        77,
+        108
+      ],
+      "releaseNoise": false,
+      "stereo": true,
+      "strings": []
+    },
+    {
+      "articulations": [],
+      "auto": null,
+      "bundled": false,
+      "bytes": 75496208,
+      "category": "mallets",
+      "credit": "VCSL by Versilian Studios",
+      "description": "Orchestral chimes with a long, dark ring, best one note at a time: two dynamics",
+      "id": "tubular-bells",
+      "kit": "tubular-bells",
+      "license": "CC0-1.0",
+      "name": "Tubular Bells",
+      "range": [
+        55,
+        82
+      ],
+      "releaseNoise": false,
+      "stereo": true,
+      "strings": []
+    },
+    {
+      "articulations": [],
+      "auto": null,
+      "bundled": false,
+      "bytes": 23213968,
+      "category": "mallets",
+      "credit": "VCSL by Versilian Studios",
+      "description": "Thumb piano from Tanzania: plucked metal tines, soft and woody",
+      "id": "kalimba",
+      "kit": "kalimba",
+      "license": "CC0-1.0",
+      "name": "Kalimba",
+      "range": [
+        43,
+        100
       ],
       "releaseNoise": false,
       "stereo": true,

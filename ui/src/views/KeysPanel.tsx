@@ -26,7 +26,7 @@ import { ChannelLevelKnobs } from './ChannelWindow';
 
 type KeysChannel = Extract<Channel, { kind: 'keys' }>;
 
-const CATEGORIES: KeysCategory[] = ['piano', 'electric', 'guitar', 'strings', 'mallets'];
+const CATEGORIES: KeysCategory[] = ['piano', 'electric', 'guitar', 'strings', 'winds', 'mallets'];
 /** Each instrument's artwork (`ui/src/art/keys/<id>.webp`), by catalog id. */
 const ART: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>('../art/keys/*.webp', { eager: true, query: '?url', import: 'default' }))

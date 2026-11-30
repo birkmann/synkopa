@@ -22,7 +22,11 @@ fn note(step: f32, len: f32, key: u8, v: f32) -> Note {
 /// instrument's range.
 fn phrase(lo: u8, hi: u8) -> Vec<Note> {
     let mid = ((lo as u16 + hi as u16) / 2).clamp(48, 64) as u8;
-    let root = mid - (mid % 12);
+    let mut root = mid - (mid % 12);
+    // an instrument that starts above the chords (the flute, the glockenspiel) plays them higher
+    if lo + 4 > root {
+        root = (lo + 7).div_ceil(12) * 12;
+    }
     let chords: [[i8; 4]; 4] = [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 5], [-5, -1, 2, 7]];
     let mut n = vec![];
     for (bar, c) in chords.iter().enumerate() {

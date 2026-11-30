@@ -54,6 +54,7 @@ pub enum Category {
     Electric,
     Strings,
     Guitar,
+    Winds,
     Mallets,
 }
 
@@ -103,6 +104,8 @@ const STRINGS_AUTO: Option<AutoArticulation> = Some(AutoArticulation { short: 27
 /// Guitars: a note shorter than 0.15 s (a sixteenth at 100 BPM) plays the staccato
 /// recordings (C#2), a longer one the sustained pick (C2).
 const GUITAR_AUTO: Option<AutoArticulation> = Some(AutoArticulation { short: 37, long: 36, seconds: 0.15 });
+/// The flute: staccato (D1) under 0.13 s, sustain (C1) above.
+const FLUTE_AUTO: Option<AutoArticulation> = Some(AutoArticulation { short: 26, long: 24, seconds: 0.13 });
 /// A guitar in standard tuning: E2 A2 D3 G3 B3 E4.
 const GUITAR_STRINGS: &[u8] = &[40, 45, 50, 55, 59, 64];
 /// The highest fret a note is placed on.
@@ -186,6 +189,21 @@ pub const CATALOG: &[InstrumentInfo] = &[
         sfz: include_str!("../instruments/pianet.sfz"),
     },
     InstrumentInfo {
+        id: "fm-piano",
+        name: "FM Electric Piano",
+        category: Category::Electric,
+        description: "Glassy digital electric piano of 80s ballads and R&B: three dynamics",
+        kit: "fm-piano",
+        bundled: false,
+        credit: "VCSL by Versilian Studios",
+        license: "CC0-1.0",
+        range: (24, 96),
+        auto: None,
+        stereo: false,
+        strings: &[],
+        sfz: include_str!("../instruments/fm-piano.sfz"),
+    },
+    InstrumentInfo {
         id: "strings",
         name: "String Section",
         category: Category::Strings,
@@ -231,6 +249,21 @@ pub const CATALOG: &[InstrumentInfo] = &[
         sfz: include_str!("../instruments/harp.sfz"),
     },
     InstrumentInfo {
+        id: "flute",
+        name: "Flute",
+        category: Category::Winds,
+        description: "Concert flute for melodies and counter-lines: sustain, vibrato, staccato",
+        kit: "flute",
+        bundled: false,
+        credit: "VSCO 2 Community Edition by Versilian Studios",
+        license: "CC0-1.0",
+        range: (59, 98),
+        auto: FLUTE_AUTO,
+        stereo: true,
+        strings: &[],
+        sfz: include_str!("../instruments/flute.sfz"),
+    },
+    InstrumentInfo {
         id: "hollow-body-guitar",
         name: "Hollow Body Guitar",
         category: Category::Guitar,
@@ -274,6 +307,66 @@ pub const CATALOG: &[InstrumentInfo] = &[
         stereo: true,
         strings: &[],
         sfz: include_str!("../instruments/vibraphone.sfz"),
+    },
+    InstrumentInfo {
+        id: "marimba",
+        name: "Marimba",
+        category: Category::Mallets,
+        description: "Warm wooden bars with a round, short tone: three dynamics",
+        kit: "marimba-keys",
+        bundled: false,
+        credit: "VCSL by Versilian Studios",
+        license: "CC0-1.0",
+        range: (36, 96),
+        auto: None,
+        stereo: true,
+        strings: &[],
+        sfz: include_str!("../instruments/marimba.sfz"),
+    },
+    InstrumentInfo {
+        id: "glockenspiel",
+        name: "Glockenspiel",
+        category: Category::Mallets,
+        description: "Bright steel bars for high, sparkling melodies: three dynamics",
+        kit: "glockenspiel-keys",
+        bundled: false,
+        credit: "VCSL by Versilian Studios",
+        license: "CC0-1.0",
+        range: (77, 108),
+        auto: None,
+        stereo: true,
+        strings: &[],
+        sfz: include_str!("../instruments/glockenspiel.sfz"),
+    },
+    InstrumentInfo {
+        id: "tubular-bells",
+        name: "Tubular Bells",
+        category: Category::Mallets,
+        description: "Orchestral chimes with a long, dark ring, best one note at a time: two dynamics",
+        kit: "tubular-bells",
+        bundled: false,
+        credit: "VCSL by Versilian Studios",
+        license: "CC0-1.0",
+        range: (55, 82),
+        auto: None,
+        stereo: true,
+        strings: &[],
+        sfz: include_str!("../instruments/tubular-bells.sfz"),
+    },
+    InstrumentInfo {
+        id: "kalimba",
+        name: "Kalimba",
+        category: Category::Mallets,
+        description: "Thumb piano from Tanzania: plucked metal tines, soft and woody",
+        kit: "kalimba",
+        bundled: false,
+        credit: "VCSL by Versilian Studios",
+        license: "CC0-1.0",
+        range: (43, 100),
+        auto: None,
+        stereo: true,
+        strings: &[],
+        sfz: include_str!("../instruments/kalimba.sfz"),
     },
 ];
 

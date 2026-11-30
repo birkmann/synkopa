@@ -22,6 +22,12 @@ slide notes glide it.
 | Hollow Body Guitar | `hollow-body-guitar` | Gretsch Anniversary, clean: every semitone E2–D6, 3 dynamics × up to 4 round robins, staccato, hand-damping noises | [Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars), Karoryfer Samples (Brian Wood) | CC0 | 306 MB |
 | Jazz Club Guitar | `jazz-guitar` | Höfner Club archtop: the same | same | CC0 | 211 MB |
 | Vibraphone | `vibraphone` | soft mallets, motor off, 2 dynamics | [VCSL](https://github.com/sgossner/VCSL), Versilian Studios | CC0 | 42 MB |
+| FM Electric Piano | `fm-piano` | Yamaha TX81Z FM piano, 3 dynamics, mono | VCSL, Versilian Studios | CC0 | 53 MB |
+| Flute | `flute` | concert flute: sustain, vibrato, staccato (2 round robins) | VSCO 2 CE, Versilian Studios | CC0 | 84 MB |
+| Marimba | `marimba` | 10 notes, 3 dynamics | VCSL, Versilian Studios | CC0 | 32 MB |
+| Glockenspiel | `glockenspiel` | 7 notes, 3 dynamics, F5–C8 | VCSL, Versilian Studios | CC0 | 17 MB |
+| Tubular Bells | `tubular-bells` | 11 notes, 2 dynamics | VCSL, Versilian Studios | CC0 | 76 MB |
+| Kalimba | `kalimba` | Tanzanian kalimba, 25 tines, each tuned onto its key | VCSL, Versilian Studios | CC0 | 23 MB |
 
 Only the grand piano ships inside the app. The others are library kits: the instrument's
 **Download** button (or Library → the kit) fetches the files once into the sample library, each
@@ -33,7 +39,7 @@ under its knobs; a song that uses it should credit the recordings.
 The window opens on the instrument's face. **‹ ›** on the plate step to the previous / next
 instrument while you play (FL's preset arrows); its name or **Instruments** opens the library:
 every instrument as a card with its artwork, category filters (All, Pianos, Electric pianos,
-Guitars, Strings, Mallets), and what is on this computer (**in app**, **Ready**, or a **Download**
+Guitars, Strings, Winds, Mallets), and what is on this computer (**in app**, **Ready**, or a **Download**
 button with its size). A click on a card makes the channel play it and keeps the library open, so
 you can click through instruments with the keyboard below; a double click, Enter on the playing
 card, **Back** or Esc returns to its face. Arrow keys move between cards, Enter picks.
@@ -70,10 +76,11 @@ staccato against the sustain; `scripts/keys-kits.mjs` measures the files when it
 For a natural strum, spread a chord's notes by a few milliseconds per string (the piano roll's
 strum tool), lighter on the upstrokes.
 
-Instruments with articulations (the strings) show them as buttons; the choice is saved with the
+Instruments with articulations (the strings, the flute) show them as buttons; the choice is saved with the
 channel. The strings default to **Auto**, as modern string libraries do: a note shorter than
 0.13 s plays spiccato, a longer one sustain (arco); a note played live, whose length is unknown when
-it starts, plays sustain. Their keyswitches (C1–D#1 for the strings) are tinted on the keyboard and switch while
+it starts, plays sustain. The flute does the same with its staccato (C1 sustain, C#1 vibrato, D1
+staccato). Their keyswitches (C1–D#1 for the strings) are tinted on the keyboard and switch while
 playing: a note on one picks the articulation instead of sounding, until the next edit. Keys outside
 an instrument's range are dimmed (they still play, pitched from the nearest recording).
 
@@ -146,7 +153,11 @@ recordings it plays (pinned to a commit, cached in `target/keys-kits`), writes t
 size into `assets-manifest.json`, and writes the instrument's SFZ mapping. Add the instrument to
 `CATALOG` in `keys.rs`, level it with `keys_demo`, and run
 `WAVE_WRITE_FIXTURES=1 cargo test -p wave-engine --test keys_catalog_fixture` so the browser mock
-lists it. Only recordings whose licence allows redistribution qualify (CC0, CC-BY, public domain).
+lists it. A kit mapped from one folder of recordings is a `vcslKit({...})` entry: `even: { level, tune }`
+has the script measure every recording and write its own `volume` (a note that stands out is
+brought to its neighbours) and `tune` (a note more than `tune` cents off its key is brought onto
+it; the kalimba's tines were up to 60 cents off). A kit id must not be one the Library already
+uses (`marimba`, `glockenspiel` are its one-shot kits, hence `marimba-keys`, `glockenspiel-keys`). Only recordings whose licence allows redistribution qualify (CC0, CC-BY, public domain).
 
 Not there (yet): streaming from disk (every recording is in memory while an instrument plays),
 importing your own `.sfz` files, filters and LFOs from SFZ, legato transitions, and loops for the

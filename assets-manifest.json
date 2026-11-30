@@ -17229,6 +17229,1488 @@
           "bytes": 91248
         }
       ]
+    },
+    {
+      "id": "flute",
+      "name": "Flute",
+      "description": "VSCO 2 concert flute for Synkopa Instruments: sustain, sustain with vibrato, staccato",
+      "attribution": "Flute from VSCO 2 Community Edition by Versilian Studios LLC, released to the public domain under CC0-1.0.",
+      "source": {
+        "repo": "https://github.com/sgossner/VSCO-2-CE",
+        "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Versilian Studios LLC"
+      },
+      "samples": [
+        {
+          "file": "susNV-LDFlute_susNV_C3_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_C3_v1_1.wav",
+          "sha256": "4f221909317e257e4d0bc49f10479643c80cb213a0486455c1bdc1d6ed13a450",
+          "bytes": 2642490
+        },
+        {
+          "file": "susNV-LDFlute_susNV_E3_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_E3_v1_1.wav",
+          "sha256": "87c667c2af888ed86dff87f2452248de3e3d958fc93848a4426b7c16f85f09da",
+          "bytes": 2874126
+        },
+        {
+          "file": "susNV-LDFlute_susNV_A3_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_A3_v1_1.wav",
+          "sha256": "6fc8d707afddfaaf3003551b95a83b52f514adbe488bfea1c8c5250080a07278",
+          "bytes": 2706216
+        },
+        {
+          "file": "susNV-LDFlute_susNV_C4_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_C4_v1_1.wav",
+          "sha256": "105a6dbced98de7ae04a317bdd3ba1a5c6b90dc94034439b68cce6635e2781df",
+          "bytes": 2722056
+        },
+        {
+          "file": "susNV-LDFlute_susNV_E4_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_E4_v1_1.wav",
+          "sha256": "b609d37fb577e2a0f64f20800fba4bed067151375349bf713c0d4e803f862580",
+          "bytes": 2591256
+        },
+        {
+          "file": "susNV-LDFlute_susNV_A4_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_A4_v1_1.wav",
+          "sha256": "c8fd15bb561dbdac6d35ffd9c5e49413131d96f8948d5bdf03d4a03fa344c5c0",
+          "bytes": 3460842
+        },
+        {
+          "file": "susNV-LDFlute_susNV_C5_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_C5_v1_1.wav",
+          "sha256": "46a335b804c9b2f081efa8e6c695f155d05b3700c69bf73950cc9cb40ed53d41",
+          "bytes": 2491416
+        },
+        {
+          "file": "susNV-LDFlute_susNV_E5_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_E5_v1_1.wav",
+          "sha256": "660df172b551dfd7859dade283cb1e8dd6eac8095ccaabb5b19416caaacdef87",
+          "bytes": 2956800
+        },
+        {
+          "file": "susNV-LDFlute_susNV_A5_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_A5_v1_1.wav",
+          "sha256": "d35c9b6cc3fa887cb93042b901ddaa6a05c72eb9040bd125d82a0940366f9022",
+          "bytes": 2885970
+        },
+        {
+          "file": "susNV-LDFlute_susNV_C6_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_C6_v1_1.wav",
+          "sha256": "0d1c902873564fac780ded78ce54788745bc81b0b3113b311169cfee9fdf9357",
+          "bytes": 1618152
+        },
+        {
+          "file": "susNV-LDFlute_susNV_C5_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_C5_v2_1.wav",
+          "sha256": "7c9414267bade75f432e38aa893edea9fb7146b5b1b3e0ae1f97a475fa89db0f",
+          "bytes": 2382720
+        },
+        {
+          "file": "susNV-LDFlute_susNV_E5_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_E5_v2_1.wav",
+          "sha256": "c9617b571d5a40e70b1a1c93120e6ab37691c98902ce319b0a8ca50705858594",
+          "bytes": 2121246
+        },
+        {
+          "file": "susNV-LDFlute_susNV_C3_v3_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_C3_v3_1.wav",
+          "sha256": "8e0549fb44827c7379b74bba4d8402671c863e483cc1ea85a73407ce27ca3bd6",
+          "bytes": 2729730
+        },
+        {
+          "file": "susNV-LDFlute_susNV_E3_v3_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_E3_v3_1.wav",
+          "sha256": "3226ecd95142e09f1c1b6db0834265da845ea0ce48ea2570131c558eb8ad8f66",
+          "bytes": 2814822
+        },
+        {
+          "file": "susNV-LDFlute_susNV_A3_v3_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_A3_v3_1.wav",
+          "sha256": "8a24758e25e1b6036fc8ca55cdff129d18d70b0719cdb63f6eb6dc756b41cfc7",
+          "bytes": 2765718
+        },
+        {
+          "file": "susNV-LDFlute_susNV_C4_v3_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_C4_v3_1.wav",
+          "sha256": "9e09ce606f8fe31c8dd071c717de54d40c38029e3c2e947500defac474e8cd7d",
+          "bytes": 2539512
+        },
+        {
+          "file": "susNV-LDFlute_susNV_E4_v3_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_E4_v3_1.wav",
+          "sha256": "670c72afcd4d437236f0a9f33a532c46fd56145615aad775eb7aab1c5ab6c24d",
+          "bytes": 2449278
+        },
+        {
+          "file": "susNV-LDFlute_susNV_A4_v3_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_A4_v3_1.wav",
+          "sha256": "9958014f58a16b5b28b8a8b3afe2e28a9f5af5b68c9bc9057ea2cbdfcadbf4df",
+          "bytes": 2147490
+        },
+        {
+          "file": "susNV-LDFlute_susNV_A5_v3_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_A5_v3_1.wav",
+          "sha256": "36f09bd6d712c9c55d4e32e15bca12966f0dc96206973c8aa25088036f662513",
+          "bytes": 2100774
+        },
+        {
+          "file": "susvib-LDFlute_susvib_C3_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav",
+          "sha256": "073631c8442b275d803e608e840c2ce6cad3b08320018e08510cf3cb57373154",
+          "bytes": 2088144
+        },
+        {
+          "file": "susvib-LDFlute_susvib_E3_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav",
+          "sha256": "831386b21a704a5fccf204b18a536d638ea191f1b56662200192241215e21abd",
+          "bytes": 2802054
+        },
+        {
+          "file": "susvib-LDFlute_susvib_A3_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav",
+          "sha256": "4ea04a7a2ba152752e1b475798619a62f2546f54972caa6ddcd88f29a2046c81",
+          "bytes": 2117124
+        },
+        {
+          "file": "susvib-LDFlute_susvib_C4_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav",
+          "sha256": "e88a0ff35e6b8c29fd88bc778a4c817d955b2c3a2934def97a7d093b72e2ae97",
+          "bytes": 2009832
+        },
+        {
+          "file": "susvib-LDFlute_susvib_C4_v1_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_2.wav",
+          "sha256": "20dba9acc31536b3758a50f9b09e17245eb35f7cfffb17a97314b73f8cfe6e60",
+          "bytes": 2140530
+        },
+        {
+          "file": "susvib-LDFlute_susvib_E4_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav",
+          "sha256": "83d4eed0c54ebfe25fe9dfb0475fb90a88a43d11777bc2afac879b8b695e494c",
+          "bytes": 2144718
+        },
+        {
+          "file": "susvib-LDFlute_susvib_E4_v1_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_2.wav",
+          "sha256": "84c1ecc4e989f25ca72d50dd2f9a5a7d6dfee5084468bfc0e83a33950ec0ce4d",
+          "bytes": 1828944
+        },
+        {
+          "file": "susvib-LDFlute_susvib_A4_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav",
+          "sha256": "cf3c1c30943b8b8ef8b5b9ced89430c014987a037204098d002f86e424391ba9",
+          "bytes": 1942296
+        },
+        {
+          "file": "susvib-LDFlute_susvib_C5_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav",
+          "sha256": "ecb78c59069866ea7c3327594851827cd2f50c5d411aad422269a88e53614fbe",
+          "bytes": 1930938
+        },
+        {
+          "file": "susvib-LDFlute_susvib_E5_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_1.wav",
+          "sha256": "6eab0a4827c43b49415cb0c846affd40e9555c884c74683422554923faf17681",
+          "bytes": 1586118
+        },
+        {
+          "file": "susvib-LDFlute_susvib_E5_v1_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_2.wav",
+          "sha256": "87aa10af26ddb9cfbfda1f93831c7031d2f4564f260b71209796a7bc485ec6d4",
+          "bytes": 1858836
+        },
+        {
+          "file": "susvib-LDFlute_susvib_A5_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_A5_v1_1.wav",
+          "sha256": "067a42df19ec1864389c28235a6794033471c0ffa3d7e16637396a505ca7d7fd",
+          "bytes": 1457676
+        },
+        {
+          "file": "susvib-LDFlute_susvib_C6_v1_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav",
+          "sha256": "0ead172a529daad09ecbab66027027b92189afe79f50f71dc20ee58ca66c9135",
+          "bytes": 1260120
+        },
+        {
+          "file": "stac-LDFlute_stac_A3_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A3_v1_rr1.wav",
+          "sha256": "31dae3abbfa450de1a7dce156e8d966427e7ce562d62151a6a7173d29ef7df88",
+          "bytes": 169494
+        },
+        {
+          "file": "stac-LDFlute_stac_A3_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A3_v1_rr2.wav",
+          "sha256": "89b0ade4600edeb035de21cf9101b3f7dd0ea915bd136213a0096eaf8fb9d747",
+          "bytes": 274506
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v1_rr1.wav",
+          "sha256": "befba17301cc5ce3a4d55e05374659464040339b5cea8e35259df54f3bad44b3",
+          "bytes": 209538
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v1_rr2.wav",
+          "sha256": "b3a1a3a1f92ca30c7b726d89745acf20328c35c6591b53bc3bfceda5cc2bee07",
+          "bytes": 179586
+        },
+        {
+          "file": "stac-LDFlute_stac_E4_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E4_v1_rr1.wav",
+          "sha256": "83891b2dade3efda9a3e932915e1f95c73f5d67743fe7db389689ad3b939b6e7",
+          "bytes": 180558
+        },
+        {
+          "file": "stac-LDFlute_stac_E4_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E4_v1_rr2.wav",
+          "sha256": "ea39bac7a9471255cd4babffa40cb528175d9a0526e8832d00aa907b2a7c8bb9",
+          "bytes": 176736
+        },
+        {
+          "file": "stac-LDFlute_stac_A4_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A4_v1_rr1.wav",
+          "sha256": "68451248237e7147d644b1fcb46d6fe93d2e915ac81f8803c751e3eca0419769",
+          "bytes": 208560
+        },
+        {
+          "file": "stac-LDFlute_stac_A4_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A4_v1_rr2.wav",
+          "sha256": "8ac0cbc51e1efff7331061e10fc9653e608619f9f67a532696d6fbfc72218da6",
+          "bytes": 193008
+        },
+        {
+          "file": "stac-LDFlute_stac_C5_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C5_v1_rr1.wav",
+          "sha256": "84adcdbe5387bc134467342c00a3819f9c3d6bb13efd5343a7ec552c02e8cffa",
+          "bytes": 163326
+        },
+        {
+          "file": "stac-LDFlute_stac_C5_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C5_v1_rr2.wav",
+          "sha256": "47a434e86aecc1be9e6d6e0f0490e5048e59dde6a27d040ff55047d40729428a",
+          "bytes": 193542
+        },
+        {
+          "file": "stac-LDFlute_stac_E5_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E5_v1_rr1.wav",
+          "sha256": "44e211b377b4920f77e60f24ed37ef5236b21a34de7c44f03ac42b7007d668da",
+          "bytes": 208020
+        },
+        {
+          "file": "stac-LDFlute_stac_E5_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E5_v1_rr2.wav",
+          "sha256": "76f07a3f7770418eb18a974aa3e8befaa314f20462fdb19fca9d2e9ce83d7cbc",
+          "bytes": 287886
+        },
+        {
+          "file": "stac-LDFlute_stac_A5_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A5_v1_rr1.wav",
+          "sha256": "575d80a3548ef25cdf4aa7d0783b3ea6639b369a7a3769e34aecfad23e50c9a8",
+          "bytes": 204132
+        },
+        {
+          "file": "stac-LDFlute_stac_A5_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A5_v1_rr2.wav",
+          "sha256": "1e70a81bcd3b9f6684d8f74f18cbf178267c39131fe8e34f6f3ede0009f863ae",
+          "bytes": 336732
+        },
+        {
+          "file": "stac-LDFlute_stac_C6_v1_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C6_v1_rr1.wav",
+          "sha256": "46923b2094beffec7aee4879b5dbdcab5d46df545f74d9f2fd7c663de657ecf5",
+          "bytes": 211494
+        },
+        {
+          "file": "stac-LDFlute_stac_C6_v1_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C6_v1_rr2.wav",
+          "sha256": "edcee29fb13f637cfbedacaf83ac9a15173bc857b9853468a93f087d9fd95c1b",
+          "bytes": 204558
+        },
+        {
+          "file": "stac-LDFlute_stac_A3_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A3_v2_rr1.wav",
+          "sha256": "d951b3e2883a6011c16cce815d92454da66b0b698c7567ec00b3dda2b41264f3",
+          "bytes": 206022
+        },
+        {
+          "file": "stac-LDFlute_stac_A3_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A3_v2_rr2.wav",
+          "sha256": "9add50ce4ecad6b1ab503ee018c1654a04b00c2e6fe64f450ba5b4b78b0aa5a2",
+          "bytes": 188274
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v2_rr1.wav",
+          "sha256": "dc1938d6becee0d3c175b69899490cb7a24e1ad8d73a57668835afd2ae516838",
+          "bytes": 159558
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v2_rr2.wav",
+          "sha256": "cd6598682fc02f15a7ba2eb7bfda54415dfba41bc749d8760bbbc501c24c1869",
+          "bytes": 164928
+        },
+        {
+          "file": "stac-LDFlute_stac_E4_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E4_v2_rr1.wav",
+          "sha256": "0d57d2bae924f0c0ad587165013030f167429b1f116b0b3332b56ff6cc043549",
+          "bytes": 252444
+        },
+        {
+          "file": "stac-LDFlute_stac_E4_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E4_v2_rr2.wav",
+          "sha256": "9d60b93762fbff2c3d06ffefd84f8d5440cc3329067038c7a89bed6459e404d6",
+          "bytes": 247578
+        },
+        {
+          "file": "stac-LDFlute_stac_A4_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr1.wav",
+          "sha256": "92b4993b763f185209a6b2aad79cc163465ed9f94dcec360a2e3b24cc0b57ed8",
+          "bytes": 200514
+        },
+        {
+          "file": "stac-LDFlute_stac_A4_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A4_v2_rr2.wav",
+          "sha256": "1a5a2abab7f7171ae05c2b256f78c1556084b3acad36f23577b740cfb8b3f035",
+          "bytes": 189954
+        },
+        {
+          "file": "stac-LDFlute_stac_C5_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C5_v2_rr1.wav",
+          "sha256": "11eefb155e4d6dced1059363a00915c3b606ab05e41c98bd83e19e57cd1ca9e7",
+          "bytes": 176460
+        },
+        {
+          "file": "stac-LDFlute_stac_C5_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C5_v2_rr2.wav",
+          "sha256": "824e91dd5ddcbe28bf577fe4286ceb2c98e455710810b19482be3e5c5dc9cb20",
+          "bytes": 183138
+        },
+        {
+          "file": "stac-LDFlute_stac_E5_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E5_v2_rr1.wav",
+          "sha256": "af5eac8faf4416fef53574f537d612f29778810d9faa5dcc1f2b5db38cd91e52",
+          "bytes": 231450
+        },
+        {
+          "file": "stac-LDFlute_stac_E5_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E5_v2_rr2.wav",
+          "sha256": "a5a50b87bda3fc15781a8d20a66f8d0dedbad082df4e88673e93b2887c1194d5",
+          "bytes": 199128
+        },
+        {
+          "file": "stac-LDFlute_stac_A5_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A5_v2_rr1.wav",
+          "sha256": "c57ba9b63ed62797002c26a7dc25d6f291fba6c1d5e7d0642fedd8167f50a1ff",
+          "bytes": 228906
+        },
+        {
+          "file": "stac-LDFlute_stac_A5_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A5_v2_rr2.wav",
+          "sha256": "cea7742faa82b6a8ff45dabf2be5d2ddca96fe5026e914e8e793aeee9d795286",
+          "bytes": 210618
+        },
+        {
+          "file": "stac-LDFlute_stac_C6_v2_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C6_v2_rr1.wav",
+          "sha256": "ef37125091975656951d20ff99b671671e4a1d5647b0617bd7a24621ece90681",
+          "bytes": 230808
+        },
+        {
+          "file": "stac-LDFlute_stac_C6_v2_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C6_v2_rr2.wav",
+          "sha256": "8cfb906d5c80f79ce8d1ab8bc60e519596d6d7c937231b3351c8925747110145",
+          "bytes": 224082
+        },
+        {
+          "file": "stac-LDFlute_stac_A3_v3_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A3_v3_rr1.wav",
+          "sha256": "0c8e086a78635939bd8349f5fb1efe79afed00a65bdd948be003f4c29defdf72",
+          "bytes": 223920
+        },
+        {
+          "file": "stac-LDFlute_stac_A3_v3_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A3_v3_rr2.wav",
+          "sha256": "6c676db1c3d2a52ad685a4d89556475955b5bbdc48078d795721f879ac4573c7",
+          "bytes": 190524
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v3_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v3_rr1.wav",
+          "sha256": "99dce3b0ef1d89d1dbc87d1e29ff6b11bcc78dc2ae4dfdeb18e2fa35241a6672",
+          "bytes": 216276
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v3_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v3_rr2.wav",
+          "sha256": "1e28d132c3df678c735c4e6b6521a0e6d96491727165f91e05acdc86488e1f2e",
+          "bytes": 178608
+        },
+        {
+          "file": "stac-LDFlute_stac_E4_v3_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E4_v3_rr1.wav",
+          "sha256": "15ec8bc4d519e678289da72cfbbf14e93f38a4b2fa6d4e4be7008a7926f7d427",
+          "bytes": 235668
+        },
+        {
+          "file": "stac-LDFlute_stac_E4_v3_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E4_v3_rr2.wav",
+          "sha256": "1a99d9a94ecc808d028be34d4daac05f062d7e4cc13b077b729c635ec39d5ef0",
+          "bytes": 247992
+        },
+        {
+          "file": "stac-LDFlute_stac_A4_v3_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A4_v3_rr1.wav",
+          "sha256": "10eab910f293c0e478d26cbb67e3b9307d56a40602508d94ab82f647f04d37c3",
+          "bytes": 197358
+        },
+        {
+          "file": "stac-LDFlute_stac_A4_v3_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A4_v3_rr2.wav",
+          "sha256": "5f06a84cf84b2dc252a18040c4859f7e906e747e2762707b8ef7e68912422867",
+          "bytes": 195228
+        },
+        {
+          "file": "stac-LDFlute_stac_C5_v3_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C5_v3_rr1.wav",
+          "sha256": "e1a08c8f8333c6b4cace01bb6a61e852808a6925c0a4dbde358878f313b5cc55",
+          "bytes": 195378
+        },
+        {
+          "file": "stac-LDFlute_stac_C5_v3_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C5_v3_rr2.wav",
+          "sha256": "731fdf995ff223db441b8bf259a4d5535ddfabc6d3342ae3916d8f3991de1be0",
+          "bytes": 185748
+        },
+        {
+          "file": "stac-LDFlute_stac_E5_v3_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E5_v3_rr1.wav",
+          "sha256": "705fd3584fbdbc187c5bf1411683dc6193d62e79a33fad713aed7a28f3af6c65",
+          "bytes": 220758
+        },
+        {
+          "file": "stac-LDFlute_stac_E5_v3_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_E5_v3_rr2.wav",
+          "sha256": "3186669ebfdc3085d123f199061141ae7cee861c380e60cdf52fab888dfe4d8d",
+          "bytes": 218706
+        },
+        {
+          "file": "stac-LDFlute_stac_A5_v3_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A5_v3_rr1.wav",
+          "sha256": "9161e3d9ee07c15d6dbc08162f6f077e0c869719467490db598b2a4153c62b6b",
+          "bytes": 271494
+        },
+        {
+          "file": "stac-LDFlute_stac_A5_v3_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_A5_v3_rr2.wav",
+          "sha256": "00a155c4ec99650c55b5c66c77ebf3a62dd26b154d831ce9dab6816b42cc3745",
+          "bytes": 214248
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v4_rr1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v4_rr1.wav",
+          "sha256": "758937fbe62fa595f0c5e146f6f88540357979042a73d2d4b5c0674770fd178f",
+          "bytes": 222498
+        },
+        {
+          "file": "stac-LDFlute_stac_C4_v4_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/stac/LDFlute_stac_C4_v4_rr2.wav",
+          "sha256": "15e73679f2d170b475b31bf5a91627b106c5846e58c928e10a8f1271f96a0562",
+          "bytes": 240540
+        }
+      ]
+    },
+    {
+      "id": "glockenspiel-keys",
+      "name": "Glockenspiel (Synkopa Instruments)",
+      "description": "VCSL glockenspiel for Synkopa Instruments: 7 notes x 3 dynamics",
+      "attribution": "Glockenspiel from the Versilian Community Sample Library (VCSL) by Versilian Studios LLC, released to the public domain under CC0-1.0.",
+      "source": {
+        "repo": "https://github.com/sgossner/VCSL",
+        "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Versilian Studios LLC"
+      },
+      "samples": [
+        {
+          "file": "glock_soft_G4_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_G4_01.wav",
+          "sha256": "cd92f9402c28d3e951dc8d575ce61f0a550b7e316cb6427b1b455ac3aab09000",
+          "bytes": 706962
+        },
+        {
+          "file": "glock_soft_C5_02.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_C5_02.wav",
+          "sha256": "4fa149e6f224557df5fab98ad660a8f192bc6fbf2556077dd1089509bf4424e2",
+          "bytes": 709206
+        },
+        {
+          "file": "glock_soft_G5_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_G5_01.wav",
+          "sha256": "73f6a6de89291d0292b303d641444de5e6e1561881f09f6cf20d77f245f7bec3",
+          "bytes": 706962
+        },
+        {
+          "file": "glock_soft_C6_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_C6_01.wav",
+          "sha256": "e0fdb3a134ee828530c654db7f94b04f94272984938875b0d5535ec40c658324",
+          "bytes": 706962
+        },
+        {
+          "file": "glock_soft_G6_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_G6_01.wav",
+          "sha256": "b4407b60c2dff43a3a80fe5231beed95caad4d9b8f3f9cdbd80a27642207f35d",
+          "bytes": 585962
+        },
+        {
+          "file": "glock_loud_G#6_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_loud_G%236_01.wav",
+          "sha256": "7649dda2c67decfcf7a8b98b5225c1b2693a191713d4bb83d4e0afa8b88e51c6",
+          "bytes": 931630
+        },
+        {
+          "file": "glock_soft_C7_03.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_C7_03.wav",
+          "sha256": "68d823a0deffef138d4ed583bd027b9932643a630064274e73d67a644385be4c",
+          "bytes": 706962
+        },
+        {
+          "file": "glock_medium_G4_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_G4_01.wav",
+          "sha256": "6c4649b13e24fa01e4634edad8fe8edf18aef33facc5d49fe53097b376bac4da",
+          "bytes": 1271310
+        },
+        {
+          "file": "glock_medium_C5_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_C5_01.wav",
+          "sha256": "635f898e0bcb6975b96b18efd9c896f6f1b97ff12174a339ada4814e49675660",
+          "bytes": 1271310
+        },
+        {
+          "file": "glock_medium_G5_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_G5_01.wav",
+          "sha256": "7045c0ef7260e2f1ad11a64406cf7575ed898d1207a91104d33d78caefac63e4",
+          "bytes": 1226714
+        },
+        {
+          "file": "glock_medium_C6_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_C6_01.wav",
+          "sha256": "e942cbf502cf6731df2925945fe3234c876cb63f047d91007b6929887f9e4904",
+          "bytes": 1271310
+        },
+        {
+          "file": "glock_medium_G6_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_G6_01.wav",
+          "sha256": "a2ba94e59119cd5272c1161fc8b8fbfb94c7b44de45a9a6cc5973b1c332103af",
+          "bytes": 843122
+        },
+        {
+          "file": "glock_medium_C7_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_C7_01.wav",
+          "sha256": "b2ecbe0e60c983bbfaa49a1f45f8a11559f7dba27b8c8a032eb2cb7366a36910",
+          "bytes": 492418
+        },
+        {
+          "file": "glock_loud_G4_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_loud_G4_01.wav",
+          "sha256": "be0bf94731720c0094276fea5646e75ff3a8a646b3c828258e9aaab6a8ef6c49",
+          "bytes": 1323482
+        },
+        {
+          "file": "glock_loud_C5_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_loud_C5_01.wav",
+          "sha256": "b28baea01b6028e061e5cc978fca70f9062af6a59d155b0fe55e54ec89f42c07",
+          "bytes": 1323482
+        },
+        {
+          "file": "glock_loud_G5_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_loud_G5_01.wav",
+          "sha256": "8aaf97481ef2582c14ef0382ec54c17c1b0a2f901a42976c332bac20fadd74a2",
+          "bytes": 1323482
+        },
+        {
+          "file": "glock_loud_C6_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_loud_C6_01.wav",
+          "sha256": "7ca228de549d54770f90bb125e23edcd1dc06cec2b9e1f452661720262f0ecd0",
+          "bytes": 1323482
+        },
+        {
+          "file": "glock_loud_C7_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Glockenspiel/glock_loud_C7_01.wav",
+          "sha256": "d9410b4cd52c1b5eb458098d9f8e7685d6dc12d512ee32db378f19d04f2b1f4b",
+          "bytes": 464710
+        }
+      ]
+    },
+    {
+      "id": "tubular-bells",
+      "name": "Tubular Bells",
+      "description": "VCSL tubular bells for Synkopa Instruments: 11 notes x 2 dynamics",
+      "attribution": "Tubular Bells from the Versilian Community Sample Library (VCSL) by Versilian Studios LLC, released to the public domain under CC0-1.0.",
+      "source": {
+        "repo": "https://github.com/sgossner/VCSL",
+        "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Versilian Studios LLC"
+      },
+      "samples": [
+        {
+          "file": "TB_hit_C4_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_C4_v2_1.wav",
+          "sha256": "a0a3cb432ed46c166ee5228c67b8a8a88a06fe24550a5b954547ef1528ffb0fd",
+          "bytes": 2486736
+        },
+        {
+          "file": "TB_hit_D4_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_D4_v2_1.wav",
+          "sha256": "b1cfe7ba1e981f1d39487d4be03876c7ed932dd0e299444b1550279ef9f08d05",
+          "bytes": 1729660
+        },
+        {
+          "file": "TB_hit_E4_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_E4_v2_1.wav",
+          "sha256": "e1d7ae40d1d8632dbd44b6b6e1b32f3978e7bc52a22126919263dccf171c218d",
+          "bytes": 4099136
+        },
+        {
+          "file": "TB_hit_F4_v2_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_F4_v2_2.wav",
+          "sha256": "ca9d6627163e6f638a4e353d13c9ef11ea5f355436ee4e04a55103cfb840e645",
+          "bytes": 3674268
+        },
+        {
+          "file": "TB_hit_G4_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_G4_v2_1.wav",
+          "sha256": "6e7d2c65a88cc22203f25af7da82a1e075b5a702b52d043a80cce083b0bf50d3",
+          "bytes": 2189508
+        },
+        {
+          "file": "TB_hit_A4_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_A4_v2_1.wav",
+          "sha256": "1adb591ce8d5cf491a7e2a9fb9c2a4bc8ad6dd9f19f73e09e228f4ee1d1097d4",
+          "bytes": 1709956
+        },
+        {
+          "file": "TB_hit_B4_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_B4_v2_1.wav",
+          "sha256": "4442f49d2484136651bcb87759e3406f474b949d450390db89517ae1a695d8f3",
+          "bytes": 3641372
+        },
+        {
+          "file": "TB_hit_C5_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_C5_v2_1.wav",
+          "sha256": "816b398d78d7bb0881c88e64ba781aaec4a1816495401f9ff4674854f4b70bec",
+          "bytes": 3296144
+        },
+        {
+          "file": "TB_hit_D5_v2_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_D5_v2_2.wav",
+          "sha256": "9d788db2ad32fabb9d8479560f24444b05e0e4169f17c8eb7c312d954f6151a7",
+          "bytes": 3430192
+        },
+        {
+          "file": "TB_hit_E5_v2_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_E5_v2_1.wav",
+          "sha256": "441d548b7feea9262dba6b1bc60a31e147e1f5f10d685bfa55c8114998215cce",
+          "bytes": 2128072
+        },
+        {
+          "file": "TB_hit_F5_v2_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_F5_v2_2.wav",
+          "sha256": "34736a3a68fad88dde3ff7d04613bdbc1ba7be0804b039fc07312089e5cb1c44",
+          "bytes": 2336976
+        },
+        {
+          "file": "TB_hit_C4_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_C4_v4_1.wav",
+          "sha256": "d11d52910e0fc03c348bec0b0969960d737a6fdd3fa7380804f5751959e422c2",
+          "bytes": 3377124
+        },
+        {
+          "file": "TB_hit_D4_v4_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_D4_v4_2.wav",
+          "sha256": "4b496c05b345b33241342726237218b9c466f958bce36d95a504da21396e1694",
+          "bytes": 3182656
+        },
+        {
+          "file": "TB_hit_E4_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_E4_v4_1.wav",
+          "sha256": "0bc73d5d044c3b43608a0f94e0658b46ce74da301186c304c8a673838cd78ca4",
+          "bytes": 4319576
+        },
+        {
+          "file": "TB_hit_F4_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_F4_v4_1.wav",
+          "sha256": "e2b2e695b67d845ee23cf8cf9c47754906a1d884f892065765ee0a47cc2cd6ef",
+          "bytes": 4546636
+        },
+        {
+          "file": "TB_hit_G4_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_G4_v4_1.wav",
+          "sha256": "de3df68f1dd86e71819de9c3a8284d5b5b11650e6f1c37483f505f86aa07cf68",
+          "bytes": 2873324
+        },
+        {
+          "file": "TB_hit_A4_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_A4_v4_1.wav",
+          "sha256": "1767a647f2f8d5ac52f69c67692335f5718eedd2bce68106472f8b1ebacba9d0",
+          "bytes": 2705272
+        },
+        {
+          "file": "TB_hit_B4_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_B4_v4_1.wav",
+          "sha256": "46dd90b325c971e8a37a9282e143da8cf457dfee1650276ba47b40480e74538f",
+          "bytes": 6379160
+        },
+        {
+          "file": "TB_hit_C5_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_C5_v4_1.wav",
+          "sha256": "6ffc24c2ac7fba7158cd05ea0489bf4695a72388f45726c8fe68c4320a608661",
+          "bytes": 7836692
+        },
+        {
+          "file": "TB_hit_D5_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_D5_v4_1.wav",
+          "sha256": "d318b3ae041debbaf8205ddca22c6d2bc0b5cc435fa4ec5d7ea26e36158ea707",
+          "bytes": 4396116
+        },
+        {
+          "file": "TB_hit_E5_v4_2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_E5_v4_2.wav",
+          "sha256": "c4da2e348ffce8859213013ad839b5710300141368749cf380e1ecb76c2212d9",
+          "bytes": 3007268
+        },
+        {
+          "file": "TB_hit_F5_v4_1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Tubular%20Bells%202/TB_hit_F5_v4_1.wav",
+          "sha256": "73092de8cf6e23ee4b4d1e0ad8df28743b7ec3c04de3afe48f1c01f7d1ebd2bc",
+          "bytes": 2150364
+        }
+      ]
+    },
+    {
+      "id": "kalimba",
+      "name": "Kalimba",
+      "description": "VCSL Tanzanian kalimba for Synkopa Instruments: its 27 tines",
+      "attribution": "Kalimba (Tanzania) from the Versilian Community Sample Library (VCSL) by Versilian Studios LLC, released to the public domain under CC0-1.0.",
+      "source": {
+        "repo": "https://github.com/sgossner/VCSL",
+        "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Versilian Studios LLC"
+      },
+      "samples": [
+        {
+          "file": "MBira3_pluck_Main_G1_k12_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G1_k12_50_100_rr2.wav",
+          "sha256": "6cfea58f2b7fc1112bdd05431822080b1c578a7a6637dd1f8af8384c0d0780d3",
+          "bytes": 1281556
+        },
+        {
+          "file": "MBira3_pluck_Main_G#1_k11_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G%231_k11_50_100_rr2.wav",
+          "sha256": "0b5d7ed7a2435ecb8245c95bf07348e1f9ca5474ad19e2d41171a7a3aac67be8",
+          "bytes": 2159638
+        },
+        {
+          "file": "MBira3_pluck_Main_B1_k13_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_B1_k13_50_100_rr2.wav",
+          "sha256": "ce548b5b3cb20b0306dfee89d0c6ef87cb912b898c5314bc3e19ab512e7d0c7b",
+          "bytes": 1567306
+        },
+        {
+          "file": "MBira3_pluck_Main_C#2_k10_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%232_k10_50_100_rr2.wav",
+          "sha256": "b83ae7fbeec7691e6b6dbfe3c753bca1e21dc79cc7b3379b2d3756e55846e400",
+          "bytes": 1720294
+        },
+        {
+          "file": "MBira3_pluck_Main_D#2_k14_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D%232_k14_50_100_rr2.wav",
+          "sha256": "5228eeeab0af256d8943b0facb0bc1ad61f3454654b6f2c7a6c8fe30c1ba367e",
+          "bytes": 1285486
+        },
+        {
+          "file": "MBira3_pluck_Main_F2_k9alt_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_F2_k9alt_50_100_rr2.wav",
+          "sha256": "7d287dc67cccfd0fa319a9c944997999ced2a0ef8143b74f1f2e4b1fcf1a8028",
+          "bytes": 1038820
+        },
+        {
+          "file": "MBira3_pluck_Main_G2_k15_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G2_k15_50_100_rr2.wav",
+          "sha256": "eb0b02df1951277ccccefdfdf7689e360c4303cbbdafce9880ddc7d1d7735c4e",
+          "bytes": 1562464
+        },
+        {
+          "file": "MBira3_pluck_Main_A#2_k8_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_A%232_k8_50_100_rr2.wav",
+          "sha256": "35df63d5f879097273978f00c4554d82e6c3126c0572077eebd8319d01640414",
+          "bytes": 1519282
+        },
+        {
+          "file": "MBira3_pluck_Main_C#3_k16_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%233_k16_50_100_rr2.wav",
+          "sha256": "8bf3cbb5812176bd37529babb994123667fa410a837159549795e573e59b8906",
+          "bytes": 925192
+        },
+        {
+          "file": "MBira3_pluck_Main_D#3_k7_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D%233_k7_50_100_rr2.wav",
+          "sha256": "fa56975960f9dc2dce8b092cf80fd77a18c8273e4a880d62996576a95176a7af",
+          "bytes": 1234402
+        },
+        {
+          "file": "MBira3_pluck_Main_F3_k17_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_F3_k17_50_100_rr2.wav",
+          "sha256": "1dd82312d3202a7cb8e28efe0cbe9e8c1bb3bc65b6a9916da709d169e2491b14",
+          "bytes": 927430
+        },
+        {
+          "file": "MBira3_pluck_Main_G3_k6_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G3_k6_50_100_rr2.wav",
+          "sha256": "f66bcdf337dec1ef6a73aad8dc3e3345a91e37e27679aaa60b640b26f5be1c4c",
+          "bytes": 962998
+        },
+        {
+          "file": "MBira3_pluck_Main_A#3_k18_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_A%233_k18_50_100_rr2.wav",
+          "sha256": "4982936107dca7fbe370c1f78e3a8c2c609e0700938ff4a391fc7ecdf7c3523d",
+          "bytes": 675160
+        },
+        {
+          "file": "MBira3_pluck_Main_C#4_k5_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%234_k5_50_100_rr2.wav",
+          "sha256": "2d2be2152d784f8013ded81ff863f4d0c5775d546bc1d61723d0c04f25426e45",
+          "bytes": 716518
+        },
+        {
+          "file": "MBira3_pluck_Main_D4_k19_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D4_k19_50_100_rr2.wav",
+          "sha256": "c9b6034cec0ad70c483ac0db87f48f33a5421e2cf594ed590e405a126cfd43c5",
+          "bytes": 605566
+        },
+        {
+          "file": "MBira3_pluck_Main_D#4_k4_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_D%234_k4_50_100_rr2.wav",
+          "sha256": "f2fa1fe9513e2552ad60b610e5553d1651c11912d74a1d3e2301d4400ea544b5",
+          "bytes": 537622
+        },
+        {
+          "file": "MBira3_pluck_Main_F4_k3_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_F4_k3_50_100_rr2.wav",
+          "sha256": "5e232c1abdb50b917b25a6193304efea29a200a39d2add3eaa44e49de00a891d",
+          "bytes": 512152
+        },
+        {
+          "file": "MBira3_pluck_Main_G4_k22_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G4_k22_50_100_rr2.wav",
+          "sha256": "59fef12af5bf667cd7b3d12454e62377ac47f6893de416fc9f6e12f30043495b",
+          "bytes": 554566
+        },
+        {
+          "file": "MBira3_pluck_Main_A#4_k2_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_A%234_k2_50_100_rr2.wav",
+          "sha256": "8b536bc1941c6a674c59cb3d6f4a3c0c1581b22df0948fa140165aaa0b8abf49",
+          "bytes": 401296
+        },
+        {
+          "file": "MBira3_pluck_Main_B4_k23_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_B4_k23_50_100_rr2.wav",
+          "sha256": "ae7d7acce2ea9a222f8105542ba940bb546876c3cbaa23fec790cbc9c7731fc1",
+          "bytes": 318232
+        },
+        {
+          "file": "MBira3_pluck_Main_C#5_k24_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%235_k24_50_100_rr2.wav",
+          "sha256": "81cad929b42f5177bbe5d09da860725d2cf5304d2d0fe32443523ef09e508ef3",
+          "bytes": 566284
+        },
+        {
+          "file": "MBira3_pluck_Main_E5_k25_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_E5_k25_50_100_rr2.wav",
+          "sha256": "becb36f0ad9f00ffab16f70bed644e40eada202dc839eee29bc7012953ab5bb9",
+          "bytes": 600946
+        },
+        {
+          "file": "MBira3_pluck_Main_F#5_k1_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_F%235_k1_50_100_rr2.wav",
+          "sha256": "9f9a138e1e771db5c9a00f26955ed0b011af47cbe8c5ecf4fb24b82f2bc0e07a",
+          "bytes": 508924
+        },
+        {
+          "file": "MBira3_pluck_Main_G#5_k26_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_G%235_k26_50_100_rr2.wav",
+          "sha256": "f16705ce5ccd540c53a2c2d88ce7c4a20b0c04cea54c003fa3ccbea4c2215f15",
+          "bytes": 487948
+        },
+        {
+          "file": "MBira3_pluck_Main_C#6_k27_50_100_rr2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Plucked%20Idiophones/Kalimba%2C%20Tanzania/MBira3_pluck_Main_C%236_k27_50_100_rr2.wav",
+          "sha256": "a97b6a33a266f15c387ac47e138e35f396bbfb0a407f7e01ec6e90c03c3b12cb",
+          "bytes": 543886
+        }
+      ]
+    },
+    {
+      "id": "marimba-keys",
+      "name": "Marimba (Synkopa Instruments)",
+      "description": "VCSL marimba for Synkopa Instruments: 10 notes x 3 dynamics",
+      "attribution": "Marimba from the Versilian Community Sample Library (VCSL) by Versilian Studios LLC, released to the public domain under CC0-1.0.",
+      "source": {
+        "repo": "https://github.com/sgossner/VCSL",
+        "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Versilian Studios LLC"
+      },
+      "samples": [
+        {
+          "file": "Marimba_hit_Outrigger_F1_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F1_soft_01.wav",
+          "sha256": "eadaeb8bd491b3161197478119be60771e0e1d8620d4848e39595976f9c9c998",
+          "bytes": 796046
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C2_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C2_soft_01.wav",
+          "sha256": "5fd3c75ab7eafebc24a693793e2c4404922dfad37d8dd9bf80e8ca483500ed80",
+          "bytes": 1697402
+        },
+        {
+          "file": "Marimba_hit_Outrigger_G2_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_G2_soft_01.wav",
+          "sha256": "bb41b6fce6b5cf73086480754f83a4b33ae61a7e6f19c7e7ee3b01d0171e7f63",
+          "bytes": 1699184
+        },
+        {
+          "file": "Marimba_hit_Outrigger_B2_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_B2_soft_01.wav",
+          "sha256": "10e4a47853920c93423fd72f224e46bf1bce60319d5e7ae501d1b8431ec7d78a",
+          "bytes": 1406594
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F3_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F3_soft_01.wav",
+          "sha256": "6eb7ccf5fa10b1bdaf10f0cc7a50d8c42ef086636a9e88c6527fb3af58e5ee1f",
+          "bytes": 1455272
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C4_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C4_soft_01.wav",
+          "sha256": "4d03d005166e8b366e6a983b7a4a89e0847e1d58a6d34dda35ddf74289cace94",
+          "bytes": 915446
+        },
+        {
+          "file": "Marimba_hit_Outrigger_G4_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_G4_soft_01.wav",
+          "sha256": "d3e23f018b091a60d91c3c93b38b605d02a9e26c7cf5830ffb866cfe84130cd0",
+          "bytes": 860570
+        },
+        {
+          "file": "Marimba_hit_Outrigger_B4_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_B4_soft_01.wav",
+          "sha256": "278f5123442162e7946fa68a48ed650e3838b1ddcd3e2173d3ea69f30079c534",
+          "bytes": 492602
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F5_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F5_soft_01.wav",
+          "sha256": "f98ea1bd715aee0091ec8eaf61c9fc3c96440f403e9d32ec33f194fb70d9938c",
+          "bytes": 373694
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C6_soft_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C6_soft_01.wav",
+          "sha256": "55d5793308bb10feaf3c1e341c0e4e4dbf8ce7fbea805e118b55177389ec3a09",
+          "bytes": 663584
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F1_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F1_med_01.wav",
+          "sha256": "484de6300831ebb267a867a4c435567bacfb77aed953f317fde5b1c312bafac4",
+          "bytes": 1027292
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C2_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C2_med_01.wav",
+          "sha256": "fd9c329513ed9d54c36174bbe45add471a80ffad411c686428bbf0bbc0121438",
+          "bytes": 1785050
+        },
+        {
+          "file": "Marimba_hit_Outrigger_G2_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_G2_med_01.wav",
+          "sha256": "e9c2d33b9f50f0689b349dc9aee20a5b621961cf8294abb5ac4ba5a4674bd7c2",
+          "bytes": 1513244
+        },
+        {
+          "file": "Marimba_hit_Outrigger_B2_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_B2_med_01.wav",
+          "sha256": "4d0ffc47858d0c4545191eef3240d470c40df1c090841c0fb2ae2f47900794ee",
+          "bytes": 1495616
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F3_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F3_med_01.wav",
+          "sha256": "a493b31ac2e588ed961c522a66b790acc584b59a08918bd7193d6e6fa8df4756",
+          "bytes": 1382924
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C4_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav",
+          "sha256": "3e88c006eef05e8f7891f8f6027042006199a4ec3b53a0ad7308f9782a52d4df",
+          "bytes": 655244
+        },
+        {
+          "file": "Marimba_hit_Outrigger_G4_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_G4_med_01.wav",
+          "sha256": "278e738d8214cdc192e63c3350b1e464a72c86dc135ddf0c5ce035569be66c71",
+          "bytes": 580262
+        },
+        {
+          "file": "Marimba_hit_Outrigger_B4_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_B4_med_01.wav",
+          "sha256": "d676b76e3850d85333c85b1fc77d20f4524ff2e9e6f03551f52c5b22fbe8ab30",
+          "bytes": 433802
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F5_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F5_med_01.wav",
+          "sha256": "430da3d4f0a323838b7495d9cc5a98bc3829e2f11be11335af526a48ea88b8e6",
+          "bytes": 566924
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C6_med_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C6_med_01.wav",
+          "sha256": "d93fc6f7b399ac28d1ecf91987e9eb55b34024c6033b7f0e3aaf35f49d51a2f2",
+          "bytes": 451844
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F1_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F1_loud_01.wav",
+          "sha256": "c5cb5ce59540b0a23628a919e90153a6cee9bb35325b056e0710c12b64f0b193",
+          "bytes": 972392
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C2_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C2_loud_01.wav",
+          "sha256": "bfad3b0e57d04c31e6079aba11fb0a6c5c84627fd4bc46e4e0923663586c460c",
+          "bytes": 2236004
+        },
+        {
+          "file": "Marimba_hit_Outrigger_G2_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_G2_loud_01.wav",
+          "sha256": "3bd173f56481e537c3489a94d1e4dd59c304f9f98679c7c90890fc9f5795c25d",
+          "bytes": 1855448
+        },
+        {
+          "file": "Marimba_hit_Outrigger_B2_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_B2_loud_01.wav",
+          "sha256": "a329138008daae1c03652822d7079c0e1e9941071b8c22195e1985f0c685fdeb",
+          "bytes": 1585778
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F3_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F3_loud_01.wav",
+          "sha256": "379e749add43b12959fae06cc272f1871899cc05460faf41ead77b93e5d01843",
+          "bytes": 1589876
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C4_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C4_loud_01.wav",
+          "sha256": "4af539d47a452d7fad26e171b1c8adcca272cee97191f040d192680462c880b8",
+          "bytes": 1016564
+        },
+        {
+          "file": "Marimba_hit_Outrigger_G4_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_G4_loud_01.wav",
+          "sha256": "36f39f9f24789001add2b4c440defb7641178b0e8449c5cb7f1960bccaf0aaaf",
+          "bytes": 800102
+        },
+        {
+          "file": "Marimba_hit_Outrigger_B4_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_B4_loud_01.wav",
+          "sha256": "d04aed26222822d14435fa61b88cdcce95606a5e94bb5e7167d266875343a39c",
+          "bytes": 694454
+        },
+        {
+          "file": "Marimba_hit_Outrigger_F5_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_F5_loud_01.wav",
+          "sha256": "a434c15978b2ea4b8921feeb3fd1f177447324d06c177801e0e46c12a97abc86",
+          "bytes": 551306
+        },
+        {
+          "file": "Marimba_hit_Outrigger_C6_loud_01.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C6_loud_01.wav",
+          "sha256": "2e42b1b6f6923f32e3daadc12b063e94d15af20fa410ddcb267eb906fd6e0e89",
+          "bytes": 472142
+        }
+      ]
+    },
+    {
+      "id": "fm-piano",
+      "name": "FM Electric Piano",
+      "description": "Yamaha TX81Z FM electric piano for Synkopa Instruments: 19 notes x 3 dynamics",
+      "attribution": "TX81Z FM Piano from the Versilian Community Sample Library (VCSL) by Versilian Studios LLC, released to the public domain under CC0-1.0.",
+      "source": {
+        "repo": "https://github.com/sgossner/VCSL",
+        "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Versilian Studios LLC"
+      },
+      "samples": [
+        {
+          "file": "FMPiano_C1_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C1_vl1.wav",
+          "sha256": "fb4ecff016298c6674f714982004e9278f9bcea292d7c7078f91e831341eb790",
+          "bytes": 1590859
+        },
+        {
+          "file": "FMPiano_E1_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E1_vl1.wav",
+          "sha256": "1e58267afdd405d61fe8f49b68191647b8fe141db5f259a254740f79960605fc",
+          "bytes": 1468783
+        },
+        {
+          "file": "FMPiano_G#1_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%231_vl1.wav",
+          "sha256": "6f9d70fcff9cb31b305ed6ab04276faad9dab1bd04fd4c8ae0a07f15aa4f6d36",
+          "bytes": 1315942
+        },
+        {
+          "file": "FMPiano_C2_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C2_vl1.wav",
+          "sha256": "b20e6e55259f2f5cb208c8b012108c6268ed8c8f58f7e78586b7ae0854f4c582",
+          "bytes": 1499146
+        },
+        {
+          "file": "FMPiano_E2_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E2_vl1.wav",
+          "sha256": "d51a38b184678b6144fe1882b44f09bbcffbb2ca31ff5b97d1145c31171e9a46",
+          "bytes": 1341298
+        },
+        {
+          "file": "FMPiano_G#2_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%232_vl1.wav",
+          "sha256": "2fc3c1f340e651f642924ed3fdc1c861bc7c0e89a9481bc84e198f92d95c723d",
+          "bytes": 1148443
+        },
+        {
+          "file": "FMPiano_C3_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C3_vl1.wav",
+          "sha256": "9150e50ad0796c00e79038f4dd7ec8a4d01040e8572144f32e498f81cf429d08",
+          "bytes": 1202527
+        },
+        {
+          "file": "FMPiano_E3_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E3_vl1.wav",
+          "sha256": "dff74f0f6ed2503fb9ff7c82ebabe9be842982480ac4542e752a3ebf40622f54",
+          "bytes": 1001554
+        },
+        {
+          "file": "FMPiano_G#3_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%233_vl1.wav",
+          "sha256": "727dea4aa6289323c9057c479340a7decc2d7a3e12dbe5ea64de395f67e21991",
+          "bytes": 822241
+        },
+        {
+          "file": "FMPiano_C4_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C4_vl1.wav",
+          "sha256": "416848bf8bf2e64135e61aca6f4cd07bdd3c705e9a7cb9eea4ceb1906b7f9a8c",
+          "bytes": 864409
+        },
+        {
+          "file": "FMPiano_E4_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E4_vl1.wav",
+          "sha256": "516225632b3219f9c2bfc5e14e9b8dcb47ffed50367f093685caecf898bd8a56",
+          "bytes": 761719
+        },
+        {
+          "file": "FMPiano_G#4_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%234_vl1.wav",
+          "sha256": "0f18cb427c71fb68d36b08cdabad4e53699e57a68eab4612c8ab13292c6fad1e",
+          "bytes": 604192
+        },
+        {
+          "file": "FMPiano_C5_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C5_vl1.wav",
+          "sha256": "53856231dd339780a422e2e6a27f0c45d3687c0279c228f2457633e7e8ef498f",
+          "bytes": 607390
+        },
+        {
+          "file": "FMPiano_E5_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E5_vl1.wav",
+          "sha256": "a3638079589690ec63917588c4e420c33de58fb7cad54f6280b28a17bcef8609",
+          "bytes": 518710
+        },
+        {
+          "file": "FMPiano_G#5_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%235_vl1.wav",
+          "sha256": "4583b0af027dbfcd029daeb7515bb077be52b4d608c28c1715b6437d61403f29",
+          "bytes": 433639
+        },
+        {
+          "file": "FMPiano_C6_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C6_vl1.wav",
+          "sha256": "92f537fc442353ddfb5bec32c992fec3c2f0d52e7a553a6877978fd7a78df8a4",
+          "bytes": 430888
+        },
+        {
+          "file": "FMPiano_E6_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E6_vl1.wav",
+          "sha256": "b3830f543d33eb14d0322f65299069231d11705d0d27af4eff7a8204823d4e8b",
+          "bytes": 380194
+        },
+        {
+          "file": "FMPiano_G#6_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%236_vl1.wav",
+          "sha256": "33feb911bc7087e29a57c252aabc217b16410139cea95aa5f812483b3050d70a",
+          "bytes": 307339
+        },
+        {
+          "file": "FMPiano_C7_vl1.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C7_vl1.wav",
+          "sha256": "db6c4913834da0f7fe0cfdde3cbbcbf1943a93b515657c00f2b5b77272b3fca3",
+          "bytes": 309346
+        },
+        {
+          "file": "FMPiano_C1_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C1_vl2.wav",
+          "sha256": "85c2e6fefe86c214dcbca4fcc22466bd7bbcec39e2cfe31a116adacf9f52ceb8",
+          "bytes": 1596919
+        },
+        {
+          "file": "FMPiano_E1_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E1_vl2.wav",
+          "sha256": "94cd5f7475ecc26023a940a1889ba15a460cf129e4af7c186cdb0a53e27c6104",
+          "bytes": 1597441
+        },
+        {
+          "file": "FMPiano_G#1_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%231_vl2.wav",
+          "sha256": "940fe3b627525e5e0d8f9677e40320e7e02b3846c3baf3db8832ae87fe03ea16",
+          "bytes": 1555804
+        },
+        {
+          "file": "FMPiano_C2_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C2_vl2.wav",
+          "sha256": "1c22c1eca8ecc5474fd8ee254a0af1c69623c938ee0bc0076a11a4e7d1f2020a",
+          "bytes": 1596178
+        },
+        {
+          "file": "FMPiano_E2_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E2_vl2.wav",
+          "sha256": "d738ad3fa006ca3429cef9dc13a7f8d8f27154100c8c6ea8757016d5e46114a9",
+          "bytes": 1543711
+        },
+        {
+          "file": "FMPiano_G#2_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%232_vl2.wav",
+          "sha256": "629441d4ff0de4ab03009d985b8b1961d66d80b73faf9f40fabe78bc46df13cb",
+          "bytes": 1234417
+        },
+        {
+          "file": "FMPiano_C3_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C3_vl2.wav",
+          "sha256": "6f11eda294358ac5931225e3cf2400dadf0730a1fe092a75457f6e097148fdec",
+          "bytes": 1319437
+        },
+        {
+          "file": "FMPiano_E3_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E3_vl2.wav",
+          "sha256": "f950e18183502e94637fb0fcad09c39f3d67ea5be26673e2de55b7bd34198d30",
+          "bytes": 1107457
+        },
+        {
+          "file": "FMPiano_G#3_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%233_vl2.wav",
+          "sha256": "6c32c0dea461ea49f4cf3c3439b20f5f94340e387fd0a32d6d5cbaa937a4a04d",
+          "bytes": 942760
+        },
+        {
+          "file": "FMPiano_C4_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C4_vl2.wav",
+          "sha256": "7578fbb7b8203d1cfdcff1f3cbb74f158e183d810faa52dfb3656114e33fa595",
+          "bytes": 941536
+        },
+        {
+          "file": "FMPiano_E4_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E4_vl2.wav",
+          "sha256": "ffdb976f02bc4b1ab8a8eda4f880a46c2505804f35ce07e73fff02b177b54e46",
+          "bytes": 821359
+        },
+        {
+          "file": "FMPiano_G#4_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%234_vl2.wav",
+          "sha256": "fceb186ca57ae8c15666e2e23a066e0c5be5d63dc569136b2b136142923bb16e",
+          "bytes": 667609
+        },
+        {
+          "file": "FMPiano_C5_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C5_vl2.wav",
+          "sha256": "b5d604f62d61b427214a34bef34974a9cb0bc3ac216b16f1e7ebf6ab27969d40",
+          "bytes": 664615
+        },
+        {
+          "file": "FMPiano_E5_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E5_vl2.wav",
+          "sha256": "71dc680134a6b8da7204cc57d4e7085bf39e1eece3fd480492a929e40a8c2525",
+          "bytes": 563755
+        },
+        {
+          "file": "FMPiano_G#5_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%235_vl2.wav",
+          "sha256": "ed1f17ce4f69a063debe4c4caa5067521efaf16da96758aa609b8c8eddb441f4",
+          "bytes": 479584
+        },
+        {
+          "file": "FMPiano_C6_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C6_vl2.wav",
+          "sha256": "ff41a17dde6baf761e9a0b9a8daa971c7a129d948ae1c15c84d3fa1692af2325",
+          "bytes": 480088
+        },
+        {
+          "file": "FMPiano_E6_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E6_vl2.wav",
+          "sha256": "42784742a840f589dde0b8771d887b605b4b836e82e3c63259e68a12fdc96a58",
+          "bytes": 421297
+        },
+        {
+          "file": "FMPiano_G#6_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%236_vl2.wav",
+          "sha256": "e48ead18e2b5771907ff2ad8966c1c3fe53a46f1f2a3551f3f6d0fcf50d8e954",
+          "bytes": 337960
+        },
+        {
+          "file": "FMPiano_C7_vl2.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C7_vl2.wav",
+          "sha256": "61dd573937b63242b65595ba447a86a6725a9819b2c6b02828e5658756d159d5",
+          "bytes": 329032
+        },
+        {
+          "file": "FMPiano_C1_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C1_vl3.wav",
+          "sha256": "4e7bc316738cceb245512ba0b438c8a57ad3e7830319d6a4ea8b56a18b982481",
+          "bytes": 1598971
+        },
+        {
+          "file": "FMPiano_E1_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E1_vl3.wav",
+          "sha256": "5c83f4d8b91d0da4e0a693ab10114e6f755d98d4a363687ef7340d1c3ae6e7bf",
+          "bytes": 1602199
+        },
+        {
+          "file": "FMPiano_G#1_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%231_vl3.wav",
+          "sha256": "5525c6feae7b908d872b39b2bc40879c0047e4baf07f5a8c383005e8e94314a0",
+          "bytes": 1568437
+        },
+        {
+          "file": "FMPiano_C2_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C2_vl3.wav",
+          "sha256": "e33943cf2bc1507c05fc7666aaaccc9617425b4fd94c3171b7415ddbc4eb4f03",
+          "bytes": 1596223
+        },
+        {
+          "file": "FMPiano_E2_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E2_vl3.wav",
+          "sha256": "8f1ebb019293657ec90b35c17a0aa6a6a3117d97b073c171dcbe148db1148312",
+          "bytes": 1550965
+        },
+        {
+          "file": "FMPiano_G#2_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%232_vl3.wav",
+          "sha256": "abcd06da9b1955fb74a89a3b240013e65909ea7679f719f0fae4992745e10dc9",
+          "bytes": 1323085
+        },
+        {
+          "file": "FMPiano_C3_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C3_vl3.wav",
+          "sha256": "4e7a7d75bf01af25bcd8b321853e61f159c14432360705b319154d7010ffb1fc",
+          "bytes": 1340008
+        },
+        {
+          "file": "FMPiano_E3_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E3_vl3.wav",
+          "sha256": "de156f5403de7abf8e0ad1e6ce62497ac340c3d2b4b5b8fad61a2040ff5fc955",
+          "bytes": 1132285
+        },
+        {
+          "file": "FMPiano_G#3_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%233_vl3.wav",
+          "sha256": "200b0f603a63b251dee35cb5cf2609eba1add43c526fc2189aa207f176523c92",
+          "bytes": 971362
+        },
+        {
+          "file": "FMPiano_C4_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C4_vl3.wav",
+          "sha256": "c6c48556e88f4e153eb957efc999b7be4a7e8078f4869368b6164a65b6486d4e",
+          "bytes": 981337
+        },
+        {
+          "file": "FMPiano_E4_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E4_vl3.wav",
+          "sha256": "93a401c8ce3e35a0edd67a931b3f4a5c0618a5cf837859f2fc24634cc1aca8e7",
+          "bytes": 860629
+        },
+        {
+          "file": "FMPiano_G#4_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%234_vl3.wav",
+          "sha256": "5c607b51af21ef1b8334dfe96c61a718d520b565b9c4f11908f22467f8c362f3",
+          "bytes": 683539
+        },
+        {
+          "file": "FMPiano_C5_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C5_vl3.wav",
+          "sha256": "2f87e9af276d12a21914f898e51c722f014b24f47c6c297e99a2b72da6a964d9",
+          "bytes": 701536
+        },
+        {
+          "file": "FMPiano_E5_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E5_vl3.wav",
+          "sha256": "34418d569fc95951ef3ab50dce73c77aabe517f8f63e519368037ef625302fd4",
+          "bytes": 578173
+        },
+        {
+          "file": "FMPiano_G#5_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%235_vl3.wav",
+          "sha256": "97a59daf152671f23bc001b225ef1e33dc1ca8ad10ace8cb6b80c8ce6ae3be89",
+          "bytes": 498331
+        },
+        {
+          "file": "FMPiano_C6_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C6_vl3.wav",
+          "sha256": "6dd8c60003989d345728b0a5223a8697f563bb85a2617753521da4fd62ee6c80",
+          "bytes": 499042
+        },
+        {
+          "file": "FMPiano_E6_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_E6_vl3.wav",
+          "sha256": "0627591cfc2915e6a934c15f599578307cb16925a317e7a6db7904f6790ceff3",
+          "bytes": 446260
+        },
+        {
+          "file": "FMPiano_G#6_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_G%236_vl3.wav",
+          "sha256": "d05818d7fafa3005fd5b45871846d5687dce36ab97ab88de8213659c3ae4e883",
+          "bytes": 348253
+        },
+        {
+          "file": "FMPiano_C7_vl3.wav",
+          "url": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Electrophones/TX81Z/FM%20Piano/FMPiano_C7_vl3.wav",
+          "sha256": "52ae5ddfa08f4cc6ebcac269a450486ff8a0f60c90a433051e900028bbe2367e",
+          "bytes": 355021
+        }
+      ]
     }
   ],
   "factory": {

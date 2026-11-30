@@ -114,7 +114,7 @@ describe('Synkopa Instruments window', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous instrument' }));
     settle();
     // wraps around to the last instrument of the catalog
-    expect(keysChan().keys.instrument).toBe('vibraphone');
+    expect(keysChan().keys.instrument).toBe('kalimba');
   });
 
   it('a mono instrument dims Width and says why; one without release noises dims Noise', async () => {

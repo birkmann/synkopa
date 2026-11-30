@@ -1,0 +1,40 @@
+// Synkopa Instruments: Marimba.
+// Marimba from the Versilian Community Sample Library by Versilian Studios, CC0-1.0.
+// https://github.com/sgossner/VCSL (c1ea7bcc3c)
+// Mapping by Synkopa.
+// Each note is levelled against its neighbours (scripts/keys-kits.mjs measures the recordings).
+
+<global> loop_mode=one_shot amp_veltrack=70 global_volume=21
+<group> lovel=1 hivel=50
+<region> sample=Marimba_hit_Outrigger_F1_soft_01.wav lokey=36 hikey=44 pitch_keycenter=41 volume=-1.0
+<region> sample=Marimba_hit_Outrigger_C2_soft_01.wav lokey=45 hikey=51 pitch_keycenter=48 volume=-1.5
+<region> sample=Marimba_hit_Outrigger_G2_soft_01.wav lokey=52 hikey=57 pitch_keycenter=55
+<region> sample=Marimba_hit_Outrigger_B2_soft_01.wav lokey=58 hikey=62 pitch_keycenter=59 volume=-1.9
+<region> sample=Marimba_hit_Outrigger_F3_soft_01.wav lokey=63 hikey=68 pitch_keycenter=65 volume=-6.0
+<region> sample=Marimba_hit_Outrigger_C4_soft_01.wav lokey=69 hikey=75 pitch_keycenter=72 volume=-1.9
+<region> sample=Marimba_hit_Outrigger_G4_soft_01.wav lokey=76 hikey=81 pitch_keycenter=79 volume=-6.0
+<region> sample=Marimba_hit_Outrigger_B4_soft_01.wav lokey=82 hikey=86 pitch_keycenter=83 volume=1.7
+<region> sample=Marimba_hit_Outrigger_F5_soft_01.wav lokey=87 hikey=92 pitch_keycenter=89 volume=6.0
+<region> sample=Marimba_hit_Outrigger_C6_soft_01.wav lokey=93 hikey=96 pitch_keycenter=96 volume=6.0
+<group> lovel=51 hivel=95
+<region> sample=Marimba_hit_Outrigger_F1_med_01.wav lokey=36 hikey=44 pitch_keycenter=41
+<region> sample=Marimba_hit_Outrigger_C2_med_01.wav lokey=45 hikey=51 pitch_keycenter=48 volume=-0.7
+<region> sample=Marimba_hit_Outrigger_G2_med_01.wav lokey=52 hikey=57 pitch_keycenter=55 volume=0.5
+<region> sample=Marimba_hit_Outrigger_B2_med_01.wav lokey=58 hikey=62 pitch_keycenter=59 volume=-1.0
+<region> sample=Marimba_hit_Outrigger_F3_med_01.wav lokey=63 hikey=68 pitch_keycenter=65 volume=-4.6
+<region> sample=Marimba_hit_Outrigger_C4_med_01.wav lokey=69 hikey=75 pitch_keycenter=72 volume=-1.4
+<region> sample=Marimba_hit_Outrigger_G4_med_01.wav lokey=76 hikey=81 pitch_keycenter=79 volume=-2.7
+<region> sample=Marimba_hit_Outrigger_B4_med_01.wav lokey=82 hikey=86 pitch_keycenter=83
+<region> sample=Marimba_hit_Outrigger_F5_med_01.wav lokey=87 hikey=92 pitch_keycenter=89 volume=6.0
+<region> sample=Marimba_hit_Outrigger_C6_med_01.wav lokey=93 hikey=96 pitch_keycenter=96 volume=3.8
+<group> lovel=96 hivel=127
+<region> sample=Marimba_hit_Outrigger_F1_loud_01.wav lokey=36 hikey=44 pitch_keycenter=41 volume=5.8
+<region> sample=Marimba_hit_Outrigger_C2_loud_01.wav lokey=45 hikey=51 pitch_keycenter=48 volume=-3.6
+<region> sample=Marimba_hit_Outrigger_G2_loud_01.wav lokey=52 hikey=57 pitch_keycenter=55
+<region> sample=Marimba_hit_Outrigger_B2_loud_01.wav lokey=58 hikey=62 pitch_keycenter=59 volume=2.0
+<region> sample=Marimba_hit_Outrigger_F3_loud_01.wav lokey=63 hikey=68 pitch_keycenter=65 volume=-4.0
+<region> sample=Marimba_hit_Outrigger_C4_loud_01.wav lokey=69 hikey=75 pitch_keycenter=72 volume=-0.8
+<region> sample=Marimba_hit_Outrigger_G4_loud_01.wav lokey=76 hikey=81 pitch_keycenter=79 volume=-1.8
+<region> sample=Marimba_hit_Outrigger_B4_loud_01.wav lokey=82 hikey=86 pitch_keycenter=83
+<region> sample=Marimba_hit_Outrigger_F5_loud_01.wav lokey=87 hikey=92 pitch_keycenter=89 volume=3.7
+<region> sample=Marimba_hit_Outrigger_C6_loud_01.wav lokey=93 hikey=96 pitch_keycenter=96 volume=1.2

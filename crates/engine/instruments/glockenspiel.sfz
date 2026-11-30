@@ -1,0 +1,31 @@
+// Synkopa Instruments: Glockenspiel.
+// Glockenspiel from the Versilian Community Sample Library by Versilian Studios, CC0-1.0.
+// https://github.com/sgossner/VCSL (c1ea7bcc3c)
+// Mapping by Synkopa.
+// Each note is levelled against its neighbours (scripts/keys-kits.mjs measures the recordings).
+
+<global> loop_mode=one_shot amp_veltrack=70 global_volume=21
+<group> lovel=1 hivel=50
+<region> sample=glock_soft_G4_01.wav lokey=77 hikey=81 pitch_keycenter=79 volume=0.8 tune=-8
+<region> sample=glock_soft_C5_02.wav lokey=82 hikey=87 pitch_keycenter=84 volume=-1.7 tune=-12
+<region> sample=glock_soft_G5_01.wav lokey=88 hikey=93 pitch_keycenter=91 tune=-12
+<region> sample=glock_soft_C6_01.wav lokey=94 hikey=99 pitch_keycenter=96 volume=0.7 tune=-16
+<region> sample=glock_soft_G6_01.wav lokey=100 hikey=103 pitch_keycenter=103 tune=-16
+<region> sample=glock_loud_G#6_01.wav lokey=104 hikey=106 pitch_keycenter=104 volume=-3.1 tune=-16
+<region> sample=glock_soft_C7_03.wav lokey=107 hikey=108 pitch_keycenter=108 tune=-24
+<group> lovel=51 hivel=95
+<region> sample=glock_medium_G4_01.wav lokey=77 hikey=81 pitch_keycenter=79 tune=-8
+<region> sample=glock_medium_C5_01.wav lokey=82 hikey=87 pitch_keycenter=84 volume=-1.4 tune=-12
+<region> sample=glock_medium_G5_01.wav lokey=88 hikey=93 pitch_keycenter=91 tune=-12
+<region> sample=glock_medium_C6_01.wav lokey=94 hikey=99 pitch_keycenter=96 volume=0.9 tune=-16
+<region> sample=glock_medium_G6_01.wav lokey=100 hikey=103 pitch_keycenter=103 volume=-0.9 tune=-16
+<region> sample=glock_loud_G#6_01.wav lokey=104 hikey=106 pitch_keycenter=104 volume=-3.1 tune=-16
+<region> sample=glock_medium_C7_01.wav lokey=107 hikey=108 pitch_keycenter=108 volume=4.6 tune=-24
+<group> lovel=96 hivel=127
+<region> sample=glock_loud_G4_01.wav lokey=77 hikey=81 pitch_keycenter=79 volume=2.1 tune=-8
+<region> sample=glock_loud_C5_01.wav lokey=82 hikey=87 pitch_keycenter=84 tune=-12
+<region> sample=glock_loud_G5_01.wav lokey=88 hikey=93 pitch_keycenter=91 volume=-1.9 tune=-12
+<region> sample=glock_loud_C6_01.wav lokey=94 hikey=99 pitch_keycenter=96 tune=-16
+<region> sample=glock_medium_G6_01.wav lokey=100 hikey=103 pitch_keycenter=103 volume=-0.9 tune=-16
+<region> sample=glock_loud_G#6_01.wav lokey=104 hikey=106 pitch_keycenter=104 volume=-3.1 tune=-16
+<region> sample=glock_loud_C7_01.wav lokey=107 hikey=108 pitch_keycenter=108 volume=6.0 tune=-24
