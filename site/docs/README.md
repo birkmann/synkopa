@@ -17,6 +17,8 @@ select `site/docs` as the project root.
 - `roll.webp` and `export.webp` show the actual Synkopa frontend with the built-in
   OBSIDIAN 2093 demo, captured using the repository's browser development mode at
   `aa7215f`. Development mode uses the browser mock backend.
+- `playlist-tempo-meter.webp` shows the Playlist in browser development mode at `cb4fb9f`.
+  The time signatures and tempo points were added through the ruler and Tempo lane menus.
 
 Effects, instruments, library sounds, and recording steps use captures of the Synkopa
 frontend at `a672f09` in browser development mode. The demo inputs, plugin values,

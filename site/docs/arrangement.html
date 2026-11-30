@@ -69,6 +69,8 @@
         <a href="#place-patterns">Place and vary clips</a>
         <a href="#timeline">Mark and loop sections</a>
         <a href="#tempo-key">Tempo and song key</a>
+        <a href="#time-signatures">Change time signature</a>
+        <a href="#tempo-map">Change tempo during the song</a>
         <a href="#notebook">Lyrics in the Notebook</a>
       </nav>
 
@@ -174,25 +176,50 @@
             <li>Right-click it for preset tempos and half or double tempo.</li>
             <li>Know the feel but not the number? Click <strong>TAP</strong> on every beat.</li>
           </ul>
-          <p>Turn on the metronome and play a few bars to check the speed. The Playlist grid is always 4/4. For a phrase that groups in threes, place the accents by ear on that grid.</p>
+          <p>Press <kbd>Ctrl</kbd> + <kbd>M</kbd> to turn on the metronome, then play a few bars to check the speed.</p>
           <h3>Song key</h3>
           <ol>
             <li>Click <strong>No key</strong> next to the BPM.</li>
             <li>Choose the root and the scale, for example <strong>C</strong> and <strong>Minor</strong>.<span class="result">The Piano roll shades the notes of C minor. Notes you already wrote keep their pitch.</span></li>
           </ol>
           <p>To remove the guide, open the picker again and choose <strong>No key</strong>.</p>
+        </section>
 
-          <h3>Change tempo during the song (command line)</h3>
-          <p>A tempo change or ramp (for example 110 BPM speeding up to 140 into the chorus) is written with the <a href="cli.html"><code>synkopa</code> command line</a>, not in the app.</p>
-          <aside class="note"><p><strong>Needs a newer build.</strong> Tempo maps require a build with tempo-map support, available on <code>main</code>. Synkopa 0.9.35 uses one tempo per project: set it with the toolbar's <strong>BPM</strong> control or <code>synkopa bpm 110</code>.</p></aside>
+        <section>
+          <h2 id="time-signatures">Change time signature</h2>
+          <p>A new song starts in 4/4. Use a time signature change to put a section of three quarter notes or seven eighth notes per bar on its own grid. Time signatures and tempo maps are available in Synkopa 0.9.37 and later.</p>
           <ol>
-            <li>Save the project and close it in the app.</li>
-            <li>Make a copy of the file and run this on the copy. It holds 110 BPM, ramps from bar 5 (beat 16), and reaches 140 BPM at bar 9 (beat 32). Beats count from 0, four to a bar.
-              <pre><code>synkopa -p song.synkopa apply --json '[{"op":"setTempoPoints","points":[{"beat":0,"bpm":110},{"beat":16,"bpm":110,"ramp":true},{"beat":32,"bpm":140}]}]' --label "Raise tempo into chorus"</code></pre>
-            </li>
-            <li>Reopen the file and play across bars 5–9.<span class="result">The song speeds up smoothly into bar 9.</span></li>
+            <li>If a loop is highlighted, double-click the ruler to clear it so a right-click opens the ruler menu.</li>
+            <li>Set the Playlist's <strong>Snap</strong> to <strong>bar</strong> if the change should land on an existing bar line.</li>
+            <li>To put a bridge in 7/8, right-click the Playlist ruler at the first bar of the bridge and choose <strong>Add time signature…</strong>.</li>
+            <li>Type <code>7/8</code> and press <kbd>Enter</kbd>.<span class="result">A 7/8 label appears on the ruler. The bar lines, bar snapping and metronome accents follow the new meter from there.</span></li>
+            <li>To return to 4/4, add another time signature at the next section and type <code>4/4</code>.</li>
           </ol>
-          <p>Add <code>--dry-run</code> to preview the change first. For a sudden jump instead of a ramp, set <code>"ramp":false</code> on the point at beat 16. To remove the tempo map, apply <code>[{"op":"setTempoPoints","points":[]}]</code>, or change the BPM in the app: that also clears the tempo points.</p>
+          <p>To set the meter for the whole song, start at bar 1. Drag a signature label to move the change, right-click it and choose <strong>Set meter…</strong> to edit it, or double-click it to remove it.</p>
+        </section>
+
+        <section>
+          <h2 id="tempo-map">Change tempo during the song</h2>
+          <p>The <strong>Tempo</strong> lane sits just above the Playlist ruler. Try a gradual rise from 110 BPM at bar 5 to 140 BPM at bar 9.</p>
+          <ol>
+            <li>In a project with no tempo points, set the toolbar's base tempo to <strong>110 BPM</strong>.</li>
+            <li>Right-click in the <strong>Tempo</strong> lane at bar 5 and choose <strong>Add tempo point here</strong>. The new point uses the base tempo.</li>
+            <li>Add a second point at bar 9. Right-click that point, choose <strong>Type a BPM…</strong> and enter <code>140</code>.</li>
+            <li>Right-click the point at bar 5 and turn on <strong>Glide to the next point</strong>.</li>
+            <li>In <strong>SONG</strong> mode, play across bars 5–9.<span class="result">The song speeds up into bar 9, and the toolbar shows the tempo at the playhead.</span></li>
+          </ol>
+          <figure>
+            <a class="shot" href="images/playlist-tempo-meter.webp"><img src="images/playlist-tempo-meter.webp" width="1484" height="237" alt="Playlist with the Tempo lane above the ruler. The line rises from 110 BPM at bar 5 to 140 BPM at bar 9. The ruler shows 7/8 at bar 5 and 4/4 at bar 7." loading="lazy"></a>
+            <figcaption>The Tempo lane is above the ruler. The 7/8 and 4/4 labels sit on the ruler itself.</figcaption>
+          </figure>
+          <p>Leave <strong>Glide to the next point</strong> off for an instant change at the next point. Drag a point to move it or change its BPM. Double-click a point to remove it.</p>
+          <aside class="note"><p>Changing <strong>BPM</strong> in the toolbar clears the tempo map. Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> to restore it. <a href="audio-editing.html#stretch">Follow project tempo</a> on audio clips applies to constant BPM changes.</p></aside>
+          <details>
+            <summary>Set the same tempo map from the command line</summary>
+            <p>On a copy of a 4/4 project that is closed in the app, run the following command. It holds 110 BPM from the start, then ramps from bar 5 to bar 9. The positions are measured in quarter notes from the start.</p>
+            <pre><code>synkopa -p song.synkopa apply --json '[{"op":"setTempoPoints","points":[{"beat":0,"bpm":110},{"beat":16,"bpm":110,"ramp":true},{"beat":32,"bpm":140}]}]' --label "Raise tempo into chorus"</code></pre>
+            <p>Add <code>--dry-run</code> to preview the edit. See <a href="cli.html">Work from the command line</a> for more on editing project files.</p>
+          </details>
         </section>
 
         <section>

@@ -81,11 +81,12 @@
             <li>Plug the microphone into your audio interface and put on headphones. With speakers, the backing track would leak into the microphone.</li>
             <li>Choose <strong>File → Settings… → Audio</strong>. Set <strong>Input</strong> to your interface and <strong>Output</strong> to the device your headphones are plugged into.</li>
             <li>In the Playlist, right-click the header of the track you want to sing on and choose <strong>Record into this track</strong>.<span class="result">A red dot on the header shows that recordings go there.</span></li>
-            <li>Right-click the round <strong>Record</strong> button in the toolbar. Tick <strong>Audio</strong> and untick <strong>Notes</strong>, so a MIDI keyboard does not record at the same time.</li>
+            <li>Right-click the round <strong>Record</strong> button in the toolbar. Tick <strong>Audio</strong> and untick <strong>Notes</strong> and <strong>Automation</strong> for an audio-only take.</li>
             <li>Click <strong>Record</strong>, or press <kbd>R</kbd>.<span class="result">The button turns red and an <strong>IN</strong> meter appears in the toolbar.</span></li>
             <li>Back in <strong>Settings → Audio</strong>, set <strong>Input channel</strong> to the socket your microphone uses: <strong>Input 1</strong> for the first one. The list fills only while Record or monitoring is on.</li>
             <li>Sing the loudest line of the song.<span class="result">The <strong>IN</strong> meter moves. If it reaches the top, turn down the gain knob on your interface.</span></li>
           </ol>
+          <p>Both <strong>Audio</strong> and <strong>Notes</strong> can be selected, but when Synkopa captures MIDI notes in a take it keeps the notes in place of the audio. Record the audio and the MIDI performance in separate passes to keep both.</p>
           <p>Without <strong>Record into this track</strong>, a recording goes to the first track that is empty from the playhead on, or to a new track below the others.</p>
           <div class="note"><p>The <strong>IN</strong> meter stays empty? Check the signal light on the interface, the socket you chose and that your operating system allows Synkopa to use the microphone. After changing the input, turn <strong>Record</strong> off and on again.</p></div>
         </section>
@@ -139,11 +140,11 @@
           <h2 id="take">3. Record a take</h2>
           <p>A <dfn>take</dfn> is one recorded pass of a part. Start with a single take of one phrase.</p>
           <ol>
+            <li>If part of the ruler is highlighted, a loop is set. Double-click the highlighted ruler area to clear it before recording a single pass.</li>
             <li>Click the Playlist ruler a bar before the phrase.<span class="result">The playhead moves there and the toolbar switches to <strong>SONG</strong>.</span></li>
-            <li>If part of the ruler is highlighted, a loop is set: double-click the ruler to clear it. With a loop, Synkopa records several takes instead of one.</li>
             <li>Optional: turn on <strong>1 BAR</strong> in the toolbar for a bar of clicks before recording starts, and press <kbd>Ctrl</kbd> + <kbd>M</kbd> for the metronome.</li>
-            <li>Press <kbd>R</kbd> to arm Record.<span class="result">The button is red and the status line says which track the recording goes to.</span></li>
-            <li>Press <kbd>Space</kbd> and perform the phrase.</li>
+            <li>Make sure <strong>Record</strong> is red. Press <kbd>R</kbd> only if it is off.<span class="result">The status line shows where the recording will go.</span></li>
+            <li>Press <kbd>Space</kbd> and perform the phrase. If <strong>1 BAR</strong> is on, wait for the count-in to end before you play.</li>
             <li>Press <kbd>Space</kbd> to stop.<span class="result">A new audio clip appears on the track.</span></li>
             <li>Press <kbd>R</kbd> to turn Record off, then press <kbd>Space</kbd> to listen back. While Record is on, <kbd>Space</kbd> starts a new recording.</li>
           </ol>
@@ -177,11 +178,12 @@
 
           <h3>Record several takes in a loop</h3>
           <ol>
-            <li>Drag across the Playlist ruler over the phrase, starting a little before it.<span class="result">The ruler highlights the loop.</span></li>
-            <li>Press <kbd>R</kbd>, then <kbd>Space</kbd>.</li>
+            <li>Drag across the Playlist ruler over the phrase, starting a little before it.<span class="result">The ruler highlights the loop and the playhead moves to its start.</span></li>
+            <li>Make sure <strong>Record</strong> is red, then press <kbd>Space</kbd>. Press <kbd>R</kbd> before starting only if Record is off.</li>
             <li>Perform the phrase each time the loop comes round, two or three times.</li>
-            <li>Press <kbd>Space</kbd> to stop, then <kbd>R</kbd> to turn Record off.<span class="result">One comp clip holds a take for each pass.</span></li>
+            <li>After a full pass, press <kbd>Space</kbd> to stop, then <kbd>R</kbd> to turn Record off.<span class="result">One comp clip holds the recorded takes.</span></li>
           </ol>
+          <p>When reusing a loop, make sure the playhead is at the left edge before you start. If you start partway through, the first pass begins there. Synkopa drops the final partial pass if it lasts less than a quarter note.</p>
 
           <h3>Pick the best parts</h3>
           <ol>

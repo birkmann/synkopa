@@ -170,6 +170,7 @@
           <h2 id="portable">Move a project to another computer</h2>
           <p>Because audio files live outside the project file, copying only the <code>.synkopa</code> file leaves its audio behind. Export a ZIP that collects everything.</p>
           <ol>
+            <li>If the project uses <a href="arrangement.html#tempo-map">tempo changes</a> or <a href="arrangement.html#time-signatures">time signatures</a>, confirm the other computer runs Synkopa 0.9.37 or newer. Saving the project in 0.9.36 or older drops those changes.</li>
             <li>Fix any <a href="#relink">missing audio</a> first.</li>
             <li>Choose <strong>File → Export project as ZIP…</strong> and pick where to save it.<span class="result">The status line says <strong>ZIP exported</strong>. The ZIP holds the project and an <code>Audio</code> folder with every sample and take.</span></li>
             <li>On the other computer, unzip the whole file.</li>

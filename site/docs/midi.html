@@ -163,8 +163,8 @@
             <li>Click the Playlist ruler where the file should start.</li>
             <li>Choose <strong>File → Import MIDI file…</strong> and pick the file. (Or drop the <code>.mid</code> on a Playlist track at the bar you want.)</li>
             <li>In the dialog, keep ticked only the parts you want, and check the instrument suggested next to each. Drum parts are mapped to library drum sounds.</li>
-            <li>Read any warnings at the top, for example about tempo changes the file contains.</li>
-            <li>Tick the tempo option only if the project should take the file's BPM. Leave it off when the song already has its tempo.</li>
+            <li>Check <strong>Use the file’s time</strong> if the project should take the file's tempo and meter. A file with only meter changes offers <strong>take the file’s meters</strong>. The option can start checked when the Playlist is empty.</li>
+            <li>To keep the project's tempo and time signatures, clear that option before importing. It controls tempo and meter together.</li>
             <li>Click <strong>Import</strong>.<span class="result">A new pattern clip appears on the Playlist and the Piano roll opens on one of its parts.</span></li>
           </ol>
           <figure class="annotated-shot">
@@ -193,7 +193,7 @@
               </ol>
             </figcaption>
           </figure>
-          <p>The tempo changed when it shouldn't have? Undo and import again with the tempo option off. The Playlist uses a 4/4 grid, so the dialog warns about other time signatures.</p>
+          <p>When you use the file's time, its tempo changes and time signatures move with the notes to the point where you import the clip. The imported time can replace your existing tempo or meter map. If the grid or tempo changes unexpectedly, undo the import and try again with the option off.</p>
           <h3>Import one part into an instrument you already set up</h3>
           <ol>
             <li>Right-click the channel in the Channel Rack and choose <strong>Import MIDI into this channel…</strong>.</li>
@@ -205,10 +205,10 @@
 
         <section>
           <h2 id="export-midi">Export a pattern or the song as MIDI</h2>
-          <p>Export MIDI to continue a part in another DAW or share an editable melody. A <code>.mid</code> holds notes only: the other app plays them with its own instruments. To share how your song actually sounds, use <a href="export.html">audio export</a>.</p>
+          <p>Export MIDI to continue a part in another DAW or share an editable melody. MIDI carries note data and musical timing. The other app plays the notes with its own instruments. To share your recorded audio and mix, use <a href="export.html">audio export</a>.</p>
           <ul>
             <li><strong>One pattern:</strong> right-click it in the Browser's <strong>PATTERNS</strong> tab and choose <strong>Export pattern as MIDI…</strong>.</li>
-            <li><strong>The whole song:</strong> choose <strong>File → Export song as MIDI…</strong>. It writes the pattern clips as placed on the Playlist.</li>
+            <li><strong>The whole song:</strong> choose <strong>File → Export song as MIDI…</strong>. It writes the notes from the pattern clips as placed on the Playlist, along with the song's tempo and time-signature changes. A tempo glide is written as tempo changes spaced one quarter note apart.</li>
           </ul>
           <p>To check the file, import it into a new project. If a pattern's export is greyed out, the pattern has no notes.</p>
         </section>

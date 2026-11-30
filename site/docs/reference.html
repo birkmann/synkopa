@@ -178,7 +178,8 @@
               <tr><td>Add an effect to the selected insert</td><td><kbd>Shift</kbd> + <kbd>F9</kbd></td></tr>
               <tr><td>Rename the selected insert</td><td><kbd>F2</kbd></td></tr>
               <tr><td>Route the selected Channel Rack channels here</td><td><kbd>Ctrl</kbd> + <kbd>L</kbd></td></tr>
-              <tr><td>Fader to 0 dB / pan to centre</td><td>Double-click it</td></tr>
+              <tr><td>Set a fader to 0 dB</td><td>Double-click or <kbd>Alt</kbd> + click the fader</td></tr>
+              <tr><td>Centre the pan</td><td><kbd>Alt</kbd> + click or middle-click the pan knob</td></tr>
               <tr><td>Solo an insert</td><td>Right-click its <strong>M</strong></td></tr>
               <tr><td>Insert menu (send, sidechain, effect chains)</td><td>Right-click the strip</td></tr>
               <tr><td>Reorder effects / move one to another insert</td><td>Drag it (<kbd>Ctrl</kbd>: copy)</td></tr>
@@ -189,9 +190,8 @@
           <div class="table"><table>
             <thead><tr><th scope="col">Action</th><th scope="col">Key or gesture</th></tr></thead>
             <tbody>
-              <tr><td>Change a knob or fader / fine</td><td>Drag up or down / <kbd>Ctrl</kbd> + drag</td></tr>
+              <tr><td>Change a knob or fader / fine</td><td>Drag up or down / hold <kbd>Ctrl</kbd> or <kbd>Shift</kbd> while dragging</td></tr>
               <tr><td>Reset a knob to its default</td><td><kbd>Alt</kbd> + click, or middle click</td></tr>
-              <tr><td>Back to the default value</td><td>Double-click, or <kbd>Alt</kbd> + click</td></tr>
               <tr><td>Type a value, automate, reset</td><td>Right-click the control</td></tr>
               <tr><td>Preview a sample in the Browser / the next one</td><td>Click it / <kbd>↓</kbd></td></tr>
               <tr><td>Add the selected sample as a channel</td><td><kbd>Enter</kbd></td></tr>
@@ -207,7 +207,7 @@
             <dt id="term-automation">Automation</dt>
             <dd>A curve on the Playlist that moves a control by itself while the song plays, such as a filter opening over eight bars. See <a href="automation.html">Automate controls</a>.</dd>
             <dt id="term-bar">Bar, beat, step</dt>
-            <dd>A bar is one count of “1 2 3 4”; each count is a beat. The Channel Rack splits a bar into 16 steps, four per beat.</dd>
+            <dd>A bar groups notes according to its <a href="arrangement.html#time-signatures">time signature</a>. In the Channel Rack, one step is a sixteenth note. A bar has 16 steps in 4/4, 12 in 3/4 and 14 in 7/8.</dd>
             <dt id="term-bpm">BPM</dt>
             <dd>Beats per minute: the tempo of the song, shown in the toolbar.</dd>
             <dt id="term-buffer">Buffer</dt>
@@ -293,7 +293,7 @@
             <li>In <strong>File → Settings… → Audio</strong>, choose your device under <strong>Input</strong>.</li>
             <li>Check that the interface is connected and that your operating system allows Synkopa to use the microphone.</li>
             <li>Right-click the Record button and make sure <strong>Audio</strong> is on.</li>
-            <li>Press <kbd>R</kbd> to arm recording, then speak or play.<span class="result">The <strong>IN</strong> meter moves.</span></li>
+            <li>Make sure <strong>Record</strong> is red. If it is off, press <kbd>R</kbd>, then speak or play.<span class="result">The <strong>IN</strong> meter moves.</span></li>
             <li>If the sound is on one side or from the wrong socket, set <strong>Input channel</strong> in Settings to the socket your microphone is plugged into.</li>
           </ol>
           <p>“Recording input could not open … Playback works” usually means another program holds the input, or the input and output are devices that cannot run together. Try the same device for both. More in <a href="record.html#input">Record and comp</a>.</p>
