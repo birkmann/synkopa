@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use crate::catalog::ParamDef;
-use crate::model::SynthState;
+use crate::model::{HybridState, SynthState};
 
 const fn p(id: &'static str, label: &'static str, min: f64, max: f64, def: f64, unit: &'static str, log: bool) -> ParamDef {
     ParamDef { id, label, min, max, def, unit, log, options: None }
@@ -178,9 +178,16 @@ params! {
     MACRO2 = p("macro2", "Macro 2", 0.0, 100.0, 0.0, "%", false);
     MACRO3 = p("macro3", "Macro 3", 0.0, 100.0, 0.0, "%", false);
     MACRO4 = p("macro4", "Macro 4", 0.0, 100.0, 0.0, "%", false);
+    SMP_LEVEL = p("smp_level", "Level", 0.0, 200.0, 0.0, "%", false);
+    SMP_COARSE = p("smp_coarse", "Coarse", -24.0, 24.0, 0.0, "st", false);
+    SMP_FINE = p("smp_fine", "Fine", -100.0, 100.0, 0.0, "ct", false);
+    SMP_START = p("smp_start", "Start", 0.0, 500.0, 0.0, "ms", false);
+    SMP_OSCFADE = p("smp_oscfade", "Osc fade-in", 0.0, 2000.0, 0.0, "ms", false);
 }
 
 pub const COUNT: usize = ix::COUNT;
+/// How many of them a synth channel has: all before the sample layer (a Hybrid has all).
+pub const SYNTH_COUNT: usize = ix::SMP_LEVEL;
 
 /// Resolved parameter values in [`PARAMS`] order (clamped, defaults filled in).
 pub type Patch = [f32; COUNT];
@@ -193,7 +200,7 @@ pub struct SectionDef {
 }
 
 /// (id, name, first param, last param + 1): the layout of the synth panel.
-const SECTIONS: [(&str, &str, usize, usize); 14] = [
+const SECTIONS: [(&str, &str, usize, usize); 15] = [
     ("osc1", "Osc 1", ix::O1_WAVE, ix::O2_WAVE),
     ("osc2", "Osc 2", ix::O2_WAVE, ix::SUB_LEVEL),
     ("subnoise", "Sub / Noise", ix::SUB_LEVEL, ix::UNI_VOICES),
@@ -207,11 +214,24 @@ const SECTIONS: [(&str, &str, usize, usize); 14] = [
     ("matrix", "Mod matrix", ix::M1_SRC, ix::V_MODE),
     ("voice", "Voice", ix::V_MODE, ix::FX_DRIVE),
     ("fx", "Effects", ix::FX_DRIVE, ix::MACRO1),
-    ("macros", "Macros", ix::MACRO1, ix::COUNT),
+    ("macros", "Macros", ix::MACRO1, ix::SMP_LEVEL),
+    // the sample layer of a Hybrid channel (see `voice::Layer`): a plain synth channel has none
+    ("layer", "Sample layer", ix::SMP_LEVEL, ix::COUNT),
 ];
 
+/// Every section, the sample layer's last.
 pub fn sections() -> Vec<SectionDef> {
     SECTIONS.iter().map(|&(id, name, a, b)| SectionDef { id, name, params: &PARAMS[a..b] }).collect()
+}
+
+/// The sections of a synth channel: all but the sample layer.
+pub fn synth_sections() -> Vec<SectionDef> {
+    sections().into_iter().filter(|s| s.id != "layer").collect()
+}
+
+/// The sample layer's section (a Hybrid channel's alone).
+pub fn layer_section() -> SectionDef {
+    sections().pop().expect("the layer section is last")
 }
 
 pub fn index_of(id: &str) -> Option<usize> {
@@ -242,6 +262,29 @@ pub fn resolve(s: &SynthState) -> Patch {
         }
     }
     p
+}
+
+/// Where a Hybrid channel's patch starts from instead of the synth's defaults: the sample layer
+/// at full level and oscillator 1 silent, so a new Hybrid channel plays its instrument alone.
+pub const HYBRID_BASE: [(usize, f32); 2] = [(ix::SMP_LEVEL, 100.0), (ix::O1_LEVEL, 0.0)];
+
+/// The patch a Hybrid channel plays: its parameters over [`HYBRID_BASE`] over the defaults.
+pub fn resolve_hybrid(h: &HybridState) -> Patch {
+    let mut p = defaults();
+    for (i, v) in HYBRID_BASE {
+        p[i] = v;
+    }
+    for (k, v) in &h.synth.params {
+        if let Some(i) = index_of(k) {
+            p[i] = clamp(i, *v);
+        }
+    }
+    p
+}
+
+/// True for the parameters of the sample layer, which only a Hybrid channel has.
+pub fn is_layer(i: usize) -> bool {
+    i >= SYNTH_COUNT
 }
 
 /// Parameters that glide (smoothed on the audio thread) when changed; the rest switch at once.

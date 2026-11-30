@@ -265,6 +265,8 @@ synkopa channels --ch "String Section" --articulation pizzicato   # a Keys chann
 synkopa channels --ch "Grand Piano" --param release --value 600    # its knobs: release, attack (ms), dynamics, width, noise (%), tone (−100..100), tune (cents)
 synkopa channels --musicbox                          # the Music Box: the modeled tine instrument (see docs/musicbox.md)
 synkopa channels --ch "Music Box" --param ring --value 140     # its knobs: ring, brightness, body, mechanical, spread (%); release (ms)
+synkopa channels --hybrid "Glass Bell"               # a Hybrid: an instrument's recordings layered with the synth (see docs/hybrid.md; "" = the grand piano alone)
+synkopa channels --ch "Glass Bell" --instrument vibraphone    # other recordings under the same patch; --preset and --param work as on a synth (plus smp_level, smp_coarse, smp_fine, smp_start, smp_oscfade)
 synkopa channels --plugin serum                      # a scanned VST3 instrument (name, start of one, or class id; `synkopa plugins --rescan` first)
 synkopa plugin-params --fx 1007                      # its parameters: a plugin channel's id works wherever an effect id does
 synkopa channels --ch Kick --group Drums             # the Channel Rack filter group ("" = none, unsorted)

@@ -358,9 +358,12 @@ impl Engine {
         tl.song_end = TOTAL_BEATS;
         let _ = cmd_tx.push(Cmd::Graph(Box::new(graph)));
         for ch in &project.channels {
-            if let ChannelSrc::Synth { synth } = &ch.src {
-                let _ = cmd_tx.push(Cmd::SynthAdd(Box::new(crate::poly::SynthInst::new(ch.id, crate::poly::params::resolve(synth), sr))));
-            }
+            let patch = match &ch.src {
+                ChannelSrc::Synth { synth } => crate::poly::params::resolve(synth),
+                ChannelSrc::Hybrid { hybrid } => crate::poly::params::resolve_hybrid(hybrid),
+                _ => continue,
+            };
+            let _ = cmd_tx.push(Cmd::SynthAdd(Box::new(crate::poly::SynthInst::new(ch.id, patch, sr))));
         }
         // plugin instruments: the render's own instances, from the saved state, in offline mode
         for ch in &project.channels {

@@ -79,7 +79,7 @@ export function SynthBrowser(props: {
     else if (e.key === 'ArrowUp') { e.preventDefault(); pick(shown()[at() < 0 ? n - 1 : Math.max(0, at() - 1)]); }
   };
 
-  const count = (id: string) => (id === 'all' ? props.cat.presets.length : id === 'fav' ? favs().length : props.cat.presets.filter(p => p.category === id).length);
+  const count = (id: string) => (id === 'all' ? props.cat.presets.length : id === 'fav' ? props.cat.presets.filter(p => favs().includes(p.name)).length : props.cat.presets.filter(p => p.category === id).length);
   const rails = () => ['all', 'fav', ...props.cat.categories.filter(c => count(c) > 0)];
   const railName = (id: string) => (id === 'all' ? t('b.sp.allPresets') : id === 'fav' ? t('c.picker.cat.fav') : tName(id));
 

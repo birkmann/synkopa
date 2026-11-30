@@ -116,6 +116,13 @@ export const SAMPLE_ROOT = 60;
  */
 export interface SynthState { preset: string | null; params: Record<string, number> }
 /**
+ * A Hybrid channel's sound: the Synkopa Instruments instrument whose recordings are its sample
+ * layer (`KeysInstrument.id`) and the synth patch they play through. The parameters are the
+ * synth's plus the layer's (`Catalog.hybrid.layer`); a missing id plays `Catalog.hybrid.base`'s
+ * value, else the synth's default.
+ */
+export interface HybridState extends SynthState { instrument: string }
+/**
  * Synkopa Instruments (sampled instruments, crates/engine/src/keys.rs): `instrument` = a catalog id
  * (`KeysInstrument.id`; absent in old projects = the grand piano); `release` = how long a note
  * rings after its key is let go, in ms — absent = each region's own time, as the instrument was
@@ -220,6 +227,7 @@ export type ChannelSrc =
   /** `slices`: slice mode, where each slice starts (increasing fractions of the file); absent = off. */
   | { kind: 'sample'; source: Id; sampler: SamplerState; slices?: number[] }
   | { kind: 'synth'; synth: SynthState }
+  | { kind: 'hybrid'; hybrid: HybridState }
   | { kind: 'keys'; keys: KeysState }
   | { kind: 'musicbox'; musicBox: MusicBoxState }
   | { kind: 'plugin'; plugin: PluginRef };
@@ -537,7 +545,7 @@ export type AutoTarget =
   /** A Channel Rack channel's fader position and pan. */
   | { kind: 'chanVol'; id: Id }
   | { kind: 'chanPan'; id: Id }
-  /** A synth channel's parameter (`Catalog.synth` id). */
+  /** A synth or Hybrid channel's parameter (`Catalog.synth` id; a Hybrid's also `Catalog.hybrid.layer`'s). */
   | { kind: 'synth'; chanId: Id; param: string }
   /** A Synkopa Instruments channel's release (ms, log) or dynamics (%). */
   | { kind: 'keys'; chanId: Id; param: KeysParam }
@@ -683,6 +691,13 @@ export interface Preset { name: string; params: Record<string, number>; bands?: 
 export interface SynthSection { id: string; name: string; params: ParamDef[] }
 /** A factory synth preset: `params` is the complete parameter set (every id). */
 export interface SynthPreset { name: string; category: string; params: Record<string, number> }
+/** A factory Hybrid preset: its complete parameter set and the instrument of its sample layer. */
+export interface HybridPreset extends SynthPreset { instrument: string }
+/**
+ * The Hybrid's part of the catalog: the sample layer's section, the values a Hybrid starts from
+ * where they differ from the synth's defaults (`base`, by parameter id) and its presets.
+ */
+export interface HybridCatalog { layer: SynthSection; base: Record<string, number>; categories: string[]; presets: HybridPreset[] }
 export interface SynthCatalog {
   sections: SynthSection[]; categories: string[]; presets: SynthPreset[];
   /** One cycle of every frame of every oscillator wave, `[wave][frame][point]` (peak 1): what the panel draws. */
@@ -693,6 +708,8 @@ export interface Catalog {
   presets: Partial<Record<FxKind, Preset[]>>;
   /** The built-in synth (Channel Rack channels of kind `synth`). */
   synth: SynthCatalog;
+  /** The Hybrid (kind `hybrid`): what it has beside the synth's sections. */
+  hybrid: HybridCatalog;
   /** Warp's factory slots (catalog.rs `warp`). */
   warp?: WarpMaps;
   /** Warp's map library by category (catalog.rs `warpLibrary`), loaded into a slot from its menu. */

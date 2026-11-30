@@ -128,7 +128,7 @@ the kit and its mixer routing in every pattern.
   repitches it, `root` = the key at which the file plays at its own pitch, default 60 = C5 in
   FL's naming / C4 in this app's labels; `sampler` = how it plays, see below), `keys` (Synkopa
   Keys, sampled SFZ instruments: `keys: {instrument, release?, dynamics, articulation?, attack, tone, width, tune, noise}`, see [keys.md](keys.md)), `synth` (the built-in polyphonic synth, `synth: {preset, params}` with
-  parameter ids from `fx_catalog().synth`; see [synth.md](synth.md)) or `plugin` (a hosted VST3
+  parameter ids from `fx_catalog().synth`; see [synth.md](synth.md)) `hybrid` (an instrument's recordings layered with the synth in one voice, `hybrid: {instrument, preset, params}`; see [hybrid.md](hybrid.md)) or `plugin` (a hosted VST3
   instrument, `plugin: PluginRef`; see [Plugin instruments](#plugin-instruments)). `vol` is a fader position (unity = 0.7937, gain normalised so unity is exactly
   1), `pan` −1..1 (balance law of the mixer), `mute`/`solo` (with any solo, only soloed
   channels play), `insert`: a mixer insert id, or `null` = **the insert of the playlist track

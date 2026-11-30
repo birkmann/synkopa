@@ -1,7 +1,7 @@
 // The built-in synth's channel data: presets, parameter values and new channels. Pure logic over
 // the catalog (`Catalog.synth`, served by the engine; the mock serves the generated copy in
 // api/synthCatalog.ts). Mirrors crates/engine/src/poly/params.rs.
-import { VOL_UNITY, type Channel, type Id, type ParamDef, type SynthCatalog, type SynthPreset, type SynthState } from '../api/types';
+import { VOL_UNITY, type Catalog, type Channel, type HybridCatalog, type HybridPreset, type Id, type ParamDef, type SynthCatalog, type SynthPreset, type SynthState } from '../api/types';
 import { tName } from './i18n';
 
 /** Every parameter definition, in panel order. */
@@ -40,6 +40,49 @@ export function presetState(cat: SynthCatalog, name: string | null): SynthState 
 /** Key a step plays: basses an octave and a half lower than everything else. */
 export const synthRoot = (category: string | undefined) => (category === '808' || category === 'Bas' ? 36 : 60);
 
+/** The synth patch a channel plays: a synth's, or a Hybrid's (its instrument is beside it). */
+export const synthOf = (c: Channel): SynthState | null => (c.kind === 'synth' ? c.synth : c.kind === 'hybrid' ? c.hybrid : null);
+
+const hybridViews = new WeakMap<HybridCatalog, SynthCatalog>();
+/**
+ * A Hybrid's parameters and presets as a synth catalog: the synth's sections with the Hybrid's
+ * starting values, then the sample layer's section; the Hybrid's own categories and presets.
+ * One object per catalog, so it can be a component's stable input.
+ */
+export function hybridView(synth: SynthCatalog, h: HybridCatalog): SynthCatalog {
+  let v = hybridViews.get(h);
+  if (!v) {
+    const based = (d: ParamDef): ParamDef => (d.id in h.base ? { ...d, def: h.base[d.id] } : d);
+    v = {
+      ...synth,
+      sections: [...synth.sections, h.layer].map(s => ({ ...s, params: s.params.map(based) })),
+      categories: h.categories,
+      presets: h.presets,
+    };
+    hybridViews.set(h, v);
+  }
+  return v;
+}
+
+/** The catalog a channel's patch is read against: the synth's, or the Hybrid's view of it. */
+export const catalogFor = (cat: Catalog, c: Pick<Channel, 'kind'>): SynthCatalog => (c.kind === 'hybrid' ? hybridView(cat.synth, cat.hybrid) : cat.synth);
+
+/** The instrument a Hybrid plays when it names none (`keys::DEFAULT_INSTRUMENT`). */
+export const HYBRID_DEFAULT_INSTRUMENT = 'grand-piano';
+
+/**
+ * A new Hybrid channel playing preset `name`, or the grand piano's recordings alone. `cat` is
+ * the Hybrid's view ([`hybridView`]).
+ */
+export function newHybridChannel(cat: SynthCatalog, id: Id, name: string | null, color = '#5fb8a8'): Channel {
+  const p = name ? (synthPreset(cat, name) as HybridPreset | undefined) : undefined;
+  return {
+    id, name: p ? tName(p.name) : 'Hybrid', color, kind: 'hybrid',
+    hybrid: { instrument: p?.instrument ?? HYBRID_DEFAULT_INSTRUMENT, ...presetState(cat, p?.name ?? null) },
+    vol: VOL_UNITY, pan: 0, mute: false, solo: false, insert: null, root: 60,
+  };
+}
+
 /** A new synth channel playing preset `name` (or the blank patch). */
 export function newSynthChannel(cat: SynthCatalog, id: Id, name: string | null, color = '#9b7cf8'): Channel {
   const synth = presetState(cat, name);
@@ -52,15 +95,20 @@ export function newSynthChannel(cat: SynthCatalog, id: Id, name: string | null, 
 
 /** `c` with one parameter changed (clamped); the preset name is dropped (the sound is edited). */
 export function withSynthParam(cat: SynthCatalog, c: Channel, id: string, v: number): Channel {
-  if (c.kind !== 'synth') return c;
   const d = synthParam(cat, id);
   if (!d) return c;
+  if (c.kind === 'hybrid') return { ...c, hybrid: { ...c.hybrid, preset: null, params: { ...c.hybrid.params, [id]: clampSynth(d, v) } } };
+  if (c.kind !== 'synth') return c;
   return { ...c, synth: { preset: null, params: { ...c.synth.params, [id]: clampSynth(d, v) } } };
 }
 
 /** `c` switched to preset `name` (keeps the channel's name, routing and levels). */
 export function withSynthPreset(cat: SynthCatalog, c: Channel, name: string): Channel {
-  if (c.kind !== 'synth' || !synthPreset(cat, name)) return c;
+  const p = synthPreset(cat, name);
+  if (!p) return c;
+  // a Hybrid preset brings the instrument of its sample layer
+  if (c.kind === 'hybrid') return { ...c, hybrid: { instrument: (p as HybridPreset).instrument ?? c.hybrid.instrument, ...presetState(cat, name) } };
+  if (c.kind !== 'synth') return c;
   return { ...c, synth: presetState(cat, name) };
 }
 

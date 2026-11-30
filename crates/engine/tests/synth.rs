@@ -85,7 +85,7 @@ fn synth_channels_round_trip_and_old_projects_still_load() {
     let ch = json["channels"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap();
     assert_eq!(ch["kind"], "synth");
     assert_eq!(ch["synth"]["preset"], "Pad Warm");
-    assert_eq!(ch["synth"]["params"].as_object().unwrap().len(), params::COUNT);
+    assert_eq!(ch["synth"]["params"].as_object().unwrap().len(), params::SYNTH_COUNT);
     let back: Project = serde_json::from_value(json).unwrap();
     assert_eq!(back, p);
     // a synth channel written without its `synth` object plays the default patch
@@ -193,7 +193,7 @@ fn the_catalog_lists_sections_and_complete_presets() {
     names.dedup();
     assert_eq!(names.len(), cat.synth.presets.len(), "preset names must be unique");
     for p in &cat.synth.presets {
-        assert_eq!(p.params.len(), params::COUNT, "{}", p.name);
+        assert_eq!(p.params.len(), params::SYNTH_COUNT, "{}", p.name);
         assert!(cat.synth.categories.contains(&p.category), "{}", p.name);
         for (k, v) in &p.params {
             let d = &params::PARAMS[params::index_of(k).unwrap()];

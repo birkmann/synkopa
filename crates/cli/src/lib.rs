@@ -111,10 +111,12 @@ PATTERNS & CHANNELS  (steps: x = on, 1-9 = velocity 10-90 %, . = off; spaces and
   channels                                 Channel Rack: ids, instrument/sample, volume, pan, insert
   channels --add kick-808|snare|marimba…   add a sampler of a standard-library sample (--sample SOURCE_ID: of a project source)
   channels --keys [--instrument ID]        add Synkopa Instruments (default the grand piano; instruments in `catalog`)
-  channels --ch C --instrument ID          switch a Keys channel's instrument; --articulation NAME picks one (strings)
+  channels --ch C --instrument ID          switch a Keys or Hybrid channel's instrument; --articulation NAME picks one (Keys)
   channels --musicbox                      add the Music Box, the modeled tine instrument
   channels --plugin "NAME|CID"             add a scanned VST3 instrument (name, start of a name, or class id)
   channels --synth "PRESET"                add a synth channel ("" = blank patch); --ch C --preset NAME loads one
+  channels --hybrid "PRESET"               add a Hybrid: an instrument's recordings layered with the synth ("" = the grand
+                                           piano alone; --instrument ID: another instrument's recordings; presets in `catalog`)
   channels --ch C --param ID --value V     one knob of a synth (ids in `catalog`), of Synkopa Instruments (release ms, 0 = the
                                            instrument's; dynamics %)
                                            or of the Music Box (ring, brightness, body, mechanical, spread %; release ms)
@@ -947,6 +949,9 @@ fn run(cx: &Cx, cmd: &str, a: &Args) -> Result<Value, Fail> {
             }
             if a.has("synth") {
                 args["synth"] = json!(a.get("synth").unwrap_or(""));
+            }
+            if a.has("hybrid") {
+                args["hybrid"] = json!(a.get("hybrid").unwrap_or(""));
             }
             if let Some(v) = a.get("plugin") {
                 args["plugin"] = json!(v);

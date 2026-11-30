@@ -198,7 +198,11 @@ pub(crate) fn sample_audio(store: &SourceStore, chans: &[Channel]) -> HashMap<Id
         .iter()
         .filter_map(|c| match c.src {
             ChannelSrc::Sample { source, .. } => store.get(source).map(|a| (source, a.clone())),
-            ChannelSrc::Synth { .. } | ChannelSrc::Keys { .. } | ChannelSrc::MusicBox { .. } | ChannelSrc::Plugin { .. } => None,
+            ChannelSrc::Synth { .. }
+            | ChannelSrc::Keys { .. }
+            | ChannelSrc::MusicBox { .. }
+            | ChannelSrc::Hybrid { .. }
+            | ChannelSrc::Plugin { .. } => None,
         })
         .collect()
 }
@@ -226,6 +230,7 @@ fn sync_synths(c: &mut Core, sr: f32) {
         .iter()
         .filter_map(|ch| match &ch.src {
             ChannelSrc::Synth { synth } => Some((ch.id, crate::poly::params::resolve(synth))),
+            ChannelSrc::Hybrid { hybrid } => Some((ch.id, crate::poly::params::resolve_hybrid(hybrid))),
             _ => None,
         })
         .collect();
@@ -390,6 +395,8 @@ fn build_patterns(
                 ChannelSrc::Synth { .. } => (crate::synth::VoiceKind::Synth, None),
                 ChannelSrc::Keys { .. } => (crate::synth::VoiceKind::Keys, None),
                 ChannelSrc::MusicBox { .. } => (crate::synth::VoiceKind::MusicBox, None),
+                // a Hybrid is a synth instance that also reads its instrument's recordings
+                ChannelSrc::Hybrid { .. } => (crate::synth::VoiceKind::Synth, None),
                 ChannelSrc::Plugin { .. } => (crate::synth::VoiceKind::Plugin, None),
             };
             let ks = match &c.src {
@@ -428,7 +435,10 @@ fn build_patterns(
                 sample,
                 smp,
                 slices,
-                keys: ks.and_then(|k| keys.get(&k.instrument).cloned()),
+                keys: match &c.src {
+                    ChannelSrc::Hybrid { hybrid } => keys.get(&hybrid.instrument).cloned(),
+                    _ => ks.and_then(|k| keys.get(&k.instrument).cloned()),
+                },
                 keys_sw: ks.and_then(|k| k.articulation),
                 keys_auto: ks
                     .filter(|k| k.articulation.is_none())
@@ -777,10 +787,13 @@ fn resolve_target(p: &Project, t: &AutoTarget) -> Option<TargetRt> {
         AutoTarget::ChanPan { id } => TargetRt::ChanPan(p.channels.iter().position(|c| c.id == *id)?),
         AutoTarget::Synth { chan_id, param } => {
             let c = p.channels.iter().find(|c| c.id == *chan_id)?;
-            if !matches!(c.src, ChannelSrc::Synth { .. }) {
-                return None;
-            }
+            // a Hybrid's parameters are the synth's; the sample layer's are the Hybrid's alone
             let idx = crate::poly::params::index_of(param)?;
+            match c.src {
+                ChannelSrc::Synth { .. } if !crate::poly::params::is_layer(idx) => {}
+                ChannelSrc::Hybrid { .. } => {}
+                _ => return None,
+            }
             let d = &crate::poly::params::PARAMS[idx];
             TargetRt::Synth { chan: *chan_id, idx, min: d.min as f32, max: d.max as f32, log: d.log, choice: d.options.is_some() }
         }

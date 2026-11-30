@@ -1958,6 +1958,9 @@ pub struct Catalog {
     pub presets: BTreeMap<FxKind, Vec<Preset>>,
     /// The built-in synth (Channel Rack channels of kind `synth`): its parameter sections and presets.
     pub synth: crate::poly::SynthCatalog,
+    /// The Hybrid (Channel Rack channels of kind `hybrid`): its sample-layer section, the
+    /// values it starts from and its presets. Its other sections are the synth's.
+    pub hybrid: crate::poly::hybrid::HybridCatalog,
     /// Warp's factory slots (what a new Warp holds, and what "restore slot" brings back).
     pub warp: crate::model::WarpMaps,
     /// Warp's map library: ready-made maps by category, loaded into a slot from its menu.
@@ -1970,6 +1973,7 @@ pub fn catalog() -> Catalog {
         types: BUILTIN.iter().map(|&k| (k, TypeDef { name: type_name(k), params: params(k) })).collect(),
         presets: BUILTIN.iter().map(|&k| (k, presets(k))).collect(),
         synth: crate::poly::catalog(),
+        hybrid: crate::poly::hybrid::catalog(),
         warp: crate::dsp::warp::factory_maps(),
         warp_library: crate::dsp::warp::library(),
     }

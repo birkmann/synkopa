@@ -4,11 +4,12 @@
 // `putChannel` (engine fast path, held notes follow).
 import { For, Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { createSignal, effect, onCleanup, onMount } from '../lib/reactive';
-import type { AutoTarget, Channel, ParamDef, SynthCatalog } from '../api/types';
+import { createSignal, effect, onCleanup, onMount, watch } from '../lib/reactive';
+import { be } from '../api/backend';
+import type { AutoTarget, Channel, KeysStatus, ParamDef, SynthCatalog } from '../api/types';
 import { t, tName } from '../lib/i18n';
 import { pFmt, pNorm, pVal } from '../lib/presets';
-import { clampSynth, filterDb, synthParam, synthValue, withSynthParam, withSynthPreset } from '../lib/synth';
+import { catalogFor, clampSynth, filterDb, synthOf, synthParam, synthValue, withSynthParam, withSynthPreset } from '../lib/synth';
 import { autoDisplay, autoTweak, autoWheel, isAutomated, isOverridden, paramMenu, type Tweak } from '../state/automation';
 import { commit, Gesture } from '../state/edit';
 import { audition, chanById, chanOp } from '../state/pattern';
@@ -18,7 +19,8 @@ import { Knob, Segmented } from '../ui/Knob';
 import { SynthBrowser } from './SynthBrowser';
 import { rgba, T, themeVersion } from '../ui/theme';
 
-type SynthCh = Channel & { kind: 'synth' };
+/** A synth channel, or a Hybrid: the same patch with a sample layer (see [`LayerStrip`]). */
+type SynthCh = Channel & { kind: 'synth' | 'hybrid' };
 type Ctx = {
   cat: SynthCatalog; ch: () => SynthCh;
   /** The value a control shows: the automated one while it plays, else the patch's. */
@@ -35,13 +37,13 @@ type Ctx = {
 /** First wavetable (Shape is its position), the saw and square waves (params::WAVES). */
 const WT_FIRST = 8, SAW = 2, SQUARE = 3;
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
-const C_OSC = '#a78bfa', C_FLT = '#f59e0b', C_ENV = '#34d399', C_LFO = '#60a5fa', C_FX = '#f472b6';
+const C_OSC = '#a78bfa', C_FLT = '#f59e0b', C_ENV = '#34d399', C_LFO = '#60a5fa', C_FX = '#f472b6', C_SMP = '#5fb8a8';
 type Tab = 'osc' | 'mod' | 'fx';
 const [lastTab, setLastTab] = createSignal<Tab>('osc');
 
 /** `side`: the channel's own knobs (level, pan, root), drawn in the synth's knob strip. */
 export function SynthPanel(props: { c: Channel; side?: JSX.Element }) {
-  const cat = () => S.catalog?.synth as SynthCatalog | undefined;
+  const cat = () => (S.catalog ? catalogFor(S.catalog, props.c) : undefined);
   return (
     <Show when={cat()} fallback={<div class="note" style={{ padding: '14px' }}>{t('b.sp.unavailable')}</div>}>
       {c => <Panel cat={c()} c={props.c} side={props.side} />}
@@ -52,7 +54,7 @@ export function SynthPanel(props: { c: Channel; side?: JSX.Element }) {
 function Panel(props: { cat: SynthCatalog; c: Channel; side?: JSX.Element }) {
   const ch = () => (chanById(props.c.id) ?? props.c) as SynthCh;
   const target = (id: string) => ({ kind: 'synth' as const, chanId: ch().id, param: id });
-  const v = (id: string) => autoDisplay(target(id)) ?? synthValue(props.cat, ch().synth, id);
+  const v = (id: string) => autoDisplay(target(id)) ?? synthValue(props.cat, synthOf(ch())!, id);
   const def = (id: string) => synthParam(props.cat, id);
   const set = (id: string, x: number, label?: string) => {
     const d = def(id); if (!d) return;
@@ -64,7 +66,7 @@ function Panel(props: { cat: SynthCatalog; c: Channel; side?: JSX.Element }) {
     paramMenu(x, y, target(id), () => set(id, d.def), ch().color);
   };
   const ctx: Ctx = { cat: props.cat, ch, v, set, def, auto, target, menu };
-  const presetName = () => ch().synth.preset;
+  const presetName = () => synthOf(ch())!.preset;
   const list = () => props.cat.presets;
   const load = (name: string) => { commit([chanOp(withSynthPreset(props.cat, ch(), name))], t('b.sp.presetUndo')); say(t('b.sp.presetSay', { name: tName(name) })); };
   const step = (d: number) => {
@@ -108,11 +110,93 @@ function Panel(props: { cat: SynthCatalog; c: Channel; side?: JSX.Element }) {
         </div>
         <Show when={props.side}><div class="syn-sgrp">{props.side}</div></Show>
       </div>
+      <Show when={ch().kind === 'hybrid'}><LayerStrip ctx={ctx} /></Show>
       <Show when={!browsing()} fallback={<SynthBrowser cat={props.cat} current={presetName()} load={browseLoad} close={() => setBrowsing(false)} />}>
         <Show when={lastTab() === 'osc'}><OscTab ctx={ctx} /></Show>
         <Show when={lastTab() === 'mod'}><ModTab ctx={ctx} /></Show>
         <Show when={lastTab() === 'fx'}><FxTab ctx={ctx} /></Show>
       </Show>
+    </div>
+  );
+}
+
+/**
+ * A Hybrid's sample layer: the instrument whose recordings it plays, where they stand on this
+ * computer (a missing kit is one click from here; until then only the oscillators sound), and
+ * the layer's level, tuning and start.
+ */
+function LayerStrip(props: { ctx: Ctx }) {
+  const c = props.ctx;
+  const ch = () => c.ch() as Channel & { kind: 'hybrid' };
+  const [st, setSt] = createSignal<KeysStatus | null>(null);
+  /** The kit being downloaded and its progress 0..1. */
+  const [dl, setDl] = createSignal<{ kit: string; p: number } | null>(null);
+  /** A failed status query, and apart from it a failed download (a status that comes back fine
+   *  must not dismiss a download that still needs another try). */
+  const [err, setErr] = createSignal<string | null>(null);
+  const [dlErr, setDlErr] = createSignal<string | null>(null);
+  /** The download's progress when it is the shown instrument's kit. */
+  const busy = () => { const d = dl(); return d && d.kit === cur()?.kit ? d.p : null; };
+  const refresh = () => void be().keysStatus().then(s => { setErr(null); setSt(s); }).catch(e => setErr(String(e)));
+  const inst = () => ch().hybrid.instrument;
+  const all = () => st()?.instruments ?? [];
+  const cur = () => all().find(i => i.id === inst()) ?? null;
+  onMount(() => {
+    refresh();
+    const offs = [
+      be().on('keys-status', setSt),
+      be().on('library-progress', p => {
+        if (dl()?.kit !== p.id) return;
+        if (p.error) { setDl(null); setDlErr(p.error); } else if (p.total) setDl({ kit: p.id, p: p.done / p.total });
+      }),
+    ];
+    onCleanup(() => offs.forEach(o => void o.then(un => un())));
+  });
+  // another instrument (picked here or brought by a preset): where its recordings stand
+  watch(inst, () => { setDlErr(null); refresh(); }, { defer: true });
+  const pick = (id: string) => {
+    if (id === inst()) return;
+    // (the parameters copied out of the store: an op is cloned on its way to the engine)
+    commit([chanOp(ch(), { hybrid: { instrument: id, preset: null, params: { ...ch().hybrid.params } } } as Partial<Channel>)], t('b.kp.instCh'));
+  };
+  const download = async () => {
+    const i = cur(); if (!i || dl() != null) return;
+    setErr(null); setDlErr(null); setDl({ kit: i.kit, p: 0 });
+    try { await be().libraryInstall(i.kit); say(t('b.kp.downloaded', { name: i.name })); }
+    catch (e) { setDlErr(String(e)); }
+    finally { setDl(null); refresh(); }
+  };
+  const retry = () => { setErr(null); void be().keysRetry(inst()).then(setSt).catch(e => setErr(String(e))); };
+  return (
+    <div class="syn-layer">
+      <span class="t">{t('b.hy.layer')}</span>
+      <select class="syn-sel syn-inst" aria-label={t('b.hy.instrument')} title={t('b.hy.instrumentTip')} onChange={e => pick(e.currentTarget.value)}>
+        <For each={all().length ? all().map(i => ({ id: i.id, name: i.name })) : [{ id: inst(), name: inst() }]}>
+          {i => <option value={i.id} selected={i.id === inst()}>{i.name}</option>}
+        </For>
+      </select>
+      <Show when={cur()}>{i => (
+        <>
+          <Show when={busy() != null}><span class="syn-lstate">{t('b.hy.downloading', { pct: Math.round(busy()! * 100) })}</span></Show>
+          <Show when={busy() == null && !i().installed}>
+            <button class="smallbtn" disabled={dl() != null} onClick={download}>{t('b.hy.download', { mb: Math.max(1, Math.round(i().bytes / 1e6)) })}</button>
+            <span class="syn-lstate warn">{t('b.hy.missing')}</span>
+          </Show>
+          <Show when={busy() == null && i().installed && i().state === 'loading'}><span class="syn-lstate">{t('b.hy.loading')}</span></Show>
+          <Show when={busy() == null && i().state === 'error'}>
+            <span class="syn-lstate warn">{i().error ?? t('b.hy.failed')}</span>
+            <button class="smallbtn" onClick={retry}>{t('b.kp.retry')}</button>
+          </Show>
+        </>
+      )}</Show>
+      <Show when={dlErr() ?? err()}>{m => <span class="syn-lstate warn">{m()}</span>}</Show>
+      <div class="syn-sgrp push">
+        <K ctx={c} id="smp_level" label={t('b.hy.level')} color={C_SMP} hint={t('b.hy.levelHint')} />
+        <K ctx={c} id="smp_coarse" label={t('b.hy.coarse')} color={C_SMP} />
+        <K ctx={c} id="smp_fine" label={t('b.hy.fine')} color={C_SMP} />
+        <K ctx={c} id="smp_start" label={t('b.hy.start')} color={C_SMP} hint={t('b.hy.startHint')} />
+        <K ctx={c} id="smp_oscfade" label={t('b.hy.oscFade')} color={C_OSC} hint={t('b.hy.oscFadeHint')} />
+      </div>
     </div>
   );
 }

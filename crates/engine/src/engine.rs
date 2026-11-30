@@ -1614,7 +1614,7 @@ impl Engine {
         v
     }
 
-    /// The instruments the project's Keys channels play, each once, in catalog-id order.
+    /// The instruments the project's Keys and Hybrid channels play, each once, in catalog-id order.
     pub fn keys_instruments(&self) -> Vec<String> {
         let c = self.core.lock();
         let mut v: Vec<String> = c
@@ -1623,6 +1623,7 @@ impl Engine {
             .iter()
             .filter_map(|ch| match &ch.src {
                 ChannelSrc::Keys { keys } => Some(keys.instrument.clone()),
+                ChannelSrc::Hybrid { hybrid } => Some(hybrid.instrument.clone()),
                 _ => None,
             })
             .collect();
@@ -1631,9 +1632,9 @@ impl Engine {
         v
     }
 
-    /// True when the project has a Synkopa Instruments channel.
+    /// True when a channel of the project plays Synkopa Instruments recordings.
     pub fn uses_keys(&self) -> bool {
-        self.core.lock().project.channels.iter().any(|c| matches!(c.src, ChannelSrc::Keys { .. }))
+        self.core.lock().project.channels.iter().any(|c| matches!(c.src, ChannelSrc::Keys { .. } | ChannelSrc::Hybrid { .. }))
     }
 }
 

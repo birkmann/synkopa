@@ -58,13 +58,13 @@ export function toggleChannelWindow(id: Id, settings = false) {
   if (kind === 'plugin' && !settings) { togglePlugin(id, () => toggleChannelWindow(id, true)); return; }
   if (settings && chanWin()?.id === id) return;
   if (chanWin()?.id === id) { closeChannelWindow(); return; }
-  const width = kind === 'synth' ? 900 : kind === 'keys' ? 980 : kind === 'musicbox' ? 700 : kind === 'plugin' ? 560 : Math.min(620, window.innerWidth - 20);
+  const width = kind === 'synth' || kind === 'hybrid' ? 900 : kind === 'keys' ? 980 : kind === 'musicbox' ? 700 : kind === 'plugin' ? 560 : Math.min(620, window.innerWidth - 20);
   // beside the Channel Rack: the floating window, or the docked panel's place on screen
   const dk = docked('rack') ? document.querySelector('.rackwin')?.getBoundingClientRect() : undefined;
   const r = dk ? { x: dk.left, y: dk.top, w: dk.width } : U.rackWin, W = window.innerWidth;
   const center = Math.max(20, (W - width) / 2);
   const x = r && r.x + r.w + 8 + width <= W - 10 ? r.x + r.w + 8 : r && r.x - 8 - width >= 10 ? r.x - 8 - width : center;
-  const y = r && x !== center ? r.y : kind === 'synth' ? 70 : 110;
+  const y = r && x !== center ? r.y : kind === 'synth' || kind === 'hybrid' ? 70 : 110;
   if (kind === 'sample') {
     setWin(null);
     openSampleEditor({ kind: 'channel', id }, w ?? { x, y });
@@ -117,7 +117,7 @@ function Body(props: { w: Win; c: Channel }) {
         onDblClick={e => { if (!(e.target as HTMLElement).closest('button, select, input')) showInsert(chanHeardInsert(c()) ?? 0); }}>
         <span class="chicon" style={{ color: c().color }}><InstIcon id={channelIcon(c(), (id: number) => S.project.sources.find(s => s.id === id))} size={14} /></span>
         <span class="title">{c().name}</span>
-        <span class="sub">{t(c().kind === 'synth' ? 'b.cw.kSynth' : c().kind === 'plugin' ? 'b.cw.kPlugin' : c().kind === 'musicbox' ? 'b.cw.kMusicBox' : 'b.cw.kKeys')}</span>
+        <span class="sub">{t(c().kind === 'synth' ? 'b.cw.kSynth' : c().kind === 'hybrid' ? 'b.cw.kHybrid' : c().kind === 'plugin' ? 'b.cw.kPlugin' : c().kind === 'musicbox' ? 'b.cw.kMusicBox' : 'b.cw.kKeys')}</span>
         <div style={{ flex: 1 }} />
         <InsertPicker value={c().insert} nullLabel={t('b.cw.likeClipTrack')} ops={id => [chanOp(live(), { insert: id })]} label={t('b.pe.mixCh')} free={{ name: c().name, color: c().color }}
           wheelKey={'cwroute' + props.c.id} title={t('b.cw.mixerTip')} />
@@ -128,7 +128,7 @@ function Body(props: { w: Win; c: Channel }) {
       {/* on a screen too short for the whole window, the body scrolls under a title bar that stays put */}
       <div class="chbody">
       <PanelBoundary name={t('d.ui.pn.chan')}>
-        <Show when={c().kind === 'synth'}><SynthPanel c={c()} side={<><ChannelLevelKnobs channel={c()} /><ChannelRootKnob channel={c()} /></>} /></Show>
+        <Show when={c().kind === 'synth' || c().kind === 'hybrid'}><SynthPanel c={c()} side={<><ChannelLevelKnobs channel={c()} /><ChannelRootKnob channel={c()} /></>} /></Show>
         <Show when={c().kind === 'keys' && c()}>{k => <KeysPanel c={k() as Extract<Channel, { kind: 'keys' }>} />}</Show>
         <Show when={c().kind === 'musicbox' && c()}>{k => <MusicBoxPanel c={k() as Extract<Channel, { kind: 'musicbox' }>} />}</Show>
         {/* keyed by the plugin class: a replaced instrument gets a fresh list, an edit elsewhere keeps its editor open */}
@@ -137,10 +137,10 @@ function Body(props: { w: Win; c: Channel }) {
         </Show>
         {/* Synkopa Instruments puts the channel's level and pan beside its own knobs */}
         {/* the synth draws these in its own knob strip */}
-        <Show when={c().kind !== 'keys' && c().kind !== 'synth'}>
+        <Show when={c().kind !== 'keys' && c().kind !== 'synth' && c().kind !== 'hybrid'}>
           <div class="chknobs"><ChannelLevelKnobs channel={c()} /></div>
         </Show>
-        <Show when={c().kind !== 'synth'}>
+        <Show when={c().kind !== 'synth' && c().kind !== 'hybrid'}>
           <Show when={c().kind === 'keys'} fallback={
             <PianoKeys player={{ ch: c().id }} lo={c().kind === 'musicbox' ? 48 : 36} hi={c().kind === 'musicbox' ? 108 : 96} root={c().root}
               onRoot={key => { commit([chanOp(live(), { root: key })], t('b.cw.rootCh')); say(t('b.pk.rootSay', { name: c().name, note: noteName(key) })); }} />

@@ -23,6 +23,7 @@
 
 pub mod analog;
 pub mod fx;
+pub mod hybrid;
 pub mod lab;
 pub mod params;
 pub mod presets;
@@ -33,6 +34,7 @@ use std::f32::consts::TAU;
 
 use serde::Serialize;
 
+use crate::keys::KeysBank;
 use crate::model::Id;
 use crate::rt::{ChanRt, InsertRt};
 use crate::synth::{pan_gains, Dest};
@@ -215,6 +217,10 @@ pub struct SynthInst {
     next_slot: usize,
     /// The high-pass after the voices, per channel.
     hp: [Svf; 2],
+    /// Sample layer: notes started (the round robin) and which bank the sounding layers read
+    /// (its address; 0 = none). A replaced bank stops them: their zones are the old bank's.
+    rr: u32,
+    keys_id: usize,
 }
 
 impl SynthInst {
@@ -263,6 +269,8 @@ impl SynthInst {
             cards: std::array::from_fn(|i| voice::card(0xC0FF_EE00 ^ (chan as u32).wrapping_mul(0x85EB_CA6B), i)),
             next_slot: 0,
             hp: [Svf::default(); 2],
+            rr: 0,
+            keys_id: 0,
         }
     }
 
@@ -436,7 +444,37 @@ impl SynthInst {
         self.rng
     }
 
-    fn note_start(&mut self, key: u8, vel: f32, id: u32, live: bool, pan: f32) {
+    /// Starts the sample layer of the note just started in voice `slot`: the recordings the
+    /// bank plays for its key and velocity (the loudest [`voice::LAYERS`] of them). The
+    /// velocity picks the recording; its level comes from the voice's own velocity curve, like the
+    /// oscillators'. A keyswitch key, or no bank, leaves the oscillators alone.
+    fn start_layers(&mut self, slot: usize, key: u8, vel: f32, keys: Option<&KeysBank>) {
+        let Some(bank) = keys else { return };
+        if self.cur[ix::SMP_LEVEL] <= 0.0 || bank.is_switch(key) {
+            return;
+        }
+        self.rr = self.rr.wrapping_add(1);
+        let rand = (self.rr.wrapping_mul(0x9E37_79B9) >> 8) as f32 / (1u32 << 24) as f32;
+        let mut hits: [Option<crate::keys::Hit>; voice::LAYERS] = [None; voice::LAYERS];
+        bank.pick(crate::sfz::Trigger::Attack, key, vel, self.rr, rand, None, 0.0, 0.0, |h| {
+            let mut h = Some(h);
+            for slot in hits.iter_mut() {
+                if slot.is_none_or(|s| h.is_some_and(|n| n.gain > s.gain)) {
+                    std::mem::swap(slot, &mut h);
+                }
+            }
+        });
+        let (start, sr) = (self.cur[ix::SMP_START] as f64 * 0.001, self.sr as f64);
+        let v = &mut self.voices[slot];
+        for (i, h) in hits.iter().flatten().enumerate() {
+            let Some(z) = bank.zone(h.zone) else { continue };
+            let pcm = bank.pcm(z);
+            let pos = (z.offset + start * pcm.sr as f64).min(z.end);
+            v.set_layer(i, h.zone, pos, pcm.sr as f64 / sr * 2f64.powf(h.semis as f64 / 12.0), h.gain, h.pan);
+        }
+    }
+
+    fn note_start(&mut self, key: u8, vel: f32, id: u32, live: bool, pan: f32, keys: Option<&KeysBank>) {
         if !self.fresh {
             self.cur = self.target;
             self.fresh = true;
@@ -458,6 +496,7 @@ impl SynthInst {
             let card = self.cards[slot];
             self.voices[slot].start(&p, &card, id, key, vel, live, self.age, seed, from, glide);
             self.voices[slot].npan = pan;
+            self.start_layers(slot, key, vel, keys);
         } else {
             // mono / legato: one voice, a stack of held keys (last note wins)
             if let Some(i) = self.stack[..self.nstack].iter().position(|s| s.1 == id) {
@@ -500,6 +539,7 @@ impl SynthInst {
                 let card = self.cards[0];
                 self.voices[0].start(&p, &card, id, key, vel, live, self.age, seed, from, glide);
                 self.voices[0].npan = pan;
+                self.start_layers(0, key, vel, keys);
                 if sounding && amp > 0.002 {
                     self.voices[0].take_over(amp, menv, STEAL_S * self.sr);
                 }
@@ -565,14 +605,14 @@ impl SynthInst {
             .unwrap_or_else(|| (POLY..POLY + FADES).min_by(|&a, &b| self.voices[a].fade.total_cmp(&self.voices[b].fade)).unwrap_or(POLY))
     }
 
-    fn apply_due(&mut self) {
+    fn apply_due(&mut self, keys: Option<&KeysBank>) {
         while let Some(e) = self.events.first().copied() {
             if e.at > self.now {
                 break;
             }
             self.events.remove(0);
             match e.ev {
-                Ev::On { key, vel, id, live, pan } => self.note_start(key, vel, id, live, pan),
+                Ev::On { key, vel, id, live, pan } => self.note_start(key, vel, id, live, pan, keys),
                 Ev::Off { id } => self.note_stop(id),
                 Ev::Slide { key, len } => self.slide_now(key, len),
             }
@@ -627,10 +667,29 @@ impl SynthInst {
 
     /// Renders `n` samples. Each finished stretch is handed to `sink(offset, l, r)` (already
     /// scaled by the output gains, which glide from the previous call's).
-    pub fn process(&mut self, n: usize, bpm: f64, gl: f32, gr: f32, mut sink: impl FnMut(usize, &[f32], &[f32])) {
+    pub fn process(&mut self, n: usize, bpm: f64, gl: f32, gr: f32, sink: impl FnMut(usize, &[f32], &[f32])) {
+        self.process_layered(n, bpm, gl, gr, None, sink);
+    }
+
+    /// [`Self::process`] with the recordings of the sample layer (a Hybrid channel): `keys` is
+    /// borrowed for the call only, so the bank is never dropped here.
+    pub fn process_layered(
+        &mut self,
+        n: usize,
+        bpm: f64,
+        gl: f32,
+        gr: f32,
+        keys: Option<&KeysBank>,
+        mut sink: impl FnMut(usize, &[f32], &[f32]),
+    ) {
+        let id = keys.map_or(0, |k| k as *const KeysBank as usize);
+        if id != self.keys_id {
+            self.keys_id = id;
+            self.voices.iter_mut().for_each(Voice::clear_layers);
+        }
         let mut done = 0;
         while done < n {
-            self.apply_due();
+            self.apply_due(keys);
             let mut m = (n - done).min(CHUNK);
             if let Some(e) = self.events.first() {
                 m = m.min((e.at - self.now) as usize).max(1);
@@ -660,6 +719,7 @@ impl SynthInst {
                 macros: [c[ix::MACRO1] * 0.01, c[ix::MACRO2] * 0.01, c[ix::MACRO3] * 0.01, c[ix::MACRO4] * 0.01],
                 slots,
                 nslots,
+                keys,
             };
             let mut any = false;
             for v in self.voices.iter_mut().filter(|v| v.on) {
@@ -713,8 +773,13 @@ impl SynthInst {
 
     /// Standalone render (tests, tools): adds `l.len()` samples at unity gain, centre.
     pub fn render_into(&mut self, l: &mut [f32], r: &mut [f32], bpm: f64) {
+        self.render_layered(l, r, bpm, None);
+    }
+
+    /// [`Self::render_into`] with the sample layer's recordings.
+    pub fn render_layered(&mut self, l: &mut [f32], r: &mut [f32], bpm: f64, keys: Option<&KeysBank>) {
         let n = l.len();
-        self.process(n, bpm, 1.0, 1.0, |o, a, b| {
+        self.process_layered(n, bpm, 1.0, 1.0, keys, |o, a, b| {
             for i in 0..a.len() {
                 l[o + i] += a[i];
                 r[o + i] += b[i];
@@ -819,9 +884,10 @@ impl SynthBank {
                     chans.iter().find(|c| c.id == s.chan).map(|c| (if c.on { c.gain } else { 0.0 }, c.pan)).unwrap_or((0.0, 0.0));
                 let (pl, pr) = pan_gains(pan);
                 let (gl, gr) = if s.dest.is_some() { (g * pl, g * pr) } else { (0.0, 0.0) };
+                let keys = chans.iter().find(|c| c.id == s.chan).and_then(|c| c.keys.as_deref());
                 let mut out = std::mem::take(&mut s.out);
                 let mut wrote = false;
-                s.process(n, bpm, gl, gr, |o, a, b| {
+                s.process_layered(n, bpm, gl, gr, keys, |o, a, b| {
                     if !wrote {
                         out.0[..n].fill(0.0);
                         out.1[..n].fill(0.0);
@@ -857,6 +923,7 @@ impl SynthBank {
         for s in self.insts.iter_mut() {
             let (g, pan) = chans.iter().find(|c| c.id == s.chan).map(|c| (if c.on { c.gain } else { 0.0 }, c.pan)).unwrap_or((0.0, 0.0));
             let (pl, pr) = pan_gains(pan);
+            let keys = chans.iter().find(|c| c.id == s.chan).and_then(|c| c.keys.as_deref());
             // resolve the sink without marking: an idle instance advances its clock without
             // calling it, so mark at the first actual write (like the pool path's `wrote`)
             let out: Option<(&mut bool, &mut [f32], &mut [f32])> = match s.dest {
@@ -867,7 +934,7 @@ impl SynthBank {
             match out {
                 Some((dirty, l, r)) => {
                     let mut marked = false;
-                    s.process(n, bpm, g * pl, g * pr, |o, a, b| {
+                    s.process_layered(n, bpm, g * pl, g * pr, keys, |o, a, b| {
                         if !marked {
                             *dirty = true;
                             marked = true;
@@ -878,7 +945,7 @@ impl SynthBank {
                         }
                     });
                 }
-                None => s.process(n, bpm, 0.0, 0.0, |_, _, _| {}),
+                None => s.process_layered(n, bpm, 0.0, 0.0, keys, |_, _, _| {}),
             }
         }
     }
@@ -907,20 +974,26 @@ pub struct SynthCatalog {
 
 pub fn catalog() -> SynthCatalog {
     SynthCatalog {
-        sections: params::sections(),
+        sections: params::synth_sections(),
         categories: presets::CATEGORIES,
         presets: presets::all()
             .iter()
-            .map(|p| SynthPreset { name: p.name, category: p.category, params: rounded_params(&p.patch).collect() })
+            .map(|p| SynthPreset { name: p.name, category: p.category, params: rounded_params(&p.patch, false).collect() })
             .collect(),
         waves: tables::bank().display(96),
     }
 }
 
 /// A preset patch rounded to 3 decimals, as (param id, value) pairs: the catalog and
-/// `preset_state` serve the same numbers.
-fn rounded_params(patch: &[f32]) -> impl Iterator<Item = (&'static str, f64)> + '_ {
-    PARAMS.iter().zip(patch.iter()).map(|(d, v)| (d.id, (*v as f64 * 1000.0).round() / 1000.0))
+/// `preset_state` serve the same numbers. `layer`: with the sample layer's parameters (a
+/// Hybrid's; a synth channel has none).
+fn rounded_params(patch: &[f32], layer: bool) -> impl Iterator<Item = (&'static str, f64)> + '_ {
+    PARAMS
+        .iter()
+        .zip(patch.iter())
+        .enumerate()
+        .filter(move |(i, _)| layer || !params::is_layer(*i))
+        .map(|(_, (d, v))| (d.id, (*v as f64 * 1000.0).round() / 1000.0))
 }
 
 /// A synth state holding preset `name`'s full parameter set (`None` if there is no such preset).
@@ -928,6 +1001,6 @@ pub fn preset_state(name: &str) -> Option<crate::model::SynthState> {
     let p = presets::by_name(name)?;
     Some(crate::model::SynthState {
         preset: Some(p.name.to_owned()),
-        params: rounded_params(&p.patch).map(|(k, v)| (k.to_owned(), v)).collect(),
+        params: rounded_params(&p.patch, false).map(|(k, v)| (k.to_owned(), v)).collect(),
     })
 }

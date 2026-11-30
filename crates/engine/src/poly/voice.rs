@@ -7,6 +7,8 @@ use super::analog::{self, Analog};
 use super::params::{ix, Patch, DEST_SCALE, SLOTS};
 use super::tables::{self, Bank, HB_TAPS, SAW, SINE, SQUARE};
 use crate::dsp::saturate_tanh;
+use crate::keys::KeysBank;
+use crate::sfz::LoopMode;
 
 pub const MAX_UNI: usize = 7;
 /// Matrix source / destination indices (see `params::SOURCES` / `params::DESTS`).
@@ -396,6 +398,28 @@ pub struct Ctx<'a> {
     /// Active matrix slots: (source, destination, amount in destination units).
     pub slots: [(u8, usize, f32); SLOTS],
     pub nslots: usize,
+    /// The recordings of the sample layer (a Hybrid channel whose instrument is loaded).
+    pub keys: Option<&'a KeysBank>,
+}
+
+/// Recordings of the sample layer one note plays together (velocity layers that crossfade).
+pub const LAYERS: usize = 2;
+
+/// One recording of the sample layer sounding in a voice: a zone of the channel's
+/// [`KeysBank`] and where it is in it. Plain data: a voice is cloned when it is stolen. The
+/// samples are read in [`Voice::render`] and summed with the oscillators before the drive and
+/// the filter, so the layer shares the voice's filter, envelopes, matrix and effects.
+#[derive(Clone, Copy, Default)]
+pub struct Layer {
+    pub on: bool,
+    zone: u16,
+    /// Position in the recording, frames.
+    pos: f64,
+    /// Frames per output sample when the voice sounds A4 (the note's pitch scales it, so glide,
+    /// bend and pitch modulation move the recording with the oscillators).
+    rate: f64,
+    gl: f32,
+    gr: f32,
 }
 
 #[derive(Clone)]
@@ -454,6 +478,7 @@ pub struct Voice {
     /// Fade-in (a restart that takes over from a sounding voice): gain and per-sample step.
     fin: f32,
     fin_step: f32,
+    pub layers: [Layer; LAYERS],
 }
 
 impl Default for Voice {
@@ -502,6 +527,7 @@ impl Default for Voice {
             fade_step: 0.0,
             fin: 1.0,
             fin_step: 0.0,
+            layers: [Layer::default(); LAYERS],
         }
     }
 }
@@ -662,6 +688,25 @@ impl Voice {
         self.menv.gate();
     }
 
+    /// After [`Self::start`]: recording `zone` of the sample layer starts at frame `pos`, read at
+    /// `rate` frames per sample on the struck key, at `gain` and `pan` (-1..1).
+    pub fn set_layer(&mut self, i: usize, zone: u16, pos: f64, rate: f64, gain: f32, pan: f32) {
+        let th = (pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
+        self.layers[i] = Layer {
+            on: true,
+            zone,
+            pos,
+            rate: rate / ((self.key as f64 - 69.0) / 12.0).exp2(),
+            gl: th.cos() * SQRT_2 * gain,
+            gr: th.sin() * SQRT_2 * gain,
+        };
+    }
+
+    /// The sample layer stops (its recordings were replaced).
+    pub fn clear_layers(&mut self) {
+        self.layers = [Layer::default(); LAYERS];
+    }
+
     /// After [`Self::start`]: take over from a voice that is still sounding (mono retrigger).
     /// The envelopes continue from its levels and this voice fades in over `samples` while the
     /// old one fades out, so the restart (oscillators from phase 0) has no jump.
@@ -799,6 +844,21 @@ impl Voice {
         }
         let sine = b.table(SINE, 0, 0);
 
+        // sample layer: the zones this voice reads (a recording that is gone stops its layer)
+        let smp = p[ix::SMP_LEVEL] * 0.01;
+        let smp_tune = (((p[ix::SMP_COARSE] + p[ix::SMP_FINE] * 0.01) / 12.0).exp2() / dt_a4) as f64;
+        let mut zones = [None; LAYERS];
+        for (ly, z) in self.layers.iter_mut().zip(zones.iter_mut()) {
+            if ly.on {
+                *z = c.keys.and_then(|k| k.zone(ly.zone).map(|zn| (zn, k.pcm(zn))));
+                ly.on = z.is_some();
+            }
+        }
+        let layered = zones.iter().any(|z| z.is_some());
+        // a Hybrid's oscillators can come in under the recording's attack: a struck string or bar
+        // takes 10-20 ms to speak, an oscillator none, and the ear hears the two as a flam
+        let osc_fade = p[ix::SMP_OSCFADE] * 0.001 * c.sr;
+
         // LFO rise: each LFO's depth fades in over its rise time from the note's start
         let rise = [p[ix::L1_RISE] * 0.001 * c.sr, p[ix::L2_RISE] * 0.001 * c.sr];
         for i in 0..l.len() {
@@ -889,6 +949,33 @@ impl Voice {
                 let s = if ncol < 0.0 { w + (self.noise_lp - w) * -ncol } else { w - self.noise_lp * ncol } * 0.5 * nl;
                 xl += s;
                 xr += s;
+            }
+            if osc_fade > 1.0 && (self.t as f32) < osc_fade {
+                let g = smooth(self.t as f32 / osc_fade);
+                xl *= g;
+                xr *= g;
+            }
+            if layered {
+                // the recording follows the note's pitch: glide, bend and pitch modulation
+                let step = dt_note as f64 * smp_tune;
+                let held = self.amp.st != RELEASE;
+                for (ly, z) in self.layers.iter_mut().zip(zones.iter()) {
+                    let Some((z, pcm)) = z else { continue };
+                    if !ly.on {
+                        continue;
+                    }
+                    if z.loop_len > 0.0 && (held || z.loop_mode == LoopMode::Continuous) && ly.pos >= z.loop_start + z.loop_len {
+                        ly.pos -= z.loop_len * ((ly.pos - z.loop_start) / z.loop_len).floor();
+                    }
+                    if ly.pos >= z.end {
+                        ly.on = false;
+                        continue;
+                    }
+                    let (a, b) = pcm.sample(ly.pos);
+                    xl += a * ly.gl * smp;
+                    xr += b * ly.gr * smp;
+                    ly.pos += ly.rate * step;
+                }
             }
 
             // filter: cutoff in octaves, coefficients every sample

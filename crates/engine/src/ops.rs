@@ -625,14 +625,26 @@ pub fn apply(p: &mut Project, op: &Op) -> Result<Dirty, OpError> {
                     return Err(OpError::Invalid("slices must be increasing fractions of the file in 0..1".into()));
                 }
             }
-            if let ChannelSrc::Synth { synth } = &c.src {
+            // a Hybrid's parameters are the synth's plus its sample layer's
+            let synth_params = match &c.src {
+                ChannelSrc::Synth { synth } => Some((synth, false)),
+                ChannelSrc::Hybrid { hybrid } => Some((&hybrid.synth, true)),
+                _ => None,
+            };
+            if let Some((synth, layer)) = synth_params {
                 for (k, v) in &synth.params {
-                    if crate::poly::params::index_of(k).is_none() {
-                        return Err(OpError::Invalid(format!("synth has no parameter `{k}`")));
+                    match crate::poly::params::index_of(k) {
+                        Some(i) if layer || !crate::poly::params::is_layer(i) => {}
+                        _ => return Err(OpError::Invalid(format!("synth has no parameter `{k}`"))),
                     }
                     if !v.is_finite() {
                         return Err(OpError::Invalid(format!("synth parameter `{k}` must be a number")));
                     }
+                }
+            }
+            if let ChannelSrc::Hybrid { hybrid } = &c.src {
+                if crate::keys::instrument(&hybrid.instrument).is_none() {
+                    return Err(OpError::Invalid(format!("Synkopa Instruments has no instrument `{}`", hybrid.instrument)));
                 }
             }
             if let ChannelSrc::Keys { keys } = &c.src {
@@ -696,6 +708,8 @@ pub fn apply(p: &mut Project, op: &Op) -> Result<Dirty, OpError> {
                     // a synth's sound (its parameters) takes the fast path too
                     let same_kind = match (&x.src, &c.src) {
                         (ChannelSrc::Synth { .. }, ChannelSrc::Synth { .. }) => true,
+                        // a Hybrid's recordings are in the channel table, which the timeline carries
+                        (ChannelSrc::Hybrid { hybrid: a }, ChannelSrc::Hybrid { hybrid: b }) => a.instrument == b.instrument,
                         // a plugin's saved state is not what its notes play: the live instance is
                         (ChannelSrc::Plugin { plugin: a }, ChannelSrc::Plugin { plugin: b }) => a.same_class(b),
                         _ => false,

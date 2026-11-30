@@ -13,7 +13,7 @@ import { commit } from '../state/edit';
 import { pickInsert, type InsertChoice } from '../ui/InsertPicker';
 import { toggleChannelWindow } from './ChannelWindow';
 import {
-  addBar, addKeys, addMusicBox, addPlugin, addSampler, addSamplerFiles, addSynth, audition, chanKindLabel, chanOp, channels, clonePattern, cloneChannel, curPat, deleteChannel,
+  addBar, addHybrid, addKeys, addMusicBox, addPlugin, addSampler, addSamplerFiles, addSynth, audition, chanKindLabel, chanOp, channels, clonePattern, cloneChannel, curPat, deleteChannel,
   deletePattern, type InstrumentPick, newPattern, nextEmptyPattern, openPattern, openRack, openRoll, putBurnLoop, putChannelLoop, putNotes, recolorPattern, removeBar, renamePattern, scrollPattern, replaceChannel, replaceWithFile, setChannel, setCurPattern, splitByChannel,
   rollMoved,
 } from '../state/pattern';
@@ -186,6 +186,16 @@ function instrumentItems(pick: (p: InstrumentPick) => void, file: (f?: LibFile) 
     }
     items.push({ t: 'item', label: t('b.pe.menuSynthEmpty'), glyph: PICK_GLYPH.emptySynth, act: () => pick({ kind: 'synth', preset: null }) });
   }
+  const hyb = S.catalog?.hybrid;
+  if (hyb) {
+    // the Hybrid: recordings layered with the synth, by what the sound is for
+    items.push({ t: 'sep' }, { t: 'title', label: t('b.pe.menuHybrid') });
+    for (const g of hyb.categories) {
+      const ps = hyb.presets.filter(p => p.category === g);
+      if (ps.length) items.push({ t: 'sub', label: tName(g), glyph: PICK_GLYPH.keys, items: ps.map(p => ({ t: 'item', label: tName(p.name), glyph: PICK_GLYPH.keys, act: () => pick({ kind: 'hybrid', preset: p.name }) }) as MenuItem) });
+    }
+    items.push({ t: 'item', label: t('b.pe.menuHybridEmpty'), glyph: PICK_GLYPH.keys, act: () => pick({ kind: 'hybrid', preset: null }) });
+  }
   items.push({ t: 'sep' }, { t: 'title', label: t('b.pe.menuSampled') }, { t: 'item', label: t('b.pe.menuKeys'), glyph: PICK_GLYPH.keys, act: () => pick({ kind: 'keys' }) });
   items.push({ t: 'item', label: t('b.pe.menuMusicBox'), glyph: PICK_GLYPH.musicBox, act: () => pick({ kind: 'musicbox' }) });
   items.push({ t: 'sep' }, { t: 'title', label: t('b.pe.menuPlugins') }, ...pluginItems(pick));
@@ -223,6 +233,7 @@ export function addChannelMenu(x: number, y: number) {
   const add = (p: InstrumentPick) => {
     const before = U.selCh;
     if (p.kind === 'synth') addSynth(p.preset);
+    else if (p.kind === 'hybrid') addHybrid(p.preset);
     else if (p.kind === 'keys') addKeys();
     else if (p.kind === 'musicbox') addMusicBox();
     else if (p.kind === 'plugin') addPlugin(p.plugin);

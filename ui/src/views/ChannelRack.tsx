@@ -625,6 +625,7 @@ function ChanRow(props: { c: Channel; onMenu: (c: Channel, e: MouseEvent) => voi
         <span class="ell">{c().name}</span>
         <Show when={c().kind === 'keys'}><span class="ckind">INST</span></Show>
         <Show when={c().kind === 'musicbox'}><span class="ckind">MBOX</span></Show>
+        <Show when={c().kind === 'hybrid'}><span class="ckind">HYB</span></Show>
         <Show when={c().kind === 'plugin'}><span class={['ckind', { err: !!S.fxErrors[c().id] }]}>{S.fxErrors[c().id] ? '! VST3' : 'VST3'}</span></Show>
       </button>
     </div>

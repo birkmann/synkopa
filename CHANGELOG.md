@@ -15,6 +15,12 @@ shown in the app after an update and is published as the release notes (see
 
 ### Added
 
+- **Hybrid: a recorded instrument and the synth as one sound.** A new instrument that plays the
+  recordings of a Synkopa Instruments instrument together with the synth's oscillators, through
+  one filter, one envelope and the synth's effects. 13 presets for bells, keys, plucks, flutes
+  and pads, such as Glass Bell, Tape Piano, Kalimba Sky and Lo-Fi Flute; pick another instrument
+  in the **Sample layer** strip to keep a sound's shape and change what it is made of. Add it
+  from **+ Channel → Hybrid**.
 - **Six new instruments in Synkopa Instruments.** **Flute** (sustain, vibrato and staccato; short
   notes play staccato by themselves), **Kalimba**, **Marimba**, **Glockenspiel**, **Tubular Bells**
   and an **FM Electric Piano**, the glassy digital piano of 80s ballads and R&B. All are free

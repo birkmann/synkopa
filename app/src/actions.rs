@@ -1273,7 +1273,7 @@ pub fn schema() -> Value {
             "removeFx": {"fxId": 0},
             "moveFx": {"fxId": 0, "to": 0},
             "putPattern": {"pattern": {"id": 0, "name": "", "color": "#4f8ef7", "minLen": 4, "swing": 0, "channelLoops": "optional: {channel id: loop length in whole steps} — the channel's steps 0..n repeat to fill the pattern (notes from step n on are ignored)", "notes": [{"ch": "channel id", "step": 0, "len": 1, "p": 36, "v": 1}]}},
-            "putChannel": {"channel": {"id": 0, "name": "Kick", "color": "#4f8ef7", "kind": "sample|synth|keys|musicbox", "source": "source id (kind sample)", "sampler": "kind sample, optional: {start, end (0..1 of the file), reverse, norm, semi, fine, env (volume envelope on), delay, attack, hold, decay, release, fadeInMs, fadeOutMs (ms), sustain (0..1), attackTension, decayTension, releaseTension (-1..1), cut (0 = none, 1..8)}", "slices": "kind sample, optional: slice mode, increasing fractions of the file in 0..1 where each slice starts (at most 128); key root plays slice 1, root+1 slice 2, ...; a slice plays to the next at the file's pitch and cuts the one sounding; omit or [] = off", "keys": "kind keys, optional: {instrument (catalog id, default grand-piano), release (ms; absent = the instrument's own), dynamics (0..100 %), articulation (keyswitch key of the instrument's articulations; absent = its default), attack (0..2000 ms), tone (-100..100), width (0..150 %), tune (-100..100 cents), noise (0..100 %)}", "vol": 0.7937, "pan": 0, "mute": false, "solo": false, "insert": "insert id or null (= the clip's track)", "root": 60, "group": "Channel Rack filter group, optional (absent = unsorted)"}, "index": null},
+            "putChannel": {"channel": {"id": 0, "name": "Kick", "color": "#4f8ef7", "kind": "sample|synth|keys|musicbox|hybrid", "hybrid": "kind hybrid, optional: {instrument (Synkopa Instruments catalog id whose recordings are the sample layer, default grand-piano), preset (factory preset name, display only), params (the synth's parameter ids plus the layer's: smp_level 0..200 %, smp_coarse st, smp_fine cents, smp_start ms)}", "source": "source id (kind sample)", "sampler": "kind sample, optional: {start, end (0..1 of the file), reverse, norm, semi, fine, env (volume envelope on), delay, attack, hold, decay, release, fadeInMs, fadeOutMs (ms), sustain (0..1), attackTension, decayTension, releaseTension (-1..1), cut (0 = none, 1..8)}", "slices": "kind sample, optional: slice mode, increasing fractions of the file in 0..1 where each slice starts (at most 128); key root plays slice 1, root+1 slice 2, ...; a slice plays to the next at the file's pitch and cuts the one sounding; omit or [] = off", "keys": "kind keys, optional: {instrument (catalog id, default grand-piano), release (ms; absent = the instrument's own), dynamics (0..100 %), articulation (keyswitch key of the instrument's articulations; absent = its default), attack (0..2000 ms), tone (-100..100), width (0..150 %), tune (-100..100 cents), noise (0..100 %)}", "vol": 0.7937, "pan": 0, "mute": false, "solo": false, "insert": "insert id or null (= the clip's track)", "root": 60, "group": "Channel Rack filter group, optional (absent = unsorted)"}, "index": null},
             "removeChannel": {"id": 0},
             "removePattern": {"id": 0},
             "putSource": {"source": "rename/recolour an existing source"},
@@ -1396,6 +1396,14 @@ fn channel_json(p: &wave_engine::Project, c: &wave_engine::Channel) -> Value {
             json!({ "source": source, "sourceName": p.sources.iter().find(|s| s.id == *source).map(|s| s.name.clone()), "sampler": sampler, "slices": slices }),
         ),
         ChannelSrc::Synth { synth } => ("synth", json!({ "preset": synth.preset })),
+        ChannelSrc::Hybrid { hybrid } => (
+            "hybrid",
+            json!({
+                "instrument": hybrid.instrument,
+                "instrumentName": wave_engine::keys::instrument(&hybrid.instrument).map(|i| i.name),
+                "preset": hybrid.synth.preset,
+            }),
+        ),
         ChannelSrc::Keys { keys } => (
             "keys",
             json!({
@@ -1628,33 +1636,67 @@ pub fn channels(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value>
     } else if let (Some(v), true) = (arg(a, "ch"), arg(a, "instrument").is_some() || arg(a, "articulation").is_some()) {
         // switch a Keys channel's instrument and/or articulation
         let mut c = edited_channel(&p, &ops, v)?;
-        let ChannelSrc::Keys { keys } = &mut c.src else { return Err(format!("channel `{}` is not Synkopa Instruments", c.name)) };
-        if let Some(i) = arg(a, "instrument").and_then(Value::as_str) {
-            let info = keys_instrument(i)?;
-            if keys.instrument != info.id {
-                keys.instrument = info.id.into();
-                // another instrument has its own articulations and release
-                keys.articulation = None;
-                keys.release = None;
+        if let ChannelSrc::Hybrid { hybrid } = &mut c.src {
+            // a Hybrid's sample layer: another instrument's recordings under the same patch
+            if arg(a, "articulation").is_some() {
+                return Err(format!("channel `{}` is a Hybrid: its sample layer plays the instrument's first articulation", c.name));
+            }
+            if let Some(i) = arg(a, "instrument").and_then(Value::as_str) {
+                hybrid.instrument = keys_instrument(i)?.id.into();
+                hybrid.synth.preset = None;
+            }
+        } else {
+            let ChannelSrc::Keys { keys } = &mut c.src else { return Err(format!("channel `{}` is not Synkopa Instruments", c.name)) };
+            if let Some(i) = arg(a, "instrument").and_then(Value::as_str) {
+                let info = keys_instrument(i)?;
+                if keys.instrument != info.id {
+                    keys.instrument = info.id.into();
+                    // another instrument has its own articulations and release
+                    keys.articulation = None;
+                    keys.release = None;
+                }
+            }
+            if let Some(art) = arg(a, "articulation").and_then(Value::as_str) {
+                let arts = wave_engine::keys::articulations(&keys.instrument);
+                let names = || arts.iter().map(|x| x.name.to_lowercase()).collect::<Vec<_>>().join(", ");
+                keys.articulation = Some(
+                    arts.iter()
+                        .find(|x| x.name.eq_ignore_ascii_case(art) || x.key.to_string() == art)
+                        .ok_or_else(|| {
+                            if arts.is_empty() {
+                                format!("{} has no articulations", keys.instrument)
+                            } else {
+                                format!("{} has no articulation `{art}` ({})", keys.instrument, names())
+                            }
+                        })?
+                        .key,
+                );
             }
         }
-        if let Some(art) = arg(a, "articulation").and_then(Value::as_str) {
-            let arts = wave_engine::keys::articulations(&keys.instrument);
-            let names = || arts.iter().map(|x| x.name.to_lowercase()).collect::<Vec<_>>().join(", ");
-            keys.articulation = Some(
-                arts.iter()
-                    .find(|x| x.name.eq_ignore_ascii_case(art) || x.key.to_string() == art)
-                    .ok_or_else(|| {
-                        if arts.is_empty() {
-                            format!("{} has no articulations", keys.instrument)
-                        } else {
-                            format!("{} has no articulation `{art}` ({})", keys.instrument, names())
-                        }
-                    })?
-                    .key,
-            );
-        }
         ops.push(Op::PutChannel { channel: c, index: None });
+    }
+    let hybrid_preset = match arg(a, "hybrid") {
+        Some(Value::String(s)) => Some(s.as_str()),
+        Some(Value::Bool(true)) => Some(""),
+        _ => None,
+    };
+    if let Some(name) = hybrid_preset {
+        // a Hybrid channel playing a factory preset ("" = the grand piano's recordings alone);
+        // `--instrument` puts another instrument's recordings under the patch
+        let id = p.next_id + ops.len() as u64;
+        let mut hybrid = if name.is_empty() {
+            wave_engine::HybridState::default()
+        } else {
+            wave_engine::poly::hybrid::preset_state(name).ok_or(format!("no Hybrid preset `{name}` (see `synkopa catalog`)"))?
+        };
+        if let Some(i) = arg(a, "instrument").and_then(Value::as_str) {
+            hybrid.instrument = keys_instrument(i)?.id.into();
+            hybrid.synth.preset = None;
+        }
+        let label = if name.is_empty() { "Hybrid" } else { name };
+        let ch = Channel::new(id, label, "#5fb8a8", ChannelSrc::Hybrid { hybrid });
+        added = Some(id);
+        ops.push(Op::PutChannel { channel: ch, index: None });
     }
     if arg(a, "musicbox").and_then(Value::as_bool).unwrap_or(false) {
         // a Music Box channel: the modeled tine instrument
@@ -1666,11 +1708,21 @@ pub fn channels(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value>
     if let (Some(v), Some(name)) = (arg(a, "ch"), arg(a, "preset").and_then(Value::as_str)) {
         // load a factory preset into a synth channel
         let mut c = edited_channel(&p, &ops, v)?;
-        if !matches!(c.src, ChannelSrc::Synth { .. }) {
-            return Err(format!("channel `{}` is not a synth", c.name));
-        }
-        c.src = ChannelSrc::Synth {
-            synth: wave_engine::poly::preset_state(name).ok_or(format!("no synth preset `{name}` (see `synkopa catalog`)"))?,
+        c.src = match c.src {
+            ChannelSrc::Synth { .. } => ChannelSrc::Synth {
+                synth: wave_engine::poly::preset_state(name).ok_or(format!("no synth preset `{name}` (see `synkopa catalog`)"))?,
+            },
+            // a Hybrid preset brings its instrument, unless the same call names one
+            ChannelSrc::Hybrid { .. } => {
+                let mut hybrid =
+                    wave_engine::poly::hybrid::preset_state(name).ok_or(format!("no Hybrid preset `{name}` (see `synkopa catalog`)"))?;
+                if let Some(i) = arg(a, "instrument").and_then(Value::as_str) {
+                    hybrid.instrument = keys_instrument(i)?.id.into();
+                    hybrid.synth.preset = None;
+                }
+                ChannelSrc::Hybrid { hybrid }
+            }
+            _ => return Err(format!("channel `{}` is not a synth or a Hybrid", c.name)),
         };
         ops.push(Op::PutChannel { channel: c, index: None });
     }
@@ -1681,9 +1733,17 @@ pub fn channels(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value>
         match &mut c.src {
             ChannelSrc::Synth { synth } => {
                 let i = wave_engine::poly::params::index_of(param)
+                    .filter(|i| !wave_engine::poly::params::is_layer(*i))
                     .ok_or(format!("the synth has no parameter `{param}` (see `synkopa catalog`)"))?;
                 synth.params.insert(param.to_string(), wave_engine::poly::params::clamp(i, value) as f64);
                 synth.preset = None;
+            }
+            ChannelSrc::Hybrid { hybrid } => {
+                // the synth's parameters and the sample layer's (smp_level, smp_coarse, ...)
+                let i = wave_engine::poly::params::index_of(param)
+                    .ok_or(format!("the Hybrid has no parameter `{param}` (see `synkopa catalog`)"))?;
+                hybrid.synth.params.insert(param.to_string(), wave_engine::poly::params::clamp(i, value) as f64);
+                hybrid.synth.preset = None;
             }
             ChannelSrc::Plugin { plugin } => {
                 return Err(format!(

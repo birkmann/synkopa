@@ -318,6 +318,19 @@ struct Voice {
 fn voice(p: &Project, c: &Channel) -> Voice {
     match &c.src {
         ChannelSrc::Keys { .. } => Voice { drum_key: None, program: Some(0) },
+        // a Hybrid is written as its sampled instrument's family
+        ChannelSrc::Hybrid { hybrid } => {
+            use wave_engine::keys::Category;
+            let program = match wave_engine::keys::instrument(&hybrid.instrument).map(|i| i.category) {
+                Some(Category::Electric) => 4,
+                Some(Category::Strings) => 48,
+                Some(Category::Guitar) => 24,
+                Some(Category::Winds) => 73,
+                Some(Category::Mallets) => 11,
+                _ => 0,
+            };
+            Voice { drum_key: None, program: Some(program) }
+        }
         // General MIDI program 11 (0-indexed 10) is literally named Music Box
         ChannelSrc::MusicBox { .. } => Voice { drum_key: None, program: Some(10) },
         // a hosted plugin's sound is its own: no General MIDI program stands for it

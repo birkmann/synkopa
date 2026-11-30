@@ -94,6 +94,7 @@
           <a href="#tubular-bells">Tubular Bells</a>
           <a href="#kalimba">Kalimba</a>
           <a href="#music-box">Music Box</a>
+          <a href="#hybrid">Hybrid</a>
           <a href="#plugins">Plugin instruments</a>
         </details>
       </nav>
@@ -108,6 +109,7 @@
               <tr><td><a href="#synthesizer"><strong>Synthesizer</strong></a></td><td>808s, basses, leads, pads, plucks, arps and risers. Electronic sounds you can reshape.</td><td>A preset under <strong>Synthesizer</strong>, or <strong>Empty synth</strong></td></tr>
               <tr><td><a href="#synkopa-instruments"><strong>Synkopa Instruments</strong></a></td><td>Parts that should sound played by a person: pianos, electric pianos, strings, guitars, harp, vibraphone.</td><td><strong>Synkopa Instruments — pianos, strings, guitars</strong></td></tr>
               <tr><td><a href="#music-box"><strong>Music Box</strong></a></td><td>Delicate bell-like melodies for intros and lullabies. Nothing to download.</td><td><strong>Music Box — modeled tines</strong></td></tr>
+              <tr><td><a href="#hybrid"><strong>Hybrid</strong></a></td><td>Bells, keys, plucks, flutes and pads that mix a recorded instrument with the synth: dark bells, tape pianos, lo-fi flutes.</td><td>A preset under <strong>Hybrid — recordings layered with the synth</strong></td></tr>
               <tr><td><a href="#plugins"><strong>Plugin instruments</strong></a></td><td>A third-party VST3 instrument you already own.</td><td>Under <strong>Plugin instruments (VST3)</strong></td></tr>
             </tbody>
           </table>
@@ -680,6 +682,37 @@
             <li><strong>Wider:</strong> raise <strong>Spread</strong> to fan low and high notes across the speakers.</li>
           </ul>
           <p>Harder notes sound brighter, not just louder, so varying velocity in the Piano roll makes it feel mechanical and real.</p>
+        </section>
+
+        <section>
+          <h2 id="hybrid" class="plugin-title"><svg class="plugin-icon" aria-hidden="true" width="24" height="24"><use href="images/plugin-icons.svg#synth"></use></svg>Hybrid</h2>
+          <p>Hybrid plays the recordings of a <a href="#synkopa-instruments">Synkopa Instruments</a> instrument and the <a href="#synthesizer">Synthesizer</a>'s oscillators together, as one sound. Both go through the same filter, envelope and effects, so a kalimba can ring through a delay, a piano can wobble like an old tape, and a flute can sit over a soft pad. Add it with <strong>+ Channel → Hybrid — recordings layered with the synth</strong> and pick a preset from <strong>Bells</strong>, <strong>Keys</strong>, <strong>Plucks</strong>, <strong>Flutes</strong> or <strong>Pads</strong>.</p>
+          <figure class="plugin-shot annotated-shot">
+            <div class="shot-frame">
+              <a class="shot" href="images/plugin-hybrid.webp"><img src="images/plugin-hybrid.webp" width="1215" height="1143" alt="Hybrid window with the Glass Bell preset: the sample layer strip above the synth's oscillators, filter and envelope." loading="lazy"></a>
+              <span class="shot-pin" style="--x: 16.1%; --y: 6.3%" aria-hidden="true">1</span>
+              <span class="shot-pin" style="--x: 19.1%; --y: 22.2%" aria-hidden="true">2</span>
+              <span class="shot-pin" style="--x: 71.0%; --y: 22.2%" aria-hidden="true">3</span>
+              <span class="shot-pin" style="--x: 95.7%; --y: 22.2%" aria-hidden="true">4</span>
+              <span class="shot-pin" style="--x: 11.0%; --y: 13.7%" aria-hidden="true">5</span>
+            </div>
+            <figcaption>
+              <ol>
+                <li>The preset. Click the name to browse them all; <strong>‹</strong> and <strong>›</strong> step through. A preset brings its own instrument.</li>
+                <li><strong>Sample layer</strong>: the instrument whose recordings play. Pick another one to keep the sound's shape and change what it is made of.</li>
+                <li><strong>Level</strong>, <strong>Coarse</strong> and <strong>Fine</strong>: how loud the recordings are and how they are tuned against the oscillators. <strong>Start</strong> skips the beginning of each recording, its attack.</li>
+                <li><strong>Osc fade</strong>: the oscillators fade in over this time, so the recording's attack is heard first. Raise it if the synth seems to arrive before the instrument.</li>
+                <li>Macro 1 opens the filter and Macro 2 brings in more of the oscillator, in every preset.</li>
+              </ol>
+            </figcaption>
+          </figure>
+          <p>Everything below the strip is the Synthesizer: its two oscillators, filter, envelopes, modulation and effects work as they do there, and they shape the recordings too.</p>
+          <ul>
+            <li><strong>Download:</strong> only the Grand Piano ships with the app. When a preset uses another instrument, the strip shows <strong>Download</strong> with its size; until it is downloaded only the oscillators sound.</li>
+            <li><strong>Only the instrument, shaped:</strong> turn the <strong>Level</strong> of both oscillators, <strong>Sub</strong> and <strong>Noise</strong> to 0. The filter, envelope and effects then work on the recordings alone.</li>
+            <li><strong>Pads:</strong> a recording ends after a few seconds; the oscillators hold the chord after it.</li>
+            <li><strong>Glides and vibrato</strong> move the recordings together with the oscillators.</li>
+          </ul>
         </section>
 
         <section>

@@ -11,7 +11,8 @@ import { KEYS_DEFAULT_INSTRUMENT, KEYS_RELEASE, SAMPLE_ROOT, SAMPLER, samplerDef
 
 import { addStarterKit } from './factory';
 import { SYNTH_CATALOG } from '../api/synthCatalog';
-import { synthError } from './synth';
+import { HYBRID_CATALOG } from '../api/hybridCatalog';
+import { hybridView, synthError } from './synth';
 
 /** Beats per bar (4/4). */
 export const BAR = 4;
@@ -286,6 +287,12 @@ export function applyPatternOp(p: Project, op: Op, strict: boolean, copy: (pt: P
         const e = samplerError(c.sampler); if (e) fail(e);
       }
       if (c.kind === 'synth') { const e = synthError(SYNTH_CATALOG, c.synth ?? { preset: null, params: {} }); if (e) fail(e); }
+      if (c.kind === 'hybrid') {
+        // the synth's parameters plus the sample layer's; the instrument is one of Synkopa Instruments'
+        const e = synthError(hybridView(SYNTH_CATALOG, HYBRID_CATALOG), c.hybrid ?? { preset: null, params: {} }); if (e) fail(e);
+        const inst = c.hybrid?.instrument ?? 'grand-piano';
+        if (!keysInstrument(inst)) fail(`Synkopa Instruments has no instrument \`${inst}\``);
+      }
       if (c.kind === 'keys') {
         const r = c.keys?.release;
         if (r != null && !(r >= KEYS_RELEASE.min && r <= KEYS_RELEASE.max)) fail(`keys release must be ${KEYS_RELEASE.min}..${KEYS_RELEASE.max} ms`);

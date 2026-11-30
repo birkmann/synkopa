@@ -19,6 +19,10 @@ by `putChannel`. Projects without synth channels load unchanged (serde defaults)
   follow). Preset: `withSynthPreset(...)` + `putChannel`.
 - CLI: `synkopa channels --synth "808 Deep"`, `--ch ID --preset NAME`, `--ch ID --param ID --value V`.
 
+A `hybrid` channel runs the same engine with one more source in the voice, the recordings of a
+Synkopa Instruments instrument, and five parameters of its own (`smp_*`, which a synth channel
+does not have): see [hybrid.md](hybrid.md).
+
 ## Signal flow
 
 Per voice: 2 wavetable oscillators. Eight classic waves have 2 frames (Shape morphs; Square Shape

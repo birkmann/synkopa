@@ -1471,6 +1471,11 @@ select option { background: var(--bg4); color: var(--fg); }
 .syn-strip { display: flex; align-items: center; gap: 14px; padding: 4px 12px; border-bottom: 1px solid var(--line); background: var(--bg3); }
 .syn-sgrp { display: flex; align-items: flex-end; gap: 10px; padding-left: 14px; border-left: 1px solid var(--line); }
 .syn-sgrp.push { margin-left: auto; }
+.syn-layer { display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-bottom: 1px solid var(--line); }
+.syn-layer .t { font: 700 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #5fb8a8; white-space: nowrap; }
+.syn-layer .syn-inst { max-width: 190px; }
+.syn-lstate { font: 500 11px var(--sans); color: var(--fg2, var(--fg)); opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.syn-lstate.warn { color: #f59e0b; opacity: 1; }
 .syn-macros { display: flex; align-items: center; gap: 14px; }
 .syn-macros .t { font: 700 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #60a5fa; }
 .syn-macro .knob .lbl, .syn-macro .knob { max-width: 92px; }

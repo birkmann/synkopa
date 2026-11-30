@@ -5,7 +5,16 @@ import { t as tl, tName, type TranslationKey } from './i18n';
 import { keysDenorm, keysNorm, keysText, keysValue } from './keysKnobs';
 import { CLIP_GAIN_DB, MB_RELEASE, MB_RING, type AutoPoint, type AutoTarget, type CurveShape, type Automation, type Catalog, type Channel, type Clip, type Id, type Op, type Project, type Track } from '../api/types';
 import { insertTrackOps } from './clipOps';
-import { synthParam } from './synth';
+import { catalogFor, synthOf, synthParam } from './synth';
+
+/**
+ * A synth target's parameter, read against its channel's catalog: a Hybrid has the sample layer's
+ * parameters and its own starting values (oscillator 1 at 0, not the synth's 80).
+ */
+function synthDef(p: Project, cat: Catalog, t: { chanId: Id; param: string }) {
+  const c = chanOf(p, t.chanId);
+  return synthParam(c ? catalogFor(cat, c) : cat.synth, t.param);
+}
 import { dbText, hzText, panText, volText } from './format';
 import { pFmt } from './presets';
 
@@ -71,7 +80,7 @@ export function normalize(p: Project, cat: Catalog | null, t: AutoTarget, x: num
     case 'keys': return keysNorm(t.param, x);
     case 'musicBox': return musicBoxNorm(t, x);
     case 'synth': {
-      const d = cat && synthParam(cat.synth, t.param);
+      const d = cat && synthDef(p, cat, t);
       if (!d) return c01(x);
       return d.log ? lg(x, d.min, d.max) : lin(x, d.min, d.max);
     }
@@ -96,7 +105,7 @@ export function denormalize(p: Project, cat: Catalog | null, t: AutoTarget, v: n
     case 'keys': return keysDenorm(t.param, v);
     case 'musicBox': return musicBoxDenorm(t, v);
     case 'synth': {
-      const d = cat && synthParam(cat.synth, t.param);
+      const d = cat && synthDef(p, cat, t);
       if (!d) return v;
       const x = d.log ? ex(v, d.min, d.max) : unlin(v, d.min, d.max);
       return d.options ? Math.round(x) : x;
@@ -128,9 +137,9 @@ export function readTarget(p: Project, t: AutoTarget): number | null {
     case 'keys': { const c = chanOf(p, t.chanId); return c?.kind === 'keys' ? keysValue(c.keys, t.param) : null; }
     case 'musicBox': { const c = chanOf(p, t.chanId); return c?.kind === 'musicbox' ? c.musicBox[t.param] : null; }
     case 'synth': {
-      const c = chanOf(p, t.chanId); if (c?.kind !== 'synth') return null;
+      const s = chanOf(p, t.chanId); const c = s && synthOf(s); if (!c) return null;
       // null for a parameter the patch leaves out: it plays its default (`createAutomationOps` reads it)
-      return c.synth.params[t.param] ?? null;
+      return c.params[t.param] ?? null;
     }
     case 'fx': {
       const ff = fxOf(p, t.fxId); if (!ff) return null;
@@ -173,7 +182,8 @@ export function writeTargetOps(p: Project, t: AutoTarget, x: number): Op[] | nul
     }
     case 'keys': return chan(t.chanId, c => (c.kind === 'keys' ? { ...c, keys: { ...c.keys, [t.param]: x } } : null));
     case 'musicBox': return chan(t.chanId, c => (c.kind === 'musicbox' ? { ...c, musicBox: { ...c.musicBox, [t.param]: x } } : null));
-    case 'synth': return chan(t.chanId, c => (c.kind === 'synth' ? { ...c, synth: { ...c.synth, params: { ...c.synth.params, [t.param]: x } } } : null));
+    case 'synth': return chan(t.chanId, c => (c.kind === 'synth' ? { ...c, synth: { ...c.synth, params: { ...c.synth.params, [t.param]: x } } }
+      : c.kind === 'hybrid' ? { ...c, hybrid: { ...c.hybrid, params: { ...c.hybrid.params, [t.param]: x } } } : null));
     case 'fx': {
       const b = parseBandParam(t.param);
       return fx(t.fxId, f => {
@@ -311,7 +321,7 @@ export function trackForAutomation(p: Project, start: number, len: number): numb
 export function createAutomationOps(p: Project, cat: Catalog | null, target: AutoTarget, name: string, color: string, start: number, len: number, alloc: () => Id, current?: number): { ops: Op[]; clipId: Id; autoId: Id; track: number } {
   const cur = target.kind === 'plugin'
     ? current ?? 0
-    : readTarget(p, target) ?? (target.kind === 'synth' && cat ? synthParam(cat.synth, target.param)?.def : undefined) ?? 0;
+    : readTarget(p, target) ?? (target.kind === 'synth' && cat ? synthDef(p, cat, target)?.def : undefined) ?? 0;
   const v = normalize(p, cat, target, cur);
   const autoId = alloc();
   const auto: Automation = { id: autoId, name, color, target, points: [{ t: 0, v }, { t: len, v }] };
@@ -347,7 +357,7 @@ export function targetLabel(p: Project, cat: Catalog | null, t: AutoTarget, para
     case 'chanPan': return (chanOf(p, t.id)?.name ?? '?') + ' · ' + tl('a.au.pan');
     case 'keys': return (chanOf(p, t.chanId)?.name ?? '?') + ' · ' + tl(('b.kp.' + t.param) as TranslationKey);
     case 'musicBox': return (chanOf(p, t.chanId)?.name ?? '?') + ' · ' + tl(t.param === 'release' ? 'b.mb.release' : t.param === 'ring' ? 'b.mb.ring' : t.param === 'brightness' ? 'b.mb.brightness' : t.param === 'body' ? 'b.mb.body' : t.param === 'mechanical' ? 'b.mb.mechanical' : 'b.mb.spread');
-    case 'synth': return (chanOf(p, t.chanId)?.name ?? '?') + ' · ' + tName((cat && synthParam(cat.synth, t.param)?.label) ?? t.param);
+    case 'synth': return (chanOf(p, t.chanId)?.name ?? '?') + ' · ' + tName((cat && synthDef(p, cat, t)?.label) ?? t.param);
     case 'clipGain': case 'clipPan': {
       const c = clipOf(p, t.id), src = c && p.sources.find(s => s.id === c.ref);
       return (src?.name ?? '?') + ' · ' + tl(t.kind === 'clipGain' ? 'a.au.clipGain' : 'a.au.clipPan');
@@ -376,7 +386,7 @@ export function autoValueText(p: Project, cat: Catalog | null, t: AutoTarget, v:
     case 'insertPan': case 'chanPan': case 'clipPan': return panText(x);
     case 'clipGain': return dbText(x);
     case 'mix': return Math.round(x * 100) + '%';
-    case 'synth': { const d = cat && synthParam(cat.synth, t.param); return d ? pFmt(d, x) : Math.round(v * 100) + '%'; }
+    case 'synth': { const d = cat && synthDef(p, cat, t); return d ? pFmt(d, x) : Math.round(v * 100) + '%'; }
     case 'keys': return keysText(t.param, x);
     case 'musicBox': return t.param === 'release' ? Math.round(x) + ' ms' : Math.round(x) + '%'; // release ms, the rest percent (MB_RELEASE, MB_*)
     case 'plugin': return Math.round(x * 100) + '%';

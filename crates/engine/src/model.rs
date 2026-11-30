@@ -513,6 +513,12 @@ pub enum ChannelSrc {
         #[serde(default, rename = "musicBox")]
         music_box: MusicBoxState,
     },
+    /// Hybrid: a recording of a Synkopa Instruments instrument layered with the synth's
+    /// oscillators in one voice (see `crate::poly::voice::Layer`).
+    Hybrid {
+        #[serde(default)]
+        hybrid: HybridState,
+    },
     /// A hosted plugin instrument (VST3): its notes, live keys and auditions go to one
     /// instance of the plugin, whose stereo output plays like any channel's.
     Plugin { plugin: PluginRef },
@@ -798,6 +804,28 @@ pub struct SynthState {
     pub preset: Option<String>,
     #[serde(default)]
     pub params: BTreeMap<String, f64>,
+}
+
+/// A Hybrid channel's sound: the Synkopa Instruments instrument whose recordings are its sample
+/// layer (`crate::keys::CATALOG` id) and the synth patch they play through. The parameters are
+/// the synth's (`fx_catalog().synth`) over the Hybrid's own starting point
+/// (`crate::poly::params::HYBRID_BASE`: the sample layer up, oscillator 1 down).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HybridState {
+    #[serde(default = "hybrid_instrument")]
+    pub instrument: String,
+    #[serde(flatten)]
+    pub synth: SynthState,
+}
+
+fn hybrid_instrument() -> String {
+    crate::keys::DEFAULT_INSTRUMENT.into()
+}
+
+impl Default for HybridState {
+    fn default() -> Self {
+        Self { instrument: hybrid_instrument(), synth: SynthState::default() }
+    }
 }
 
 /// A Channel Rack row. Channels are global to the project (like FL Studio): every pattern
