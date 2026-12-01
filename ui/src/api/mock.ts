@@ -2,7 +2,7 @@
 // Holds the demo project, applies ops with undo/gestures, plays a fake transport and
 // streams binary telemetry frames (encoded exactly like the real ones).
 import { filterEnvStep, gateStep } from './mockGateFilter';
-import { askUrl, DISCORD_URL, DOCS_URL, MAX_ASK_URL, type AskService } from '../lib/askLink';
+import { askUrl, DISCORD_URL, DOCS_URL, MAX_ASK_URL, REPO_URL, type AskService } from '../lib/askLink';
 import { newClip } from '../lib/clipOps';
 import { delayMs, loopGain } from '../lib/delay';
 import { loopPos, type BeatRange } from '../lib/patLoop';
@@ -2592,6 +2592,9 @@ export class MockBackend implements Backend {
   }
   async openDiscord() {
     try { window.open(DISCORD_URL, '_blank', 'noopener'); } catch { /* no window */ }
+  }
+  async openSourceCode() {
+    try { window.open(REPO_URL, '_blank', 'noopener'); } catch { /* no window */ }
   }
   async cliStatus() { return { installed: false, command: 'synkopa', path: null, note: t('d.mock.nocli') }; }
 

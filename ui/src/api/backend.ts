@@ -329,6 +329,8 @@ export interface Backend {
   openDocs(): Promise<void>;
   /** Opens the Synkopa Discord server in the system browser. */
   openDiscord(): Promise<void>;
+  /** Opens Synkopa's source repository on GitHub in the system browser. */
+  openSourceCode(): Promise<void>;
   on<K extends keyof EventMap>(ev: K, cb: (payload: EventMap[K]) => void): Promise<() => void>;
   /** OS file drag & drop with real paths (Tauri) or file names (mock). */
   onOsDrop(cb: (e: OsDropEvent) => void): Promise<() => void>;
@@ -598,6 +600,7 @@ export function tauriBackend(): Backend {
     openAsk: (service, prompt) => invoke('open_ask', { service, prompt }),
     openDiscord: () => invoke('open_discord'),
     openDocs: () => invoke('open_docs'),
+    openSourceCode: () => invoke('open_source_code'),
     on: async (ev, cb) => listen(ev, e => cb(e.payload as never)),
     async onOsDrop(cb) {
       const { getCurrentWebview } = await import('@tauri-apps/api/webview');

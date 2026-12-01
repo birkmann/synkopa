@@ -41,7 +41,7 @@ function Notes(p: { md: string | null; class?: string }) {
 }
 
 /** `2026-11-19` as "19 Nov 2026" in the UI language; anything else as written. */
-const fmtDate = (d: string | null) => {
+export const fmtDate = (d: string | null) => {
   const m = d ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
   if (!m) return d ?? '';
   try { return new Intl.DateTimeFormat(lang() === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(+m[1], +m[2] - 1, +m[3])); } catch { return d ?? ''; }

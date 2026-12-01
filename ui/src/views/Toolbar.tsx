@@ -34,6 +34,7 @@ import { addFrameTask } from '../ui/frameLoop';
 import { Icon } from '../ui/icons';
 import { UpdateChip } from './Updates';
 import { AskButton, askChatGPT } from './Ask';
+import { openAbout } from './About';
 import { setCommandMenus, setPaletteOpen } from './Palette';
 import { MissingChip } from './MissingAudio';
 import { MiniKnob } from '../ui/Knob';
@@ -522,6 +523,8 @@ function MenuBar() {
       { t: 'item', label: t('a.mn.whatsNew'), glyph: G.whatsNew, act: () => void showWhatsNew() },
       { t: 'sep' },
       { t: 'item', label: t('a.mn.discord'), glyph: G.discord, act: () => void be().openDiscord().catch(e => notify(t('a.mn.discordFailed', { error: String(e) }))) },
+      { t: 'sep' },
+      { t: 'item', label: t('a.mn.about'), glyph: G.about, act: () => openAbout() },
     ]],
   ];
   setCommandMenus(menus);

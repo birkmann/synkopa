@@ -23,6 +23,9 @@ const DEEPWIKI_URL: &str = "https://deepwiki.com/miskibin/synkopa";
 pub const DOCS_URL: &str = "https://miskibin.github.io/synkopa/docs/";
 /// The Synkopa community server (Help ▸ Join the Discord). `ui/src/lib/askLink.ts` has the same link.
 pub const DISCORD_URL: &str = "https://discord.gg/zHMjE3fCY";
+/// The source repository (Help ▸ About Synkopa ▸ Source code; release pages live under it).
+/// `ui/src/lib/askLink.ts` has the same link.
+pub const REPO_URL: &str = "https://github.com/miskibin/synkopa";
 
 /// Percent-encodes everything but RFC 3986 unreserved characters (UTF-8 bytes, upper-case hex).
 /// `ui/src/lib/askLink.ts` encodes the same way, so both sides agree on a link's length.
@@ -126,5 +129,12 @@ mod tests {
             let u = ask_url(s, Some("x https://evil.example/")).unwrap();
             assert!(u.starts_with(host), "{u}");
         }
+    }
+
+    #[test]
+    fn fixed_links_are_https_on_their_own_hosts() {
+        assert_eq!(REPO_URL, "https://github.com/miskibin/synkopa");
+        assert!(DOCS_URL.starts_with("https://miskibin.github.io/synkopa/"));
+        assert!(DISCORD_URL.starts_with("https://discord.gg/"));
     }
 }

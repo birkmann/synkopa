@@ -11,6 +11,11 @@ const [upd, setUpd] = createSignal<UpdState>(EMPTY_UPD);
 export { upd };
 
 let ctl: UpdateController | null = null;
+let releases: ReturnType<typeof parseChangelog> | null = null;
+const log = () => (releases ??= parseChangelog(changelog));
+
+/** The date (`YYYY-MM-DD`) the bundled CHANGELOG gives this exact version; null for a build it does not list (a dev build). */
+export const releaseDateOf = (version: string) => log().find(r => r.version === version)?.date ?? null;
 
 /** First look for a new version a few seconds after start (the app is busy loading), then every 6 hours while it stays open. */
 const FIRST_CHECK_MS = 8_000;
@@ -18,7 +23,7 @@ const EVERY_MS = 6 * 3_600_000;
 
 export async function initUpdates(): Promise<void> {
   if (ctl) return;
-  ctl = new UpdateController(be(), parseChangelog(changelog), { confirmRestart: () => guardUnsaved(t('d.upd.guard')) }, setUpd);
+  ctl = new UpdateController(be(), log(), { confirmRestart: () => guardUnsaved(t('d.upd.guard')) }, setUpd);
   await ctl.init();
   const auto = () => { if (ctl?.state.autoUpdate) void ctl.check(false); };
   setTimeout(auto, FIRST_CHECK_MS);

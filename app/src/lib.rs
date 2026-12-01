@@ -1577,6 +1577,12 @@ async fn open_discord() -> R<()> {
     links::open_browser(links::DISCORD_URL)
 }
 
+/// Help ▸ About Synkopa ▸ Source code: opens the GitHub repository in the system browser.
+#[tauri::command]
+async fn open_source_code() -> R<()> {
+    links::open_browser(links::REPO_URL)
+}
+
 #[tauri::command]
 async fn cli_status(app: St<'_>) -> R<CliStatus> {
     Ok(app.cli.lock().clone())
@@ -1785,7 +1791,8 @@ pub fn run(project_arg: Option<&str>) {
             open_release_page,
             open_ask,
             open_discord,
-            open_docs
+            open_docs,
+            open_source_code
         ])
         .build(tauri::generate_context!())
         .expect("error while building Synkopa");

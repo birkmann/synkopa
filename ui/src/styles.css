@@ -2170,6 +2170,17 @@ button.chip { color: var(--fg); }
 .dlgfoot .smallbtn:disabled { opacity: .45; }
 /* a release link or a note at the start of the row stays on the left */
 .dlgfoot > :not(.smallbtn):first-child { margin-right: auto; }
+/* Help ▸ About Synkopa: label / value facts, two links, Copy version info on the left of the buttons */
+.aboutdlg { width: min(400px, 92vw); }
+.aboutfacts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 4px 0 0; font: 400 13px/1.45 var(--sans); }
+.aboutfacts dt { color: var(--fg4); font-size: 12px; }
+.aboutfacts dd { margin: 0; min-width: 0; color: var(--fg-hi); overflow-wrap: anywhere; user-select: text; }
+.aboutfacts dd.mono { font: 600 13px/1.45 var(--mono); }
+.aboutlinks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; }
+.aboutlinks .linkbtn { font-size: 12px; }
+.aboutlinks .linkbtn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+.aboutlinks .linkbtn:disabled { opacity: .45; cursor: default; }
+.dlgfoot .aboutcopy { margin-right: auto; }
 /* work in progress: a spinner and what is happening */
 .dialog.dlgstatus { display: flex; align-items: center; gap: 12px; min-width: 240px; padding: 18px 24px; font: 500 13px var(--sans); color: var(--fg-hi); }
 .dialog.dlgstatus .spin { width: 16px; height: 16px; flex: none; }
