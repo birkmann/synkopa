@@ -32,10 +32,10 @@ pub fn fader_gain(t: f32) -> f32 {
 /// The project format `migrate` brings a file up to. 3: the Reverb's Decay reaches 20 s
 /// (was 6 s), so automation of it (stored normalised over the range) is rescaled once.
 /// 4: tempo points (the tempo map). 5: signature points (mid-song meter changes). 6: clip
-/// warp markers. A build drops fields it does not know (serde ignores them), so a
-/// round-trip through an older app loses them silently and the version it leaves behind
-/// is the only trace — `open` warns about files saved by a newer app.
-pub const PROJECT_VERSION: u32 = 6;
+/// warp markers. 7: `cc_maps` (MIDI learn). A build drops fields it does not know (serde
+/// ignores them), so a round-trip through an older app loses them silently and the version
+/// it leaves behind is the only trace — `open` warns about files saved by a newer app.
+pub const PROJECT_VERSION: u32 = 7;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,6 +86,10 @@ pub struct Project {
     /// (`crate::masking`), sorted within the pair, no repeats.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mask_ignore: Vec<[Id; 2]>,
+    /// Live MIDI CC → parameter bindings ("MIDI learn"). At most one map per CC
+    /// number; a CC the keyboard already uses (see [`RESERVED_CCS`]) is refused.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cc_maps: Vec<MidiMap>,
     /// Next id handed out by [`Project::alloc_id`]. Ids are never reused.
     pub next_id: Id,
 }
@@ -1349,6 +1353,36 @@ pub enum AutoTarget {
     },
 }
 
+/// At most this many MIDI CC maps per project (one per CC number).
+pub const MAX_CC_MAPS: usize = 128;
+/// CC numbers with a fixed meaning in the live-keyboard path (`MidiMsg::parse`): mod
+/// wheel, damper pedal, all-sound-off, all-notes-off. They stay what they are and a
+/// learn map may not take them.
+pub const RESERVED_CCS: [u8; 4] = [1, 64, 120, 123];
+
+/// One learned MIDI controller binding: CC number → parameter (`AutoTarget`, the
+/// automation target set). `min`/`max` are the fraction of the target's own range the
+/// CC sweep covers (normalized envelope domain, `0.0..=1.0`, full range by default —
+/// range editing comes with the mappings manager).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MidiMap {
+    pub id: Id,
+    /// The controller number 0..=127 (outside [`RESERVED_CCS`]).
+    pub cc: u8,
+    pub target: AutoTarget,
+    #[serde(default)]
+    pub min: f32,
+    #[serde(default = "one_f32")]
+    pub max: f32,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+fn one_f32() -> f32 {
+    1.0
+}
+
 /// How an automation segment travels from the previous point to this one (FL's curve types).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2146,9 +2180,41 @@ impl Project {
                 normalize_warp(&mut clip.warp, dur, clip.stretch);
             }
         }
+        // MIDI CC maps: one per CC number (a hand-edited file may repeat), last one wins;
+        // ranges clamped into the normalized envelope domain (non-finite reads as the
+        // default full range — clamp passes NaN through) and out-of-range CC numbers
+        // dropped (a file is data: nothing here can refuse)
+        let mut cc_maps: Vec<MidiMap> = vec![];
+        for m in std::mem::take(&mut self.cc_maps) {
+            // the op path refuses these outright; a hand-edited file's entry is dropped so
+            // a later learn (whose whole list must pass the op) is not poisoned by it
+            if m.cc > 127 || RESERVED_CCS.contains(&m.cc) {
+                continue;
+            }
+            let mut a = if m.min.is_finite() { m.min } else { 0.0 };
+            let mut b = if m.max.is_finite() { m.max } else { 1.0 };
+            if a > b {
+                std::mem::swap(&mut a, &mut b);
+            }
+            let m = MidiMap { min: a.clamp(0.0, 1.0), max: b.clamp(0.0, 1.0), ..m };
+            match cc_maps.iter_mut().find(|x| x.cc == m.cc) {
+                Some(x) => *x = m,
+                None => cc_maps.push(m),
+            }
+        }
+        cc_maps.truncate(MAX_CC_MAPS);
+        self.cc_maps = cc_maps;
         self.version = self.version.max(PROJECT_VERSION);
-        // ids the file used must stay taken
-        let max = self.channels.iter().map(|c| c.id).chain(self.sources.iter().map(|s| s.id)).max().unwrap_or(0);
+        // ids the file used must stay taken (the CC maps' ids too: a retained binding's
+        // id must not be handed out again)
+        let max = self
+            .channels
+            .iter()
+            .map(|c| c.id)
+            .chain(self.sources.iter().map(|s| s.id))
+            .chain(self.cc_maps.iter().map(|m| m.id))
+            .max()
+            .unwrap_or(0);
         if max >= self.next_id {
             self.next_id = max + 1;
         }

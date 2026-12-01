@@ -134,6 +134,10 @@ pub struct StateDto {
     pub transport: TransportDto,
     pub path: Option<String>,
     pub dirty: bool,
+    /// The revision at which the current project replaced another one (new, open, recovery).
+    /// It moves only then: the UI arms every learned CC binding a state holds when it
+    /// moves, and only the new or changed ones otherwise.
+    pub replaced_at: u64,
     /// Effects that failed to load (plugin missing etc.): fx id → message.
     pub fx_errors: HashMap<Id, String>,
     /// Comp id → take being auditioned (played instead of the comp). Live only.
@@ -368,6 +372,23 @@ enum Travel {
     Forward,
 }
 
+/// A remembered pickup anchor: the normalized value the UI armed, and the binding (target
+/// and range on its CC) whose parameter position it is.
+#[derive(Clone)]
+pub(crate) struct CcAnchor {
+    target: AutoTarget,
+    min: f32,
+    max: f32,
+    value: f32,
+}
+
+impl CcAnchor {
+    /// True while `cc` still carries the enabled binding this anchor was armed for.
+    fn still_bound(&self, p: &Project, cc: u8) -> bool {
+        p.cc_maps.iter().any(|m| m.enabled && m.cc == cc && m.target == self.target && m.min == self.min && m.max == self.max)
+    }
+}
+
 pub(crate) struct Core {
     project: Project,
     undo: Vec<UndoStep>,
@@ -386,6 +407,18 @@ pub(crate) struct Core {
     sources: SourceStore,
     path: Option<PathBuf>,
     saved_revision: u64,
+    /// The revision at which the current project replaced another one (new, open, recovery).
+    /// Ordinary edits move `revision` too, so equality with it says nothing about which
+    /// project a caller read: a learned binding's anchor, computed at revision `r`, is stale
+    /// once `r < replaced_at`.
+    replaced_at: u64,
+    /// The pickup anchor the UI last armed per CC number (0..127), with the binding it is
+    /// the position of: what a learned binding picks up against. Cleared when another
+    /// project replaces this one, and handed to every new audio stream — a fresh `Rt` starts
+    /// with no anchors of its own, and a binding without one is inert. An anchor whose
+    /// binding has since changed (the CC re-learned, the binding undone away) is dropped at
+    /// that hand-over, never given to what rides the CC now.
+    cc_anchors: Vec<Option<CcAnchor>>,
     transport: TransportDto,
     /// Effect ids the audio thread currently holds a processor for, with their kind: a kind
     /// change under the same id is a different effect, and its processor must be rebuilt.
@@ -560,6 +593,8 @@ impl Engine {
                 sources,
                 path: None,
                 saved_revision: 1,
+                replaced_at: 1,
+                cc_anchors: vec![None; 128],
                 transport: TransportDto {
                     playing: false,
                     rec: false,
@@ -730,6 +765,18 @@ impl Engine {
         });
         c.auto_overrides.clear(); // before the rebuild: the new stream starts clean
         self.sync(&mut c, Dirty { timeline: true, mixer: true, params: true });
+        // the new stream's bindings start inert (above): the anchors the UI armed are handed
+        // over here, so a rebuilt stream picks up where the old one did — each only to the
+        // binding it was armed for; one whose CC was re-learned meanwhile is dropped
+        for cc in 0..c.cc_anchors.len() {
+            if let Some(a) = c.cc_anchors[cc].clone() {
+                if a.still_bound(&c.project, cc as u8) {
+                    send(&mut c, Cmd::CcArm { cc: cc as u8, anchor: a.value });
+                } else {
+                    c.cc_anchors[cc] = None;
+                }
+            }
+        }
         let flags = Cmd::Flags { metro: c.transport.metro, monitor: c.transport.monitor };
         let watch = watch_cmd(&c.watch);
         send(&mut c, flags);
@@ -778,6 +825,7 @@ impl Engine {
             transport: c.transport.clone(),
             path: c.path.as_ref().map(|p| p.display().to_string()),
             dirty: c.revision != c.saved_revision,
+            replaced_at: c.replaced_at,
             fx_errors: c.fx_errors.clone(),
             audition: live_audition(c),
             stretching,

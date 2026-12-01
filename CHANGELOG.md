@@ -4,6 +4,18 @@ What changed in each release of Synkopa (called WAVE up to 0.9.21). The newest v
 shown in the app after an update and is published as the release notes (see
 `docs/releasing.md`). Write for musicians: what you can do now, not how it works inside.
 
+## Unreleased
+
+### Added
+
+- **MIDI learn.** Right-click any automatable parameter — a mixer fader, an effect knob, a
+  hosted plugin parameter — and pick **Learn MIDI CC…**, then move a knob or slider on your
+  MIDI controller: the binding is saved with the project. A bound control takes over only
+  once the knob crosses the parameter's value (FL Studio's pickup), so linking never jumps
+  the mix, and values glide in smoothly. While an automation clip drives the parameter the
+  envelope wins. The parameter's menu shows the bound CC number with a **Remove MIDI link**
+  item. See the guide's MIDI page.
+
 ## 0.9.40 — 2026-12-01
 
 ### Added

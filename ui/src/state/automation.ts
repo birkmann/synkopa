@@ -12,6 +12,7 @@ import { fmtPos } from '../lib/format';
 import { newClip } from '../lib/clipOps';
 import { addFrameTask } from '../ui/frameLoop';
 import { commit, enqueue, Gesture, wheelEdit } from './edit';
+import { armCcLearn, ccMapOf, removeCcMap } from './ccLearn';
 import { be } from '../api/backend';
 import { allocId, rawOf, S } from './store';
 import { curBeat } from './telemetry';
@@ -108,11 +109,19 @@ export function paramMenu(x: number, y: number, target: AutoTarget, reset: (() =
     }, label);
   };
   const ovr = overriddenIds(target);
+  const map = ccMapOf(target);
   openMenu(x, y, [
     { t: 'title', label },
     { t: 'item', label: tl('a.au.automate'), kbd: S.project.loop ? tl('a.au.loop') : tl('a.au.bars4'), act: () => automate(target, color, opts) },
     ...(auto ? [{ t: 'item' as const, label: tl('a.au.selClips'), act: () => setU('sel', clips().map(c => c.id)) }] : []),
     ...(ovr.length ? [{ t: 'item' as const, label: tl('a.au.reenable'), title: tl('a.au.reenableTip'), act: () => reEnableAutomation(target) }] : []),
+    { t: 'sep' },
+    // MIDI learn (FL's "Link to controller"): bind the next controller this parameter
+    { t: 'item', label: tl('a.au.learnCc'), title: tl('a.au.learnCcTip'), act: () => armCcLearn(target, label, target.kind === 'plugin' ? opts?.current : undefined) },
+    ...(map ? [
+      { t: 'sec' as const, label: tl('a.au.ccTag', { cc: map.cc }) },
+      { t: 'item' as const, label: tl('a.au.ccRemove'), act: () => removeCcMap(target, label) },
+    ] : []),
     { t: 'sep' },
     { t: 'item', label: tl('a.au.typeIn'), disabled: !canType || auto, title: auto ? tl('a.au.typeAuto') : !canType ? tl('a.au.typePlugin') : '', act: typeIn },
     ...(reset ? [{ t: 'item' as const, label: tl('a.au.reset'), kbd: tl('a.au.altClick'), act: reset }] : []),

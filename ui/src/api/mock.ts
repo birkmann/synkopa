@@ -246,7 +246,7 @@ export class MockBackend implements Backend {
   private dto(): StateDto {
     return structuredClone({ project: this.p, revision: this.revision, canUndo: this.undoStack.length > 0, canRedo: this.redoStack.length > 0,
       undoLabel: this.undoStack.at(-1)?.label ?? null, redoLabel: this.redoStack.at(-1)?.label ?? null,
-      transport: this.tr, path: this.path, dirty: this.revision !== this.savedRev, audition: this.liveAudition(), missing: this.missing(), fxErrors: this.fxErrors(),
+      transport: this.tr, path: this.path, dirty: this.revision !== this.savedRev, replacedAt: this.replacedAt, audition: this.liveAudition(), missing: this.missing(), fxErrors: this.fxErrors(),
       overriddenAutos: [...this.overriddenAutos].sort((a, b) => a - b) });
   }
   /**
@@ -2132,6 +2132,27 @@ export class MockBackend implements Backend {
     this.emit('midi-status', { ...this.midi });
     return { ...this.midi };
   }
+  /** Mirrors the engine's `cc_learn_arm`: an anchor is refused for a CC the project holds no
+   * enabled binding on, and dropped when a project replaced the one its value was read in
+   * (`sinceRevision` is older than the replacement — every edit moves the revision, so
+   * equality would drop the anchor of each successful learn). The mock's fake mixer computes
+   * values directly, so an accepted anchor is only recorded: tests read it back through
+   * `midiCcAnchors`. */
+  private replacedAt = 1;
+  private ccAnchors = new Map<number, number>();
+  async armMidiCc(cc: number, anchor: number, sinceRevision: number) {
+    if (cc > 127 || !Number.isFinite(anchor)) return;
+    if (sinceRevision != null && sinceRevision < this.replacedAt) return;
+    if (!(this.p.ccMaps ?? []).some(m => m.enabled && m.cc === cc)) return;
+    this.ccAnchors.set(cc, Math.min(1, Math.max(0, anchor)));
+  }
+  /** The anchors the backend currently holds, by CC number (the engine's audio-thread slots). */
+  midiCcAnchors(): Record<number, number> { return Object.fromEntries(this.ccAnchors); }
+  /** A controller change "from the keyboard": what the Tauri app emits on `midi-cc`
+   * (tests and journeys drive MIDI learn through this). */
+  sendMidiCc(cc: number, value: number) {
+    this.emit('midi-cc', { cc, value });
+  }
 
   // ---------- library ----------
   async libraryList(): Promise<LibraryList> { await delay(); return { kits: this.kits.map(k => ({ ...k })), folders: [...this.folders] }; }
@@ -2183,6 +2204,9 @@ export class MockBackend implements Backend {
     this.overriddenAutos.clear(); // overrides of the previous project are gone with it
     this.p = p; this.undoStack = []; this.redoStack = []; this.path = path;
     this.tr = { ...this.tr, playing: false }; this.revision++; this.savedRev = this.revision;
+    // as the engine: anchors computed in the replaced project are stale from here on, and
+    // the pending ones are gone
+    this.replacedAt = this.revision; this.ccAnchors.clear();
     this.emit('state', this.dto());
   }
   private drafts = new Map<string, { savedMs: number; project: Project }>();

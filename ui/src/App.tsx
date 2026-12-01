@@ -35,6 +35,7 @@ import { AudioToast } from './views/AudioToast';
 import { Notice } from './views/Notice';
 import { Updates } from './views/Updates';
 import { midiStatus, startMidi } from './state/midi';
+import { cancelCcLearn, ccLearning, startCcLearn } from './state/ccLearn';
 import { releaseAll, setTypingOn, typingDown, typingOn, typingUp } from './state/typingKeys';
 import { chanWin, closeChannelWindow, toggleChannelWindow } from './views/ChannelWindow';
 import { channels } from './state/pattern';
@@ -141,6 +142,8 @@ function onKey(e: KeyboardEvent) {
   if (typingDown(e, typingTarget)) return;
   if (e.key === 'Escape') {
     if (U.menu) return closeMenu();
+    // MIDI learn armed (after the menu: Esc closes the menu first, then the learn)
+    if (ccLearning()) return cancelCcLearn();
     if (U.autoSel) return setU('autoSel', null);
     // a Browser preview playing: Esc stops it first (wherever the keyboard is), as in the library list
     if (U.previewing && U.previewPath) { setU('previewPath', null); return void be().previewStop(); }
@@ -261,6 +264,20 @@ const onKeyUp = (e: KeyboardEvent) => {
 };
 const onBlur = () => { if (U.alt) setU('alt', false); releaseAll(); };
 
+/** MIDI learn's armed banner (FL's link-to-controller prompt): what parameter the next
+ * controller move binds, and that Esc cancels. The learn flow itself lives in ccLearn.ts. */
+function CcLearnBanner() {
+  return (
+    <Show when={ccLearning()}>{arm => (
+      <div class="ccharn" role="status">
+        <span class="dot" aria-hidden="true" />
+        {tl('a.au.ccArmed', { label: arm().label })}
+        <button class="smallbtn" onClick={() => cancelCcLearn()}>{tl('a.ex.cancel')}</button>
+      </div>
+    )}</Show>
+  );
+}
+
 export function App() {
   // Clips selected by something other than a press in the Playlist (Automate from a mixer fader, a
   // dropped file, a finished take) are what the user now looks at: the clip keys go back to them
@@ -272,6 +289,7 @@ export function App() {
   });
   onMount(() => {
     startMidi();
+    startCcLearn();
     // the gear in a plugin window's header: Synkopa's own window for that plugin channel or effect
     const offSettings = be().on('plugin-settings', ({ id }) => {
       if (chanById(id)) toggleChannelWindow(id, true);
@@ -370,6 +388,7 @@ export function App() {
       <NotebookHost />
       <Show when={U.ghost}>{g => <div class="ghost" style={{ left: g().x + 'px', top: g().y + 'px', 'box-shadow': `inset 0 0 0 1px ${g().color},0 6px 16px rgba(0,0,0,.45)` }}>{g().name}</div>}</Show>
       <ContextMenu />
+      <CcLearnBanner />
       <SelectPopup />
       <Help />
       <Palette />

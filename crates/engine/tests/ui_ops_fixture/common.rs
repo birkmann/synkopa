@@ -128,6 +128,7 @@ pub fn base() -> Project {
         bpm: 120.0,
         tempo_points: vec![],
         sig_points: vec![],
+        cc_maps: vec![],
         tracks: vec![track(1, "Drums", 1), track(2, "Vocal", 2)],
         inserts: vec![
             Insert {

@@ -35,10 +35,15 @@ impl Engine {
         c.path = None;
         c.revision += 1;
         c.saved_revision = c.revision;
+        c.replaced_at = c.revision;
+        c.cc_anchors.fill(None); // the replaced project's anchors answer for nothing here
         c.fx_errors.clear();
         // another project's channel may reuse an id: its plugin instruments start fresh
         self.forget_plugs(&mut c);
         self.sync(&mut c, Dirty { timeline: true, mixer: true, params: true });
+        // a learned binding's anchor that was still waiting for its first controller move
+        // belonged to the replaced project: the same CC number may mean another parameter now
+        send(&mut c, Cmd::CcReset);
         self.changed(c);
         Ok(())
     }
@@ -229,10 +234,14 @@ impl Engine {
             // the recovery copy's changes are unsaved: Save must ask where to put them
             c.revision += 1;
         }
+        c.replaced_at = c.revision;
+        c.cc_anchors.fill(None); // the replaced project's anchors answer for nothing here
         c.fx_errors.clear();
         // another project's channel may reuse an id: its plugin instruments start fresh
         self.forget_plugs(&mut c);
         self.sync(&mut c, Dirty { timeline: true, mixer: true, params: true });
+        // as in `new_project`: no anchor computed for the replaced project outlives it
+        send(&mut c, Cmd::CcReset);
         self.changed(c);
         Ok(warnings)
     }

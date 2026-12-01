@@ -7,6 +7,7 @@ import { t as tl } from '../lib/i18n';
 import { be } from '../api/backend';
 import type { Clip, Op, StateDto } from '../api/types';
 import { setGestureProbe } from './peaks';
+import { armArrivedCcBindings, ccBindings } from './ccArm';
 import { applyLocal, replaceMeta, replaceState, S } from './store';
 import { say } from './ui';
 
@@ -33,6 +34,25 @@ export function enqueue<T>(fn: () => Promise<T>): Promise<T> {
   return p;
 }
 
+/** The revision at which the project on screen replaced another one (see `StateDto`).
+ *  Absent from an older backend's states: then nothing is ever taken for a landing. */
+let replacedAt: number | undefined;
+
+/** Installs a whole state. Its learned CC bindings get their pickup anchors — on the audio
+ * thread a binding is inert until that arrives, so every state the store takes lands here
+ * (see `ccArm.ts`). When another project replaced this one (the engine's `replacedAt` moved)
+ * EVERY binding it holds is armed, even one the project before held unchanged — the switch
+ * made them all inert; otherwise (undo, a CLI edit, the state the app boots with, a
+ * read-back after a refusal) the bindings that are new or changed, an unchanged one keeping
+ * its anchor. */
+export function install(dto: StateDto) {
+  const cc = ccBindings();
+  const landed = dto.replacedAt !== undefined && dto.replacedAt !== replacedAt;
+  replacedAt = dto.replacedAt;
+  replaceState(dto);
+  armArrivedCcBindings(cc, landed);
+}
+
 /** Called for every `state` event. */
 export function onStateEvent(dto: StateDto) {
   if (inflight > 0 || gestures > 0) {
@@ -41,7 +61,7 @@ export function onStateEvent(dto: StateDto) {
   }
   if (dto.revision < lastReplyRev) return; // older than our last edit
   if (dto.revision === lastReplyRev) { replaceMeta(dto); scheduleReconcile(dto); return; }
-  replaceState(dto); reconciledRev = dto.revision;
+  install(dto); reconciledRev = dto.revision;
 }
 
 let reconciledRev = -1; // project revision last reconciled in full
@@ -61,7 +81,7 @@ function settle() {
   // locally: take the cheap fields now and reconcile the whole project when the UI is idle
   // (on a big song the reconcile takes ~30 ms and stalled every edit).
   if (s.revision === lastReplyRev) { replaceMeta(s); scheduleReconcile(s); }
-  else { replaceState(s); reconciledRev = s.revision; }
+  else { install(s); reconciledRev = s.revision; }
 }
 
 let idleDto: StateDto | null = null;
@@ -76,7 +96,7 @@ function scheduleReconcile(dto: StateDto) {
     const d = idleDto; idleDto = null;
     // a newer edit or gesture since then: its own state will settle later
     if (!d || inflight > 0 || gestures > 0 || d.revision !== lastReplyRev) return;
-    replaceState(d); reconciledRev = d.revision;
+    install(d); reconciledRev = d.revision;
   });
 }
 
@@ -85,7 +105,7 @@ const noteRev = (r: unknown) => { const v = (r as { revision?: number } | null)?
 /** A reply that carries a whole state (undo/redo/new/open) always wins. */
 export function acceptReply(dto: StateDto) {
   lastReplyRev = dto.revision; stash = null;
-  replaceState(dto);
+  install(dto);
 }
 
 export function resync(err?: unknown): Promise<void> {
@@ -96,7 +116,7 @@ export function resync(err?: unknown): Promise<void> {
       resyncTries = 0;
       deferredResync = false;
       if (dto.revision < S.revision) return; // a newer state is already on screen
-      lastReplyRev = dto.revision; stash = null; replaceState(dto);
+      lastReplyRev = dto.revision; stash = null; install(dto);
     } catch (e) {
       // the read failed too: the refused frame must not stay on screen for ever, but a
       // backend that errors on reads must not be spun against either — retry, bounded
@@ -129,12 +149,24 @@ export function settled(): Promise<void> {
   ).then(() => recovery ?? undefined).then(() => {});
 }
 
-/** One undo step: apply locally, send to the engine. */
-export function commit(ops: Op[], label: string) {
-  if (!ops.length) return;
+/** One undo step: apply locally, send to the engine. Resolves whether the backend
+ * accepted the edit (a refusal already resynced and said so). `guard` may watch for a
+ * project replacement while the op sits queued: when it turns false the op is dropped —
+ * the project it was built for is gone, and the optimistic copy went with it. */
+export function commit(ops: Op[], label: string, guard?: () => boolean): Promise<boolean> {
+  if (!ops.length) return Promise.resolve(true);
   endWheelGestures();
   applyLocal(ops);
-  enqueue(() => be().applyOps(ops, { label })).then(noteRev, e => resync(e));
+  return enqueue(() => (guard && !guard() ? Promise.resolve(null) : be().applyOps(ops, { label }))).then(
+    r => {
+      if (r != null) noteRev(r);
+      return r != null;
+    },
+    e => {
+      resync(e);
+      return false;
+    },
+  );
 }
 
 // ---- gestures ----

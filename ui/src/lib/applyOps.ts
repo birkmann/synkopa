@@ -3,7 +3,7 @@ import { tempoClipChanges } from './tempoFollow';
 // Parity with the engine is enforced by fixtures, not by discipline: ops.json
 // (`crates/engine/tests/ui_ops_fixture.rs`) pins both the resulting projects and the exact
 // error strings, and opsParity.test.ts / mockParity.test.ts fail when this port drifts.
-import { CLIP_PITCH, MAX_BANDS, MAX_SIG_NUM, MAX_SIG_POINTS, MAX_TEMPO_BPM, MAX_TEMPO_POINTS, MIN_TEMPO_BPM, SIG_DENS, STRETCH_MAX, STRETCH_MIN, TOTAL_BEATS, WARP_MAX, WARP_SPACING, type Clip, type ClipTune, type Fx, type Id, type Op, type Project } from '../api/types';
+import { CLIP_PITCH, MAX_BANDS, MAX_CC_MAPS, MAX_SIG_NUM, MAX_SIG_POINTS, MAX_TEMPO_BPM, MAX_TEMPO_POINTS, MIN_TEMPO_BPM, RESERVED_CCS, SIG_DENS, STRETCH_MAX, STRETCH_MIN, TOTAL_BEATS, WARP_MAX, WARP_SPACING, type Clip, type ClipTune, type Fx, type Id, type MidiMap, type Op, type Project } from '../api/types';
 import { applyCompOp } from './comp';
 import { forgetInsert, keyError, routingError } from './routing';
 import { applyNotebookOp } from './notebook';
@@ -222,6 +222,26 @@ export function applyOp(p: Project, op: Op): void {
         .sort((x, y) => x.beat - y.beat);
       // a pattern keeps its own stored bar: the map changes nothing about its length
       if (!p.sigPoints.length) delete p.sigPoints;
+      return;
+    }
+    case 'setCcMaps': {
+      if (op.maps.length > MAX_CC_MAPS) throw new OpError(`at most ${MAX_CC_MAPS} CC maps`);
+      const out: MidiMap[] = [];
+      for (const m of op.maps) {
+        // a non-finite endpoint reads as the default full range: clamp passes NaN through,
+        // and a NaN would glide a parameter into NaN on the audio thread
+        let a = Number.isFinite(m.min) ? m.min : 0;
+        let b = Number.isFinite(m.max) ? m.max : 1;
+        if (a > b) [a, b] = [b, a];
+        const norm: MidiMap = { ...m, min: Math.min(Math.max(a, 0), 1), max: Math.min(Math.max(b, 0), 1) };
+        if (!Number.isInteger(m.cc) || m.cc < 0 || m.cc > 127) throw new OpError(`cc ${m.cc} is out of range 0..127`);
+        if (RESERVED_CCS.includes(m.cc)) throw new OpError(`cc ${m.cc} is reserved (mod wheel, pedal, all notes off)`);
+        const at = out.findIndex(x => x.cc === m.cc);
+        if (at >= 0) out[at] = norm; else out.push(norm);
+      }
+      // ids are taken only after the whole batch validated (an error changes nothing)
+      for (const m of out) bump(p, m.id);
+      if (out.length) p.ccMaps = out; else delete p.ccMaps;
       return;
     }
     case 'setMaskIgnore': {

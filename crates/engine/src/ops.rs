@@ -173,6 +173,14 @@ pub enum Op {
         #[serde(default)]
         points: Vec<crate::model::SigPoint>,
     },
+    /// Replace every learned MIDI CC → parameter binding ("MIDI learn"). One map per CC
+    /// number (a repeat: the last wins); a CC the keyboard already uses (mod wheel, damper
+    /// pedal, all-notes-off) is refused; `min`/`max` clamp into 0..1 with `min ≤ max`; at
+    /// most [`crate::model::MAX_CC_MAPS`]. An empty list clears every binding.
+    SetCcMaps {
+        #[serde(default)]
+        maps: Vec<crate::model::MidiMap>,
+    },
     SetLoop {
         #[serde(rename = "loop")]
         range: Option<LoopRange>,
@@ -1233,6 +1241,41 @@ pub fn apply(p: &mut Project, op: &Op) -> Result<Dirty, OpError> {
             p.sig_points = pts;
             // a pattern keeps the bar length it was created with: the map reflows where the
             // bars fall (the ruler, the accents, the snap) but never resizes a pattern
+            d.timeline = true;
+        }
+        Op::SetCcMaps { maps } => {
+            if maps.len() > MAX_CC_MAPS {
+                return Err(OpError::Invalid(format!("at most {} CC maps", MAX_CC_MAPS)));
+            }
+            let mut out: Vec<crate::model::MidiMap> = vec![];
+            for m in maps {
+                // a non-finite endpoint reads as the default full range: clamp passes NaN
+                // through, and a NaN would glide a parameter into NaN on the audio thread
+                let mut a = if m.min.is_finite() { m.min } else { 0.0 };
+                let mut b = if m.max.is_finite() { m.max } else { 1.0 };
+                if a > b {
+                    std::mem::swap(&mut a, &mut b);
+                }
+                let (min, max) = (a.clamp(0.0, 1.0), b.clamp(0.0, 1.0));
+                let m = crate::model::MidiMap { min, max, ..m.clone() };
+                if m.cc > 127 {
+                    return Err(OpError::Invalid(format!("cc {} is out of range 0..127", m.cc)));
+                }
+                if crate::model::RESERVED_CCS.contains(&m.cc) {
+                    return Err(OpError::Invalid(format!("cc {} is reserved (mod wheel, pedal, all notes off)", m.cc)));
+                }
+                // one map per CC number: a repeat replaces (the learn flow moves a binding)
+                match out.iter_mut().find(|x| x.cc == m.cc) {
+                    Some(x) => *x = m,
+                    None => out.push(m),
+                }
+            }
+            // the ids are taken only once the whole batch has validated (an error leaves
+            // the project exactly as it was, its counter included)
+            for m in &out {
+                bump(p, m.id);
+            }
+            p.cc_maps = out;
             d.timeline = true;
         }
         Op::SetMaskIgnore { pairs } => {

@@ -11,8 +11,8 @@ import { tempoClipChanges } from '../lib/tempoFollow';
 // reference stays live (Solid 2's `reconcile` swaps in the engine's objects instead: a reference
 // taken before reads stale data afterwards). `M` never shares an object with the store.
 import { $PROXY, createMemo, createRoot, snapshot, untrack } from 'solid-js';
-import type { Catalog, Clip, Fx, Id, Insert, Note, Op, Pattern, Project, StateDto, TransportDto } from '../api/types';
-import { MAX_SIG_NUM, MAX_SIG_POINTS, MAX_TEMPO_BPM, MAX_TEMPO_POINTS, MIN_TEMPO_BPM, SIG_DENS, TOTAL_BEATS } from '../api/types';
+import type { Catalog, Clip, Fx, Id, Insert, MidiMap, Note, Op, Pattern, Project, StateDto, TransportDto } from '../api/types';
+import { MAX_CC_MAPS, MAX_SIG_NUM, MAX_SIG_POINTS, MAX_TEMPO_BPM, MAX_TEMPO_POINTS, MIN_TEMPO_BPM, RESERVED_CCS, SIG_DENS, TOTAL_BEATS } from '../api/types';
 import { applyCompOp, compExtent } from '../lib/comp';
 import { batch, createSignal, createStore } from '../lib/reactive';
 import { audibleInserts, forgetInsert } from '../lib/routing';
@@ -90,7 +90,7 @@ const PATTERN_DATA_OPS = new Set<Op['op']>(['putPattern', 'removePattern', 'tran
 const MIXER_ONLY = new Set<Op['op']>(['putFx', 'removeFx', 'moveFx', 'putInsert', 'removeInsert', 'putNotebook']);
 /** Not mixer edits, but nothing an arrangement canvas draws from the clip list either: the loop
  *  range is read directly by the views that show it (a loop drag must not redraw every clip). */
-const NOT_ARRANGEMENT = new Set<Op['op']>([...MIXER_ONLY, 'setLoop', 'putMarker', 'removeMarker', 'setTempoPoints']);
+const NOT_ARRANGEMENT = new Set<Op['op']>([...MIXER_ONLY, 'setLoop', 'putMarker', 'removeMarker', 'setTempoPoints', 'setSigPoints', 'setCcMaps']);
 
 /**
  * Told about every arrangement change before it is applied: the local ops (with the project as it
@@ -293,7 +293,7 @@ function setMeta(dto: StateDto) {
 }
 
 /** Project fields no arrangement canvas draws from (what `NOT_ARRANGEMENT` ops change, and the id counter). */
-const NOT_ARRANGEMENT_KEYS = new Set<string>(['inserts', 'notebook', 'loop', 'nextId', 'tempoPoints'] satisfies (keyof Project)[]);
+const NOT_ARRANGEMENT_KEYS = new Set<string>(['inserts', 'notebook', 'loop', 'nextId', 'tempoPoints', 'ccMaps'] satisfies (keyof Project)[]);
 
 export function replaceState(dto: StateDto) {
   const old = M as unknown as Obj, next = dto.project as unknown as Obj;
@@ -459,6 +459,24 @@ function applyInPlace(p: Project, op: Op, raw: Project = p) {
       return;
     }
     case 'setKey': p.key = op.key; p.scale = op.scale ?? 1; return;
+    case 'setCcMaps': {
+      // a refused binding (over the cap, a reserved CC) is left to the engine's reply; the
+      // rest mirrors the op applier: non-finite endpoints read as the default full range,
+      // clamp + swap, one map per CC (last wins), omit when empty
+      if (op.maps.length > MAX_CC_MAPS) return;
+      const out: MidiMap[] = [];
+      for (const m of op.maps) {
+        if (!Number.isInteger(m.cc) || m.cc < 0 || m.cc > 127 || RESERVED_CCS.includes(m.cc)) return;
+        let a = Number.isFinite(m.min) ? m.min : 0;
+        let b = Number.isFinite(m.max) ? m.max : 1;
+        if (a > b) [a, b] = [b, a];
+        const norm: MidiMap = { ...clone(m), min: Math.min(Math.max(a, 0), 1), max: Math.min(Math.max(b, 0), 1) };
+        const at = out.findIndex(x => x.cc === m.cc);
+        if (at >= 0) out[at] = norm; else out.push(norm);
+      }
+      if (out.length) p.ccMaps = out; else delete p.ccMaps;
+      return;
+    }
     case 'putAutomation': {
       const a = clone(op.automation); a.points.sort((x, y) => x.t - y.t);
       if (!p.automations) p.automations = [];
@@ -533,7 +551,7 @@ function applyInPlace(p: Project, op: Op, raw: Project = p) {
 }
 
 /** Ops whose application copies everything it keeps (the others are copied for the store: `M` must not share objects with it). */
-const SELF_COPYING = new Set<Op['op']>(['putClips', 'removeClips', 'removeTrack', 'putPattern', 'putChannel', 'removeChannel', 'removeInsert', 'removeFx', 'moveFx', 'removeSource', 'removeComp', 'removePattern', 'removeAutomation', 'setBpm', 'setTempoPoints', 'setSigPoints', 'setLoop', 'setKey', 'putAutomation', 'transformNotes', 'putMarker', 'removeMarker']);
+const SELF_COPYING = new Set<Op['op']>(['putClips', 'removeClips', 'removeTrack', 'putPattern', 'putChannel', 'removeChannel', 'removeInsert', 'removeFx', 'moveFx', 'removeSource', 'removeComp', 'removePattern', 'removeAutomation', 'setBpm', 'setTempoPoints', 'setSigPoints', 'setCcMaps', 'setLoop', 'setKey', 'putAutomation', 'transformNotes', 'putMarker', 'removeMarker']);
 const copyOp = (op: Op): Op => {
   if (SELF_COPYING.has(op.op)) return op;
   try { return structuredClone(op); } catch { return plain(op); } // an op holding store proxies

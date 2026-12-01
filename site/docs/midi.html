@@ -67,6 +67,7 @@
       </header>
       <nav class="contents" aria-label="On this page">
         <a href="#keyboard">Connect a controller</a>
+        <a href="#midi-learn">Link a hardware knob</a>
         <a href="#record-notes">Record notes</a>
         <a href="#import-midi">Import a MIDI file</a>
         <a href="#export-midi">Export MIDI</a>
@@ -105,6 +106,33 @@
           </ul>
           <h3 id="typing-piano">No controller? Use the computer keyboard</h3>
           <p>Press <kbd>Ctrl</kbd> + <kbd>T</kbd> or click <strong>Typing piano</strong> in the toolbar. The bottom letter row plays from C4 (<kbd>Z</kbd> = C4, <kbd>S</kbd> = C♯4, <kbd>X</kbd> = D4…) and the top row an octave higher, starting at <kbd>Q</kbd>. <kbd>Page Up</kbd> and <kbd>Page Down</kbd> change the octave. While it is on, those letters play notes instead of running their shortcuts, so turn it off when you are done. It stays on or off the way you left it the next time you start Synkopa.</p>
+        </section>
+
+        <section>
+          <h2 id="midi-learn">Link a hardware knob to any parameter</h2>
+          <p>MIDI learn (FL Studio's <em>Link to controller</em>) binds a knob or slider on your
+          controller to a mixer fader, an effect knob or a plugin parameter, so you can ride it
+          while the song plays. The binding is saved with the project.</p>
+          <ol>
+            <li>Right-click the parameter — a mixer fader, a knob in an effect window, a row in a
+            plugin's parameter list.</li>
+            <li>Pick <strong>Learn MIDI CC…</strong>.</li>
+            <li>Move the knob or slider on your controller. A banner names the parameter while
+            Synkopa waits; <kbd>Esc</kbd> or <strong>Cancel</strong> backs out.</li>
+          </ol>
+          <p><span class="result">A toast confirms the link ("Drums volume ← CC 7"), and the parameter's
+          menu now shows <strong>MIDI: CC 7</strong> with <strong>Remove MIDI link</strong>.</span></p>
+          <h3>How it behaves</h3>
+          <ul>
+            <li><strong>No jumps.</strong> The knob takes over only after its own position crosses
+            the parameter's value (FL's pickup), then glides smoothly. Linking never snaps the mix.</li>
+            <li><strong>One knob, one parameter.</strong> Learning onto a bound knob moves the
+            binding; removing is in the same menu. The mod wheel, the damper pedal and the
+            all-notes and all-sound-off messages keep their fixed keyboard meanings and cannot be learned.</li>
+            <li><strong>Saved with the project.</strong> Reopen the song and the links are back.</li>
+            <li><strong>While an automation clip drives the parameter</strong>, the envelope wins —
+            stop or remove the clip to hand the parameter to your controller.</li>
+          </ul>
         </section>
 
         <section>

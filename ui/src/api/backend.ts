@@ -35,6 +35,8 @@ export interface EventMap {
   'midi-status': MidiStatus;
   /** A key went down or up on the MIDI keyboard. */
   'midi-note': MidiNoteEvent;
+  /** A controller change arrived (MIDI learn binds the next one). */
+  'midi-cc': { cc: number; value: number };
 }
 
 export interface Backend {
@@ -225,6 +227,11 @@ export interface Backend {
   midiSetTarget(channel: Id | null): Promise<MidiStatus>;
   /** Plays every key at `fixed` (1..127), or at the keyboard's velocity (null); saved across sessions. */
   midiSetVelocity(fixed: number | null): Promise<MidiStatus>;
+  /** Arms a learned CC binding's pickup anchor: the parameter's normalized value. A binding is inert
+   * on the audio thread until this arrives. `sinceRevision` is the project revision that value was
+   * read at: the engine drops the anchor once a project was opened or created after it (an ordinary
+   * edit does not drop it), and refuses it when the project holds no enabled binding on that CC. */
+  armMidiCc(cc: number, anchor: number, sinceRevision: number): Promise<void>;
   libraryList(): Promise<LibraryList>;
   libraryInstall(id: string): Promise<void>;
   /** Synkopa Instruments: whether the piano's recordings are on this computer and loaded. */
@@ -536,6 +543,7 @@ export function tauriBackend(): Backend {
     midiStatus: () => invoke('midi_status'),
     midiSetTarget: channel => invoke('midi_set_target', { channel }),
     midiSetVelocity: fixed => invoke('midi_set_velocity', { fixed }),
+    armMidiCc: (cc, anchor, sinceRevision) => invoke('midi_arm_cc', { cc, anchor, sinceRevision }),
     libraryList: () => invoke('library_list'),
     libraryInstall: id => invoke('library_install', { id }),
     keysStatus: () => invoke('keys_status'),

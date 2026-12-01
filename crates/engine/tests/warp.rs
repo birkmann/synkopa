@@ -224,7 +224,9 @@ fn markers_are_saved_and_a_file_without_them_loads() {
     let c = Clip { warp: vec![marker(0.5, 0.75), marker(1.5, 1.25)], ..clip.clone() };
     put(&e, c.clone()).unwrap();
     let json = serde_json::to_value(e.project()).unwrap();
-    assert_eq!(json["version"], 6);
+    // the file carries the current format (the warp fields came with version 6; a later
+    // addition moves the number, not what this test is about)
+    assert_eq!(json["version"], PROJECT_VERSION);
     let saved = json["clips"].as_array().unwrap().iter().find(|c| c["id"] == clip.id).unwrap();
     let warp = saved["warp"].as_array().unwrap();
     assert_eq!(warp.len(), 2);

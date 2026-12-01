@@ -837,6 +837,48 @@ pub fn cases() -> Vec<Case> {
         }],
     ));
     c.push(("main", "setSigPoints clears the map", vec![Op::SetSigPoints { points: vec![] }]));
+    // MIDI learn bindings: one map per CC (a repeat replaces), the range clamped into
+    // 0..1 with min ≤ max (an inverted pair swaps), ids bump nextId; a reserved CC
+    // (mod wheel, pedal, all notes off) is refused with the exact user-visible string
+    c.push((
+        "main",
+        "setCcMaps writes clamped swapped deduped maps",
+        vec![Op::SetCcMaps {
+            maps: vec![
+                MidiMap { id: 70, cc: 7, target: AutoTarget::InsertVol { id: 1 }, min: 0.0, max: 1.0, enabled: true },
+                MidiMap { id: 71, cc: 10, target: AutoTarget::InsertPan { id: 1 }, min: 0.8, max: 0.2, enabled: true },
+                MidiMap { id: 72, cc: 7, target: AutoTarget::ChanVol { id: 31 }, min: -2.0, max: 0.5, enabled: true },
+            ],
+        }],
+    ));
+    c.push(("main", "setCcMaps clears the bindings", vec![Op::SetCcMaps { maps: vec![] }]));
+    c.push((
+        "main",
+        "setCcMaps refuses a reserved cc",
+        vec![Op::SetCcMaps {
+            maps: vec![MidiMap { id: 73, cc: 64, target: AutoTarget::InsertVol { id: 1 }, min: 0.0, max: 1.0, enabled: true }],
+        }],
+    ));
+    // a valid map before the refused one: the batch leaves the project untouched (the
+    // whole list is one op — nothing partial lands), and the ids it carried are not taken
+    c.push((
+        "main",
+        "setCcMaps refuses mid-batch and keeps the project as it was",
+        vec![Op::SetCcMaps {
+            maps: vec![
+                MidiMap { id: 74, cc: 11, target: AutoTarget::InsertVol { id: 1 }, min: 0.0, max: 1.0, enabled: true },
+                MidiMap { id: 75, cc: 64, target: AutoTarget::InsertPan { id: 1 }, min: 0.0, max: 1.0, enabled: true },
+            ],
+        }],
+    ));
+    // ids above the project's counter are taken: nextId moves past the largest one
+    c.push((
+        "main",
+        "setCcMaps bumps nextId past the maps' ids",
+        vec![Op::SetCcMaps {
+            maps: vec![MidiMap { id: 500, cc: 12, target: AutoTarget::InsertVol { id: 1 }, min: 0.0, max: 1.0, enabled: true }],
+        }],
+    ));
     // a clip REASSIGNED to another pattern changes neither pattern: each keeps its own
     // stored bar and its length (the stable-sizing policy)
     c.push((

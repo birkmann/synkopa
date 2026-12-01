@@ -258,7 +258,43 @@ impl Engine {
             MidiMsg::PitchBend { value, .. } => mf.send(Cmd::MidiBend(MidiMsg::bend_semitones(value))),
             MidiMsg::ModWheel { value, .. } => mf.send(Cmd::MidiMod(value as f32 / 127.0)),
             MidiMsg::AllNotesOff { .. } => mf.send(Cmd::MidiOff),
+            MidiMsg::Controller { cc, value, .. } => mf.send(Cmd::MidiCc { cc, val: value }),
         }
+    }
+
+    /// Arms a learned binding's pickup anchor: the parameter's normalized value read by the
+    /// UI when the binding was learned (the audio thread never inverts a parameter law to
+    /// get it). A binding is INERT until its anchor arrives — it engages no controller move
+    /// — and takes over from that value at its first CC event. `since_revision` is the
+    /// revision the caller read the value at: the anchor is dropped when a project was
+    /// opened or created after it (the new project's own load path arms its bindings); an
+    /// ordinary edit in between does not drop it, since every edit moves the revision and
+    /// only a replacement makes the value foreign. Not for the MIDI input thread: it takes
+    /// the core lock.
+    pub fn cc_learn_arm(&self, cc: u8, anchor: f32, since_revision: Option<u64>) {
+        // clamp passes NaN through: a non-finite anchor reads as "no anchor" (the binding
+        // stays inert); a CC beyond 127 cannot come from a device, and the op refuses it
+        if cc > 127 || !anchor.is_finite() {
+            return;
+        }
+        // the check and the send share one hold of the lock, and the arm rides the COMMAND
+        // ring — the audio thread drains it before the MIDI ring, so an arm queued there
+        // could be processed after a project switch that began later and land in the new
+        // project. Here it keeps its place: before the switch (and cleared by it) or after
+        let mut c = self.core.lock();
+        if read_before_replacement(&c, since_revision) {
+            return;
+        }
+        // an anchor is the position of ONE binding: with no enabled binding on this CC there
+        // is nothing to arm (a learn whose op was refused, a binding removed meanwhile), and
+        // what is remembered is the binding it answers for — a stream rebuilt after the CC
+        // was re-learned must not be handed this anchor for the new binding
+        let Some(m) = c.project.cc_maps.iter().find(|m| m.enabled && m.cc == cc) else {
+            return;
+        };
+        let value = anchor.clamp(0.0, 1.0);
+        c.cc_anchors[cc as usize] = Some(CcAnchor { target: m.target.clone(), min: m.min, max: m.max, value });
+        send(&mut c, Cmd::CcArm { cc, anchor: value });
     }
 
     /// PAT mode with Record on and Notes ticked: what the keyboard plays over the pattern loop
@@ -410,4 +446,10 @@ impl Engine {
             log::error!("could not place the MIDI take: {e}");
         }
     }
+}
+
+/// True when the caller read its value before the last project replacement: what it computed
+/// belongs to a project that is gone (see [`Core::replaced_at`]).
+fn read_before_replacement(c: &Core, since_revision: Option<u64>) -> bool {
+    since_revision.is_some_and(|rev| rev < c.replaced_at)
 }

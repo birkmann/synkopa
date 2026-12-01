@@ -3,8 +3,8 @@ import '@fontsource-variable/geist-mono';
 import './styles.css';
 import { render } from '@solidjs/web';
 import { getBackend } from './api/backend';
-import { onStateEvent } from './state/edit';
-import { replaceState, S, setS } from './state/store';
+import { install, onStateEvent } from './state/edit';
+import { S, setS } from './state/store';
 import { openRack } from './state/pattern';
 import { startTelemetry } from './state/telemetry';
 import { restoreRecFilter } from './state/actions';
@@ -37,7 +37,7 @@ async function boot() {
   if (prefs().startFullscreen) void setFullscreen(true);
   const [catalog, state] = await Promise.all([be.fxCatalog(), be.getState()]);
   setS('catalog', catalog);
-  replaceState(state);
+  install(state); // also arms the CC bindings the project boots with
   await be.on('state', onStateEvent);
   await restoreRecFilter();
   await startTelemetry();

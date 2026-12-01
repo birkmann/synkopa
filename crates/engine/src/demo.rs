@@ -17,6 +17,7 @@ fn base(names: &[&str], ins_names: &[&str]) -> Project {
         bpm: 128.0,
         tempo_points: vec![],
         sig_points: vec![],
+        cc_maps: vec![],
         tracks: vec![],
         inserts: vec![Insert {
             id: 0,
