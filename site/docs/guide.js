@@ -427,22 +427,28 @@ function setupPager() {
 
 setupPager();
 
-// Highlight the "On this page" entry for the section being read.
+// Highlight the "On this page" entry for the section being read: the last
+// heading that has scrolled past the top quarter of the window.
 function setupContentsSpy() {
   const links = Array.from(document.querySelectorAll(".contents a[href^='#']"));
   const targets = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1)))).filter(Boolean);
-  if (!targets.length || !("IntersectionObserver" in window)) return;
-  const visible = new Set();
+  if (!targets.length) return;
+  let queued = false;
   const mark = () => {
-    let current = targets.find(target => visible.has(target));
-    if (!current) current = targets.filter(target => target.getBoundingClientRect().top < innerHeight / 3).pop() ?? targets[0];
+    queued = false;
+    const line = innerHeight / 4;
+    let current = targets[0];
+    for (const target of targets) {
+      if (target.getBoundingClientRect().top <= line) current = target;
+      else break;
+    }
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = targets[targets.length - 1];
     links.forEach(link => link.classList.toggle("current", link.hash === "#" + current.id));
   };
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => entry.isIntersecting ? visible.add(entry.target) : visible.delete(entry.target));
-    mark();
-  }, { rootMargin: "-56px 0px -66% 0px" });
-  targets.forEach(target => observer.observe(target));
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(mark); } };
+  addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", queue);
+  mark();
 }
 
 setupContentsSpy();

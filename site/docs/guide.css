@@ -6,11 +6,12 @@
   --display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
   --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, Consolas, monospace;
-  font: 15px/1.65 var(--sans);
+  font: 16px/1.65 var(--sans);
   -webkit-font-smoothing: antialiased;
   --topbar: 3.5rem;
-  --measure: 56rem;
+  --measure: 52rem;
   --rail: 15rem;
+  --toc: clamp(14rem, 18vw, 19rem);
   --base: #ffffff;
   --sidebar: #f5f6f9;
   --hover: #eef0f4;
@@ -91,7 +92,7 @@ kbd { font: 500 .78em/1.2 var(--mono); white-space: nowrap; padding: .12rem .32r
 .sidebar nav a[aria-current="page"] { background: var(--active); color: var(--active-ink); font-weight: 600; }
 
 /* Page */
-main { width: min(100%, calc(var(--measure) + var(--rail) + 10rem)); margin-inline: auto; padding: 2.4rem clamp(1.15rem, 3vw, 2.25rem) 5rem; }
+main { width: min(100%, calc(var(--measure) + 5rem)); margin-inline: auto; padding: 2.4rem clamp(1.15rem, 3vw, 2.25rem) 5rem; }
 main:focus { outline: none; }
 h1, h2, h3 { color: var(--ink); line-height: 1.2; margin: 0; text-wrap: balance; }
 h1 { font: 700 clamp(1.95rem, 4vw, 2.5rem)/1.12 var(--display); letter-spacing: -.03em; }
@@ -163,12 +164,12 @@ dialog::backdrop { background: #10131799; backdrop-filter: blur(2px); }
 .lightbox form { padding: .45rem .6rem; display: flex; align-items: center; justify-content: space-between; gap: .55rem; font-size: .8rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-@media (min-width: 72rem) {
-  main:has(.contents) { display: grid; grid-template-columns: minmax(0, var(--measure)) var(--rail); column-gap: clamp(2rem, 3vw, 3rem); align-content: start; }
-  .intro, .prose { grid-column: 1; }
+@media (min-width: 75rem) {
+  main:has(.contents) { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) var(--toc); column-gap: 2rem; align-content: start; padding-right: 1.5rem; }
+  main:has(.contents) > .intro, main:has(.contents) > .prose, main:has(.contents) > .pager { grid-column: 1; justify-self: center; width: min(100%, var(--measure)); }
   .contents {
     grid-column: 2; grid-row: 1 / span 3; align-self: start; position: sticky; top: calc(var(--topbar) + 2.4rem);
-    display: grid; gap: 0; border: 0; padding: 0; margin: 0; font-size: .84rem;
+    display: grid; gap: 0; border: 0; padding: 0; margin: 0; font-size: .9rem;
     max-height: calc(100dvh - var(--topbar) - 4rem); overflow: auto;
   }
   .contents::before { content: "On this page"; color: var(--ink); font-weight: 600; margin-bottom: .55rem; }
@@ -381,7 +382,6 @@ dfn { font-style: normal; font-weight: 650; }
 .pager a:hover { border-color: var(--border-strong); background: var(--sidebar); text-decoration: none; }
 .pager small { color: var(--muted); font-weight: 400; font-size: .8rem; }
 .pager .next { grid-column: 2; text-align: right; }
-@media (min-width: 72rem) { main:has(.contents) .pager { grid-column: 1; } }
 @media (max-width: 30rem) { .pager { grid-template-columns: 1fr; } .pager .next { grid-column: 1; } }
 
 /* Icons, steps, callouts and diagrams. */
@@ -497,7 +497,7 @@ h2:hover > .anchor, h3:hover > .anchor, .anchor:focus-visible { opacity: 1; }
 @media (max-width: 34rem) { .link-cards { grid-template-columns: 1fr; } }
 
 /* Long contents lists fold into a details element; it supplies its own heading. */
-@media (min-width: 72rem) {
+@media (min-width: 75rem) {
   .contents:has(details)::before { display: none; }
   .contents details summary { color: var(--ink); font-weight: 600; margin-bottom: .55rem; list-style: none; }
   .contents details summary::-webkit-details-marker { display: none; }
