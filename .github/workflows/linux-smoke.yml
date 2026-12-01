@@ -22,7 +22,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir pkg && cd pkg
-          gh release download ${{ inputs.tag }} --repo "$GITHUB_REPOSITORY" -p '*.deb' -p '*.rpm' -p '*.AppImage'
+          # the installers people download, not their updater- copies (the same files)
+          gh release download ${{ inputs.tag }} --repo "$GITHUB_REPOSITORY" -p 'Synkopa*.deb' -p 'Synkopa*.rpm' -p 'Synkopa*.AppImage'
           ls -la
       - uses: actions/upload-artifact@v4
         with: { name: packages, path: pkg, retention-days: 3 }

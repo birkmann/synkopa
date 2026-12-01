@@ -715,7 +715,7 @@
     if (!Array.isArray(j.assets)) return;
     document.querySelectorAll('[data-installer]').forEach(function (link) {
       var asset = j.assets.find(function (asset) {
-        return asset.state === 'uploaded' && asset.name.endsWith(link.dataset.installer);
+        return asset.state === 'uploaded' && !asset.name.startsWith('updater-') && asset.name.endsWith(link.dataset.installer);
       });
       if (asset && asset.browser_download_url) link.href = asset.browser_download_url;
     });

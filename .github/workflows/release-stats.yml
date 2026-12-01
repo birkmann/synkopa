@@ -1,0 +1,61 @@
+name: Release statistics
+
+# Once a day: stars, forks and the download counters of every release are written to the `stats`
+# branch, then the release retention policy (.github/release-retention.json) deletes old releases.
+# The snapshot is pushed before anything is deleted, so every deleted release's final counts stay
+# in history.json and deletions.csv. Nothing is collected from the app: these are GitHub's own
+# public counters. See docs/releasing.md.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      retention:
+        description: Release retention
+        type: choice
+        options: [plan, apply]
+        default: plan
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-stats
+  cancel-in-progress: false
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check out the stats branch
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin stats; then
+            git worktree add stats-data FETCH_HEAD -B stats
+          else
+            git worktree add --orphan -b stats stats-data
+          fi
+      - name: Today's snapshot
+        run: node scripts/release-admin.mjs stats stats-data
+      - name: Push the snapshot
+        working-directory: stats-data
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -q -m "Statistics $(date -u +%F)"
+          git push origin stats
+      - name: Release retention
+        run: |
+          mode="${{ github.event_name == 'schedule' && 'apply' || inputs.retention }}"
+          node scripts/release-admin.mjs retention .github/release-retention.json stats-data $([ "$mode" = apply ] && echo --apply)
+      - name: Push the deletion log
+        working-directory: stats-data
+        run: |
+          git add -A
+          git diff --cached --quiet || { git commit -q -m "Deleted releases $(date -u +%F)"; git push origin stats; }

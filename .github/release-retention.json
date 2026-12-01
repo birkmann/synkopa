@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "keep_latest": 10,
+  "milestones": ["v0.9.22"],
+  "protect": []
+}
