@@ -313,6 +313,10 @@ it; MIDI export leaves it out). An 808 jumping an octave up for an eighth note:
 synkopa pattern --id 3 --ch 808 --notes '[{"step":0,"len":8,"p":36},{"step":4,"len":2,"p":48,"slide":true}]'
 ```
 
+`"muted":true` makes a muted note (FL's Mute tool): it stays in the pattern and keeps counting
+for its length, but it never sounds and MIDI export leaves it out. The reply's `notes` carry
+`"muted":true` on such notes.
+
 ## Takes and comping
 
 A track you recorded with a loop set (one take per pass), or recorded over

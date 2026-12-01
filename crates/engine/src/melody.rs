@@ -45,7 +45,7 @@ pub fn collect(p: &Project, clip: &Clip, channel: Id, span: Option<[f64; 2]>) ->
         let (k0, k1) = (((lo - base) / pat.len).floor() as i64 - 1, ((hi - base) / pat.len).floor() as i64);
         for k in k0..=k1 {
             // slide notes make no sound of their own: they are not part of the melody
-            for n in pat.notes.iter().filter(|n| n.ch == channel && !n.slide && n.step < end_steps - 1e-4) {
+            for n in pat.notes.iter().filter(|n| n.ch == channel && !n.slide && !n.muted && n.step < end_steps - 1e-4) {
                 let step = n.step + crate::model::swing_offset(n.step, pat.swing);
                 let nb = base + k as f64 * pat.len + step as f64 / crate::midi::STEPS_PER_BEAT;
                 if nb < pc.start || nb >= pc.start + pc.len {

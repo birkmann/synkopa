@@ -53,6 +53,7 @@ import { PanelFrame, WinControls } from './PanelFrame';
 import { paneDock } from '../state/docking';
 import { KW, type RollCtx, type RollPtr, type Tool } from './roll/types';
 import { rollDown, rollMove } from './roll/grid';
+import { muteNotes } from './roll/mute';
 import { buildTransformOp, TOOL_META, type ToolId } from './roll/noteTools';
 import type { TransformVerb } from '../api/types';
 import { STAMP_INVS, STAMP_TYPES } from './roll/stamp';
@@ -678,6 +679,16 @@ function Roll(props: { z: number; docked?: boolean }) {
       const id: ToolId = k === 'u' ? 'chop' : 'arp';
       setToolId(id); setVals(TOOL_META[id].fields.map(f => (id === 'chop' && f.kind === 'num' ? Math.max(0.25, snapNow() || 1) : f.def)));
       setToolsOpen(true);
+      return;
+    }
+    // FL: Alt+M mutes the selection (every note of the channel when none is selected; all of
+    // them muted already: unmutes them, as Alt+M does to clips), Alt+Shift+M unmutes it
+    if (e.altKey && !m && e.code === 'KeyM') {
+      stop();
+      const idx = orAll(); if (!idx.length) return;
+      const r = muteNotes(notesRaw(), idx, e.shiftKey ? false : undefined);
+      if (r.changed) commitNotes(r.notes, t('b.pe.gestMuteNotes'));
+      say(t(r.on ? 'b.pe.mutedX' : 'b.pe.unmutedX', { x: notesText(r.changed) }));
       return;
     }
     // Ctrl+Shift+X: cut the selection out to a new pattern, in place (the playlist keeps it)

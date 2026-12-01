@@ -492,7 +492,8 @@ fn build_patterns(
             let mut notes: Vec<NoteRt> = pt
                 .notes
                 .iter()
-                .filter(|n| n.step < end - 1e-4)
+                // a muted note stays in the pattern but never sounds
+                .filter(|n| n.step < end - 1e-4 && !n.muted)
                 .filter_map(|n| {
                     let ci = p.channels.iter().position(|c| c.id == n.ch)?;
                     Some(NoteRt {

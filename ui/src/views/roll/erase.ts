@@ -4,9 +4,12 @@ import { t } from '../../lib/i18n';
 import { keyOf, noteAt, notesText, noteWidth } from '../../lib/pattern';
 import { segmentHitsBox } from '../../lib/segment';
 import { rollX, rollY } from '../patternDraw';
+import { DBL_SLOP } from '../../ui/drag';
 import type { Pt, RollCtx, RollMove, RollPtr, RollTool } from './types';
 
-export function eraseDrag(ctx: RollCtx, e: RollPtr) {
+/** `clean`: called when the press ends as a plain click that deleted nothing (the first half of
+ * the mute sweep's double right-click, `grid.ts`). */
+export function eraseDrag(ctx: RollCtx, e: RollPtr, clean?: () => void) {
   const g = ctx.gest(t('b.pe.gestDelNotes'));
   // the drag's own copy of the notes: deletions shrink it, indices stay stable against it
   let notes = ctx.notes().slice(), n0 = notes.length;
@@ -33,7 +36,11 @@ export function eraseDrag(ctx: RollCtx, e: RollPtr) {
   };
   ctx.setSel(new Set<number>());
   del(e);
-  ctx.beginDrag({ cursor: 'not-allowed' }, del, () => { g.end(); if (notes.length < n0) ctx.say(t('b.pe.deleted', { x: notesText(n0 - notes.length) })); });
+  ctx.beginDrag({ cursor: 'not-allowed' }, del, m => {
+    g.end();
+    if (notes.length < n0) ctx.say(t('b.pe.deleted', { x: notesText(n0 - notes.length) }));
+    else if (clean && Math.hypot(m.p.x - e.p.x, m.p.y - e.p.y) <= DBL_SLOP) clean();
+  });
 }
 
 /** Erase (D): the sweep, and the cursor that says so. */

@@ -8,6 +8,14 @@ shown in the app after an update and is published as the release notes (see
 
 ### Added
 
+- **Quick mute by sweeping (FL Studio).** Double right-click empty space in the Piano roll or
+  the Playlist, keep the second click held and drag: every note or clip you cross is muted,
+  as one undo step. If the first one you cross is muted already, the sweep unmutes instead.
+  A right-click on a note or clip still deletes it, and right-drag still deletes everything
+  it crosses.
+- **Muted notes in the Piano roll.** A muted note stays in the pattern, drawn dark, but does
+  not play and is left out of MIDI export. **Alt+M** mutes the selected notes (or unmutes
+  them when they are all muted), **Alt+Shift+M** unmutes them.
 - **Help → About Synkopa.** Shows the version you are running, when it was released, your
   system and the licence, with links to the user guide, this version's release notes and the
   source code on GitHub.

@@ -6,6 +6,7 @@ import { noteAt, notesText, SCALES, scaleMask, snapStep } from '../../lib/patter
 import { NOTE_NAMES, noteName } from '../../lib/pitch';
 import { CHORD_TYPES, chordName, chordPitches } from '../../lib/transforms';
 import { MAX_STEP } from '../../lib/rollEdit';
+import { DBL_SLOP } from '../../ui/drag';
 import { velProp, unitOf, grewText, type RollCtx, type RollMove, type RollPtr, type RollTool } from './types';
 
 /** The stamp picker's chord types and inversions (the header selects shown with the tool). */
@@ -41,7 +42,8 @@ export function stampAt(ctx: RollCtx, e: RollPtr) {
 
 /** The stamp tool's eraser: right-click removes all of the channel's notes at the
  * clicked step (the chord is the unit), sweeping with the drag like the eraser does. */
-export function stampEraseDrag(ctx: RollCtx, e: RollPtr) {
+/** `clean`: as `eraseDrag`'s (a plain click that deleted nothing). */
+export function stampEraseDrag(ctx: RollCtx, e: RollPtr, clean?: () => void) {
   const g = ctx.gest(t('b.pe.gestDelNotes'));
   let notes = ctx.notes().slice(), n0 = notes.length;
   let lastStep: number | null = null;
@@ -58,7 +60,11 @@ export function stampEraseDrag(ctx: RollCtx, e: RollPtr) {
   };
   ctx.setSel(new Set<number>());
   del(e);
-  ctx.beginDrag({ cursor: 'not-allowed' }, del, () => { g.end(); if (notes.length < n0) ctx.say(t('b.pe.deleted', { x: notesText(n0 - notes.length) })); });
+  ctx.beginDrag({ cursor: 'not-allowed' }, del, m => {
+    g.end();
+    if (notes.length < n0) ctx.say(t('b.pe.deleted', { x: notesText(n0 - notes.length) }));
+    else if (clean && Math.hypot(m.p.x - e.p.x, m.p.y - e.p.y) <= DBL_SLOP) clean();
+  });
 }
 
 /** What a stamp click at `key` would write (status-bar preview): the root, the resulting

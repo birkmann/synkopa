@@ -33,6 +33,7 @@ import { drawRuler, drawSigChips, rulerCursor, rulerDown as rulerPress, sigHit, 
 import { ZoomScrollbar } from '../ui/ZoomScrollbar';
 import { FitViewButton } from '../ui/FitViewButton';
 import { PlaylistTools } from './PlaylistTools';
+import { playlistRightDown, type PlRightEv } from './playlistRight';
 import type { ZRange } from '../lib/zoomBar';
 import { laneOverlaps } from '../lib/overlaps';
 import { damageRects, followScroll, planTile, snapPx, type Rect, type Tile } from './playlistTile';
@@ -708,15 +709,17 @@ export function Playlist() {
     return null;
   }
 
-  /** Every clip whose box (the one `hit` tests) the segment a–b crosses: a fast right-drag's stroke. */
+  /** Every clip whose box (the one `hit` tests) the segment a–b crosses: a fast right-drag's
+   * stroke. Nearest to `a` first, so the mute sweep's first clip is the one it reached first. */
   function clipsOnSegment(a: { x: number; y: number }, b: { x: number; y: number }): Id[] {
-    const P = rawOf(S.project), t = tops(), bw = U.bw, out: Id[] = [];
+    const P = rawOf(S.project), t = tops(), bw = U.bw, out: { id: Id; d: number }[] = [];
     for (const c of P.clips) {
       const tr = P.tracks[c.track]; if (!tr || t[c.track] == null) continue;
-      const cx = c.start * bw, cy = t[c.track] + 1;
-      if (segmentHitsBox(a.x, a.y, b.x, b.y, cx, cy, cx + Math.max(3, c.len * bw - 1), cy + tr.h - 2)) out.push(c.id);
+      const cx = c.start * bw, cy = t[c.track] + 1, x1 = cx + Math.max(3, c.len * bw - 1), y1 = cy + tr.h - 2;
+      if (segmentHitsBox(a.x, a.y, b.x, b.y, cx, cy, x1, y1))
+        out.push({ id: c.id, d: Math.hypot(Math.max(cx - a.x, 0, a.x - x1), Math.max(cy - a.y, 0, a.y - y1)) });
     }
-    return out;
+    return out.sort((p, q) => p.d - q.d).map(o => o.id);
   }
 
   /**
@@ -850,7 +853,7 @@ export function Playlist() {
     }
     if (U.compSel && e.button === 0) setU('compSel', null);
     if (e.button === 2 && h?.edge === 'menu') { e.preventDefault(); closeMenu(); return openClipMenu(e.clientX, e.clientY, h.c, p); }
-    if (e.button === 2) return rightDown(e, h, p);
+    if (e.button === 2) return rightDown(e, h);
     if (e.button !== 0) return;
     e.preventDefault(); closeMenu();
     A.songHere();
@@ -1133,35 +1136,24 @@ export function Playlist() {
     }, 'crosshair');
   }
 
-  function rightDown(e: PointerEvent, h: Hit | null, p: { beat: number; track: number }) {
+  function rightDown(e: PointerEvent, h: Hit | null) {
     e.preventDefault();
     const sx = e.clientX, sy = e.clientY;
-    let g: Gesture | null = null;
-    const del = (cid: Id | undefined) => {
-      if (cid == null || !g || !S.project.clips.some(c => c.id === cid)) return;
-      g.update([{ op: 'removeClips', ids: [cid] }]);
-      if (U.sel.includes(cid)) setU('sel', U.sel.filter(x => x !== cid));
-    };
-    // FL: a right-click on a clip's body deletes it at once and a right-drag deletes what it crosses
-    // (one undo step). Its name bar opens the menu (handled before this); a comp boundary keeps its menu.
-    const start = () => { g = new Gesture(tl('a.pl.deleteClips')); dragCursor('not-allowed'); del(h?.c.id); };
-    if (h && h.edge !== 'cb') start();
-    // a fast stroke reports far-apart points: every clip the path between them crosses goes (FL),
-    // narrow ones too, not only the ones under the reported points
-    let last = pt(e);
-    track(ev => {
-      if (!g && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) start();
-      if (!g) return;
-      const q = pt(ev);
-      for (const id of clipsOnSegment(last, q)) del(id);
-      last = q;
-    }, () => {
-      dragCursor(null);
-      if (g) { g.end(); return; }
-      if (h?.edge === 'cb') openBoundaryMenu(sx, sy, h.c, h.bnd!);
-      // FL: a right-click on empty space only drops the selection, no menu
-      else if (!h && U.sel.length) setU('sel', []);
-    });
+    const ev = (x: PointerEvent): PlRightEv => ({ clientX: x.clientX, clientY: x.clientY, ...pt(x) });
+    // FL: right-click deletes, right-drag deletes what it crosses, a double right-click on
+    // empty space held and swept mutes (playlistRight.ts). A clip's name bar opens the menu
+    // (handled before this); a comp boundary keeps its menu.
+    playlistRightDown({
+      clips: () => rawOf(S.project).clips,
+      onSegment: clipsOnSegment,
+      gesture: label => new Gesture(label),
+      sel: () => U.sel,
+      setSel: ids => setU('sel', ids),
+      track: (move, up) => track(x => move(ev(x)), x => up(ev(x))),
+      cursor: dragCursor,
+      say,
+      boundaryMenu: () => openBoundaryMenu(sx, sy, h!.c, h!.bnd!),
+    }, ev(e), h ? { id: h.c.id, boundary: h.edge === 'cb' } : null);
   }
 
   const gridDbl = (e: MouseEvent) => {

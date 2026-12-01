@@ -235,6 +235,7 @@
               <tr><td>Move a note</td><td>Drag its body</td></tr>
               <tr><td>Lengthen or shorten it</td><td>Drag its right edge</td></tr>
               <tr><td>Delete it</td><td>Right-click it; right-drag deletes every note the stroke crosses</td></tr>
+              <tr><td>Mute notes (they stay, dimmed, but do not play)</td><td>Double right-click empty grid, hold the second click and drag over the notes, or select them and press <kbd>Alt</kbd> + <kbd>M</kbd></td></tr>
               <tr><td>Select several</td><td>Switch to <strong>Select</strong> (<kbd>E</kbd>) and drag a box, or <kbd>Ctrl</kbd>-drag in any tool</td></tr>
               <tr><td>Select all notes in the current channel</td><td><kbd>Ctrl</kbd> + <kbd>A</kbd> on Windows and Linux, <kbd>Cmd</kbd> + <kbd>A</kbd> on macOS</td></tr>
               <tr><td>Repeat the selection to the right</td><td><kbd>Ctrl</kbd> + <kbd>B</kbd></td></tr>
@@ -243,6 +244,14 @@
             </tbody>
           </table>
           <div class="note"><p>With nothing selected, <kbd>Ctrl</kbd> + <kbd>B</kbd>, <kbd>Ctrl</kbd> + <kbd>Q</kbd> and the arrow-key moves act on every note of the channel in this pattern. If quantize moved too much, undo, select only the notes to fix and try again.</p></div>
+          <h3 id="mute-notes">Mute notes without deleting them</h3>
+          <p>A <dfn>muted note</dfn> stays in the pattern, drawn dark with a coloured outline, but it does not play, and MIDI export leaves it out. Use it to try a part without a few notes and keep them for later. In the Channel Rack a muted step shows faint, and pattern clips in the Playlist do not draw muted notes.</p>
+          <ol>
+            <li>Right-click empty grid next to the first note to mute, then right-click again at the same spot and keep the button down.<span class="result">The status line says the mute sweep has started.</span></li>
+            <li>Drag over the notes.<span class="result">Each note the pointer crosses turns dark at once.</span></li>
+            <li>Release the button.<span class="result">The status line says how many notes were muted. <kbd>Ctrl</kbd> + <kbd>Z</kbd> undoes the whole sweep in one step.</span></li>
+          </ol>
+          <p>If the first note the sweep crosses is already muted, the sweep unmutes instead, so the same gesture brings a passage back. Both right-clicks must start on empty grid and quickly, as a double-click: a right-click on a note always deletes it, and a single right-click or right-drag deletes as before. With the keyboard, <kbd>Alt</kbd> + <kbd>M</kbd> mutes the selected notes (all of the channel's notes when nothing is selected, and unmutes them when all are muted already); <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd> unmutes them.</p>
           <h3 id="slide-notes">Glide between notes with slide notes</h3>
           <p>A <dfn>slide note</dfn> makes no sound of its own: when it starts, the notes already playing on that channel glide to its key, and its length sets how long the glide takes (FL Studio's slide notes). Use it for 808 slides, bass glides and lead bends.</p>
           <ol>

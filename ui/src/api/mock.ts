@@ -1753,8 +1753,9 @@ export class MockBackend implements Backend {
       ? this.p.patterns.filter(p => p.id === a.pattern)
       : this.p.clips.filter(c => c.kind === 'pat' && !c.muted).map(c => this.p.patterns.find(p => p.id === c.ref)).filter((p): p is Pattern => !!p);
     if (a.pattern != null && !pats.length) throw new Error(`no pattern ${a.pattern}`);
-    // slide notes have no sound of their own and no MIDI equivalent: left out, as the engine does
-    const sounding = pats.flatMap(p => p.notes.filter(n => !n.slide));
+    // slide notes have no sound of their own and no MIDI equivalent, muted notes never sound:
+    // both left out, as the engine does
+    const sounding = pats.flatMap(p => p.notes.filter(n => !n.slide && !n.muted));
     const notes = sounding.length;
     const what = a.pattern != null ? pats[0].name : 'song';
     if (!notes) throw new Error(`the ${what} has no notes to export`);

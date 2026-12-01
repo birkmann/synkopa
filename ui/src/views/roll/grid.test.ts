@@ -1,12 +1,14 @@
 // The pointer-tool layer's first tests: the dispatch chain (which gesture a click starts,
 // under which modifiers and hit) and the gestures' data flow, driven through a fake RollCtx —
 // no DOM, no backend, exactly the seam the refactor (deep-5) was after.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Note, Op, Pattern } from '../../api/types';
 import { noteAt, noteWidth } from '../../lib/pattern';
 import { chordPitches } from '../../lib/transforms';
 import { rollDown, rollMove } from './grid';
+import { muteNotes } from './mute';
 import { noteEndNear, onNoteEdge } from './edge';
+import { resetMuteArm } from '../../lib/muteArm';
 import { KW, type Mods, type Pt, type RollCtx, type RollMove, type Tool } from './types';
 
 // ---- fake geometry and the fake context ----
@@ -122,6 +124,9 @@ function makeCtx(notes: Note[], tool: Tool = 'draw') {
   };
   return { ctx, rec, live, setSlide: (on: boolean) => { slideMode = on; }, drag: () => drag, armDbl: () => { dblArmed = true; }, fireMods: (m: Mods) => modCb?.(m), setLen: (n: number) => { pat.len = n; pat.minLen = n; }, patLen: () => pat.len };
 }
+
+// every test starts with no armed right-click (the quick mute's first half is module state)
+beforeEach(() => resetMuteArm());
 
 // ---- helpers over the fakes ----
 
@@ -544,3 +549,128 @@ describe('keyboard lane glide', () => {
 
 
 
+
+describe('quick mute: double right-click on empty grid, hold and sweep (FL)', () => {
+  /** A right-click on empty grid: press, release in place (deletes nothing). */
+  const emptyClick = (c: ReturnType<typeof makeCtx>, p: Pt) => { down(c, 2, p); c.drag()?.up(mv(c, p)); };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('the second press sweeps: every note it crosses is muted, one undo step, nothing deleted', () => {
+    const c = makeCtx([note(4, 60), note(8, 60), note(12, 60), note(20, 64)]);
+    emptyClick(c, at(1, 60));
+    expect(c.rec.gestures).toHaveLength(1); // the first click's delete gesture (empty)
+    down(c, 2, at(1, 60));
+    c.drag()?.move(mv(c, at(6, 60)));
+    // live feedback: the first note is muted while the button is still down
+    expect(c.live[0].muted).toBe(true);
+    c.drag()?.move(mv(c, at(14, 60)));
+    c.drag()?.up(mv(c, at(14, 60)));
+    const g = c.rec.gestures.at(-1)!;
+    expect(g.label).toBe('Mute notes');
+    expect(g.ended).toBe(1);
+    expect(c.rec.gestures).toHaveLength(2);
+    expect(c.live).toHaveLength(4);
+    expect(c.live.map(n => !!n.muted)).toEqual([true, true, true, false]);
+    expect(c.rec.says.at(-1)).toBe('Muted 3 notes');
+  });
+
+  it('starting on a muted note unmutes everything the sweep crosses', () => {
+    const c = makeCtx([{ ...note(4, 60), muted: true }, { ...note(8, 60), muted: true }, note(12, 60)]);
+    emptyClick(c, at(1, 60));
+    down(c, 2, at(1, 60));
+    c.drag()?.move(mv(c, at(14, 60)));
+    c.drag()?.up(mv(c, at(14, 60)));
+    // the first crossed note was muted: the sweep unmutes, and a sounding note carries no key
+    expect(c.live.map(n => 'muted' in n)).toEqual([false, false, false]);
+    expect(c.rec.says.at(-1)).toBe('Unmuted 2 notes');
+  });
+
+  it('a fast sweep mutes the notes between two far-apart reported points too', () => {
+    const col = [60, 58, 56, 54, 52].map(k => note(4, k));
+    const c = makeCtx(col);
+    emptyClick(c, at(4.5, 62));
+    down(c, 2, at(4.5, 62));
+    c.drag()?.move(mv(c, at(4.5, 50)));
+    c.drag()?.up(mv(c, at(4.5, 50)));
+    expect(c.live.every(n => n.muted)).toBe(true);
+  });
+
+  it('a second press on a note deletes it: a right press on a note never mutes', () => {
+    const c = makeCtx([note(4, 60), note(12, 60)]);
+    emptyClick(c, at(3.9, 60)); // just left of the note, within the double-click slop
+    down(c, 2, at(4.05, 60));
+    c.drag()?.up(mv(c, at(4.05, 60)));
+    expect(c.live.map(n => n.step)).toEqual([12]);
+    expect(c.live.some(n => n.muted)).toBe(false);
+  });
+
+  it('a right-click that deleted something does not arm: the next quick stroke deletes again', () => {
+    const c = makeCtx([note(4, 60), note(12, 60), note(16, 60)]);
+    down(c, 2, at(4.5, 60)); c.drag()?.up(mv(c, at(4.5, 60))); // deletes the first note
+    down(c, 2, at(4.5, 60)); // same spot, at once: still the eraser
+    c.drag()?.move(mv(c, at(17, 60)));
+    c.drag()?.up(mv(c, at(17, 60)));
+    expect(c.live).toEqual([]);
+  });
+
+  it('a right-drag over empty grid does not arm either', () => {
+    const c = makeCtx([note(12, 60)]);
+    down(c, 2, at(1, 60)); c.drag()?.move(mv(c, at(3, 60))); c.drag()?.up(mv(c, at(3, 60)));
+    down(c, 2, at(3, 60)); c.drag()?.move(mv(c, at(13, 60))); c.drag()?.up(mv(c, at(13, 60)));
+    expect(c.live).toEqual([]);
+  });
+
+  it('too slow or too far away: the second press is a plain right-click / right-drag (deletes)', () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const c = makeCtx([note(4, 60), note(8, 60)]);
+    emptyClick(c, at(1, 60));
+    now += 400;
+    down(c, 2, at(1, 60)); c.drag()?.move(mv(c, at(6, 60))); c.drag()?.up(mv(c, at(6, 60)));
+    expect(c.live.map(n => n.step)).toEqual([8]);
+    emptyClick(c, at(1, 60));
+    down(c, 2, at(1, 62)); c.drag()?.move(mv(c, at(10, 60))); c.drag()?.up(mv(c, at(10, 60)));
+    expect(c.live).toEqual([]);
+  });
+
+  it('a third press after the sweep is a plain right-click again', () => {
+    const c = makeCtx([note(4, 60), note(12, 60)]);
+    emptyClick(c, at(1, 60));
+    down(c, 2, at(1, 60)); c.drag()?.up(mv(c, at(1, 60))); // the sweep, released at once: nothing changes
+    expect(c.live.some(n => n.muted)).toBe(false);
+    expect(c.rec.says.at(-1)).toBe('Mute sweep crossed no notes');
+    down(c, 2, at(1, 60)); c.drag()?.move(mv(c, at(5, 60))); c.drag()?.up(mv(c, at(5, 60)));
+    expect(c.live.map(n => n.step)).toEqual([12]);
+  });
+
+  it('works with the stamp tool too (its right button erases chords)', () => {
+    const c = makeCtx([note(4, 60), note(4, 64)], 'stamp');
+    emptyClick(c, at(1, 70)); // an empty column: the stamp eraser deletes nothing
+    down(c, 2, at(1, 70)); c.drag()?.move(mv(c, at(4.5, 70))); c.drag()?.move(mv(c, at(4.5, 58))); c.drag()?.up(mv(c, at(4.5, 58)));
+    expect(c.live.filter(n => n.muted)).toHaveLength(2);
+  });
+
+  it('only the shown channel is muted; ghosts of other channels are left alone', () => {
+    const c = makeCtx([note(4, 60), note(4, 60, 4, 9)]);
+    emptyClick(c, at(1, 60));
+    down(c, 2, at(1, 60)); c.drag()?.move(mv(c, at(10, 60))); c.drag()?.up(mv(c, at(10, 60)));
+    expect(c.live.map(n => !!n.muted)).toEqual([true, false]);
+  });
+});
+
+describe('Alt+M / Alt+Shift+M on notes (muteNotes)', () => {
+  const ns = [note(0, 60), { ...note(4, 60), muted: true }, note(8, 60)];
+  it('Alt+M mutes the notes, or unmutes them when all of them are muted already', () => {
+    const a = muteNotes(ns, [0, 1]);
+    expect(a).toMatchObject({ on: true, changed: 1 });
+    expect(a.notes.map(n => !!n.muted)).toEqual([true, true, false]);
+    const b = muteNotes(a.notes, [0, 1]);
+    expect(b).toMatchObject({ on: false, changed: 2 });
+    expect(b.notes.map(n => 'muted' in n)).toEqual([false, false, false]);
+  });
+  it('Alt+Shift+M only unmutes; untouched notes stay the same objects', () => {
+    const r = muteNotes(ns, [0, 1, 2], false);
+    expect(r).toMatchObject({ on: false, changed: 1 });
+    expect(r.notes[0]).toBe(ns[0]);
+  });
+});

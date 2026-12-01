@@ -305,7 +305,7 @@ pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
             for part in &parts {
                 if part.channel == DRUM_CHANNEL {
                     for n in &part.notes {
-                        notes.push(Note { ch: drum_ch[&n.key], step: steps(n.start), len: steps(n.len).max(0.01), p: None, v: vel(n.vel), trig: Some(false), pan: 0.0, slide: false });
+                        notes.push(Note { ch: drum_ch[&n.key], step: steps(n.start), len: steps(n.len).max(0.01), p: None, v: vel(n.vel), trig: Some(false), pan: 0.0, slide: false, muted: false });
                     }
                     continue;
                 }
@@ -324,7 +324,7 @@ pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
                 ops.push(Op::PutChannel { channel: ch, index: None });
                 channels.push(cid);
                 for n in &part.notes {
-                    notes.push(Note { ch: cid, step: steps(n.start), len: steps(n.len).max(0.01), p: Some(n.key), v: vel(n.vel), trig: Some(false), pan: 0.0, slide: false });
+                    notes.push(Note { ch: cid, step: steps(n.start), len: steps(n.len).max(0.01), p: Some(n.key), v: vel(n.vel), trig: Some(false), pan: 0.0, slide: false, muted: false });
                 }
             }
             let end = parts.iter().flat_map(|p| &p.notes).map(|n| n.start + n.len).fold(0.0, f64::max);
@@ -428,6 +428,7 @@ fn import_into(app: &dyn Host, parts: &[&midi_file::Part], into: &Value, if_revi
         v: vel(n.vel),
         trig: Some(false),
         slide: false,
+        muted: false,
     }));
     let rev = e.apply(&[Op::PutPattern { pattern: pat }], false, if_revision).map_err(|x| x.to_string())?;
     Ok(json!({ "patternId": pid, "channelIds": [ch], "notes": added, "revision": rev }))

@@ -2,8 +2,9 @@
 // active tool — the one place that knows the whole interaction order (FL's):
 // properties-popover cancel → middle-button pan → Ctrl+right zoom box → right-click clears
 // the selection → the keyboard lane → note double-click properties → Ctrl selection →
-// ghost channel switch → the tool itself. `rollMove` is the matching hover: the tool's
-// cursor plus its previews (the stamp ghost, the chord under the pointer).
+// ghost channel switch → the mute sweep (a double right-click on empty grid) → the tool
+// itself. `rollMove` is the matching hover: the tool's cursor plus its previews (the stamp
+// ghost, the chord under the pointer).
 import { t } from '../../lib/i18n';
 import { notesText } from '../../lib/pattern';
 import { notesOfKey } from '../../lib/rollEdit';
@@ -11,6 +12,8 @@ import { noteName } from '../../lib/pitch';
 import { chordName } from '../../lib/transforms';
 import { moveDrag, drawTool, paintTool } from './draw';
 import { eraseDrag, eraseTool } from './erase';
+import { muteSweep } from './mute';
+import { armMuteSweep, takeMuteSweep } from '../../lib/muteArm';
 import { selectTool, marqueeDrag } from './select';
 import { stampAt, stampEraseDrag, stampTool } from './stamp';
 import { zoomBoxDown } from './zoombox';
@@ -35,6 +38,9 @@ export function rollDown(ctx: RollCtx, e: RollPtr): void {
   ctx.setDragging(true);
   const p = e.p;
   if (e.button === 2 && e.ctrl && p.x >= KW) return zoomBoxDown(ctx, e);
+  // every right press consumes the armed click: true for the second press of a double
+  // right-click that began with a clean click on empty grid (FL's quick mute)
+  const muteNow = e.button === 2 && takeMuteSweep('roll', p.x, p.y);
   // a right-click anywhere in the roll (keyboard, ghost notes, empty grid) drops the selection
   if (e.button === 2 && ctx.sel().size) ctx.setSel(new Set<number>());
   if (p.x < KW) {
@@ -76,7 +82,12 @@ export function rollDown(ctx: RollCtx, e: RollPtr): void {
       if (ctx.dbl('ghost' + ctx.notes()[gi].ch)) ctx.switchChannel(ctx.notes()[gi].ch);
       return;
     }
+    // FL's quick mute: double right-click on empty grid, hold the second press and sweep.
+    // A right press on a note never gets here, so it always deletes (the eraser below).
+    if (muteNow) return muteSweep(ctx, e);
   }
+  // a clean right-click on empty grid (deleted nothing, no drag) arms the mute sweep
+  const arm = e.button === 2 && i < 0 ? () => armMuteSweep('roll', p.x, p.y) : undefined;
   // the stamp tool: a click writes the chord rooted at the clicked key (right-click still erases, below)
   if (tool.id === 'stamp' && e.button === 0 && !e.ctrl && !e.shift) return stampAt(ctx, e);
   // Shift with any tool: drag on empty space adds a box to the roll's marquee or clones (FL)
@@ -95,8 +106,8 @@ export function rollDown(ctx: RollCtx, e: RollPtr): void {
   }
   // the stamp tool's right button: the chord is the unit, so the whole chord at the
   // clicked step goes (the plain eraser keeps its per-note sweep on every other tool)
-  if (tool.id === 'stamp' && e.button === 2) return stampEraseDrag(ctx, e);
-  if (e.button === 2 || tool.id === 'erase') return eraseDrag(ctx, e);
+  if (tool.id === 'stamp' && e.button === 2) return stampEraseDrag(ctx, e, arm);
+  if (e.button === 2 || tool.id === 'erase') return eraseDrag(ctx, e, arm);
   if (tool.id === 'select') return selectTool.down(ctx, e, i);
   return tool.down(ctx, e, i); // draw and paint
 }

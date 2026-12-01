@@ -114,4 +114,12 @@ describe('MIDI files', () => {
     await A.midiExport(store.S.project.patterns[0].id);
     expect(ui.U.readout).toMatch(/Exported|Wyeksportowano/);
   });
+
+  it('export leaves muted notes out, as the engine does (they never sound)', async () => {
+    const pat = store.S.project.patterns[0];
+    const all = (await mock.midiExport({ out: 'C:\\x.mid', pattern: pat.id })).notes;
+    const notes = pat.notes.map((n, i) => (i === 0 ? { ...n, muted: true } : { ...n }));
+    await mock.applyOps([{ op: 'putPattern', pattern: { ...store.plain(pat), notes } }]);
+    expect((await mock.midiExport({ out: 'C:\\x.mid', pattern: pat.id })).notes).toBe(all - 1);
+  });
 });

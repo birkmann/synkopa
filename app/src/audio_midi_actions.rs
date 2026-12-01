@@ -135,6 +135,7 @@ pub fn audio_to_midi(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<V
                     trig: Some(false),
                     pan: 0.0,
                     slide: false,
+                    muted: false,
                 })
                 .collect()
         },

@@ -371,6 +371,29 @@ fn the_cli_writes_and_lists_slide_notes_and_refuses_a_sliding_trigger() {
 }
 
 #[test]
+fn the_cli_writes_and_lists_muted_notes_and_the_export_leaves_them_out() {
+    let d = tmp("mutecli");
+    let doc = Files.create("sketch").unwrap();
+    let chans = call(&*doc, "channels", json!({}));
+    let ch = chans.as_array().unwrap()[0]["id"].as_u64().unwrap();
+    let r = call(
+        &*doc,
+        "pattern",
+        json!({ "id": 1, "ch": ch, "notes": [{ "step": 0, "len": 2, "p": 36 }, { "step": 4, "len": 2, "p": 48, "muted": true }] }),
+    );
+    let text = serde_json::to_string(&r).unwrap();
+    assert_eq!(text.matches("\"muted\":true").count(), 1, "{text}");
+    let e = doc.call("pattern", &json!({ "id": 1, "ch": ch, "notes": [{ "step": 0, "len": 1, "muted": "yes" }] }), None).unwrap_err();
+    assert!(e.contains("`muted` must be a boolean"), "{e}");
+    let out = d.join("m.mid");
+    call(&*doc, "midi_export", json!({ "out": out, "pattern": 1 }));
+    let f = midi_file::parse(&std::fs::read(&out).unwrap()).unwrap();
+    let keys: Vec<u8> = f.parts.iter().flat_map(|p| &p.notes).map(|n| n.key).collect();
+    assert!(keys.contains(&36) && !keys.contains(&48), "{keys:?}");
+    std::fs::remove_dir_all(&d).ok();
+}
+
+#[test]
 fn a_channel_joins_and_leaves_a_filter_group_from_the_cli() {
     let doc = Files.create("sketch").unwrap();
     let chans = call(&*doc, "channels", json!({}));

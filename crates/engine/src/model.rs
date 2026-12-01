@@ -946,6 +946,11 @@ pub struct Note {
     /// Keys and Synth channels play it; plugin instruments ignore it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub slide: bool,
+    /// A muted note (FL Studio's Mute tool, Alt+M): it stays in the pattern, drawn dimmed in
+    /// the Piano roll, but it never sounds, and the MIDI export leaves it out. It still counts
+    /// for the pattern's length.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub muted: bool,
 }
 
 fn is_one(v: &f32) -> bool {
@@ -955,7 +960,7 @@ fn is_one(v: &f32) -> bool {
 impl Note {
     /// A held note: note-on at `step`, note-off `len` steps later.
     pub fn new(ch: Id, step: f32, len: f32, p: Option<u8>) -> Self {
-        Self { ch, step, len, p, v: 1.0, trig: Some(false), pan: 0.0, slide: false }
+        Self { ch, step, len, p, v: 1.0, trig: Some(false), pan: 0.0, slide: false, muted: false }
     }
     /// A Channel Rack step: a trigger in one grid cell.
     pub fn trigger(ch: Id, step: f32, p: Option<u8>) -> Self {
@@ -1059,7 +1064,7 @@ impl Pattern {
 /// (the steps below the loop) across the pattern and that channel's own notes from the
 /// loop step on are dropped — exactly like the timeline's expansion (`engine/graph.rs`).
 /// Consumers that must match playback (the MIDI export, for one) use this instead of the
-/// raw notes.
+/// raw notes. Muted notes are left out.
 pub fn played_notes(pat: &Pattern) -> Vec<Note> {
     let steps = (pat.len * 4.0).round();
     let loops = pat.channel_loops.clone();
@@ -1068,7 +1073,7 @@ pub fn played_notes(pat: &Pattern) -> Vec<Note> {
         if l == 0 {
             continue;
         }
-        let cell: Vec<Note> = pat.notes.iter().filter(|n| n.ch == *ch && (n.step as f64) < f64::from(l)).cloned().collect();
+        let cell: Vec<Note> = pat.notes.iter().filter(|n| !n.muted && n.ch == *ch && (n.step as f64) < f64::from(l)).cloned().collect();
         base.extend(cell.iter().cloned());
         let reps = (steps / f64::from(l)).ceil() as u32;
         for k in 1..=reps {
@@ -1081,7 +1086,8 @@ pub fn played_notes(pat: &Pattern) -> Vec<Note> {
             }
         }
     }
-    let mut out: Vec<Note> = pat.notes.iter().filter(|n| !loops.contains_key(&n.ch)).cloned().collect();
+    // a muted note never sounds (the timeline skips it too)
+    let mut out: Vec<Note> = pat.notes.iter().filter(|n| !n.muted && !loops.contains_key(&n.ch)).cloned().collect();
     out.append(&mut base);
     out.append(&mut extra);
     out.sort_by(|a, b| a.step.total_cmp(&b.step));

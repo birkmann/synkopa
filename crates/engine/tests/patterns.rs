@@ -1274,3 +1274,38 @@ fn dense_tempo_points_do_not_stall_the_block_walk() {
         assert!((*got as f64 / SR as f64 - want).abs() < 0.02, "hat {k} at {} s, expected {want} s", *got as f64 / SR as f64);
     }
 }
+
+#[test]
+fn muted_notes_stay_in_the_pattern_but_never_sound() {
+    // FL's Mute tool: a muted note keeps its place (the file keeps it, the pattern length
+    // counts it) but the render does not play it, a looped cell does not repeat it, and the
+    // export mirror leaves it out
+    let p0 = Project::routed();
+    let (h, k) = (chan(&p0, "Hat"), chan(&p0, "Kick"));
+    let muted = |n: Note| Note { muted: true, ..n };
+    let mut pt =
+        one_pattern(vec![Note::trigger(h, 0.0, None), muted(Note::trigger(h, 8.0, None)), muted(Note::trigger(k, 2.0, None))], 4.0, 0.0);
+    pt.patterns[0].channel_loops.insert(k, 4);
+    let step_frames = 60.0 / 128.0 / 4.0 * SR as f64;
+    let hits = peaks(&render(pt.clone(), 4.0), 1e-5, (step_frames * 0.75) as usize);
+    assert_eq!(
+        hits.len(),
+        1,
+        "only the unmuted hat at step 0 plays, got steps {:?}",
+        hits.iter().map(|h| *h as f64 / step_frames).collect::<Vec<_>>()
+    );
+    let played: Vec<(Id, u32)> = wave_engine::model::played_notes(&pt.patterns[0]).iter().map(|n| (n.ch, n.step as u32)).collect();
+    assert_eq!(played, vec![(h, 0)]);
+    // kept in the file; a sounding note writes no key
+    let json = serde_json::to_string(&pt.patterns[0].notes).unwrap();
+    assert_eq!(json.matches("\"muted\":true").count(), 2);
+    assert!(!json.contains("\"muted\":false"));
+    let back: Vec<Note> = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, pt.patterns[0].notes);
+    // the same pattern unmuted plays all three channels' notes (the test hears what it claims)
+    let mut open = pt.clone();
+    for n in &mut open.patterns[0].notes {
+        n.muted = false;
+    }
+    assert!(peaks(&render(open, 4.0), 1e-5, (step_frames * 0.75) as usize).len() > 1);
+}

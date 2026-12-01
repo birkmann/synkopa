@@ -10,6 +10,9 @@ import { isBlack, noteName } from '../lib/pitch';
 import type { Layer } from '../ui/frameLoop';
 import { rgba, T, theme } from '../ui/theme';
 
+/** How a muted note (the Piano roll's Mute) shows in the Channel rack: there, but faint. */
+const MUTED_ALPHA = 0.3;
+
 const MONO8 = '600 8px "Geist Mono Variable", "Geist Mono", monospace';
 const MONO9 = '500 9px "Geist Mono Variable", "Geist Mono", monospace';
 const SANS10 = '500 10px "Geist Variable", Geist, system-ui, sans-serif';
@@ -99,12 +102,15 @@ export function drawRack(g: CanvasRenderingContext2D, W: number, H: number, G: R
       for (const n of notes) {
         const x = stepX(n.step, G.cw) - G.sx, w = Math.max(2, stepX(n.step + n.len, G.cw) - G.sx - x - 1);
         if (x > W || x + w < 0) continue;
+        // a muted note (Piano roll Mute) stays visible, faint: it does not play
+        g.globalAlpha = n.muted ? MUTED_ALPHA : 1;
         g.fillStyle = stepOn(velOf(n), dim);
         g.fillRect(x, top + (hi - keyOf(n, c)) * nh, w, Math.max(1.5, nh - 0.5));
+        g.globalAlpha = 1;
       }
       // the loop's repeats, faint like the step rows show them
       if (loop > 0) {
-        const cell = notes.filter(n => n.step < loop);
+        const cell = notes.filter(n => n.step < loop && !n.muted);
         for (let k = 1; ; k++) {
           const s0 = k * loop;
           if (s0 >= G.end) break;
@@ -140,12 +146,12 @@ export function drawRack(g: CanvasRenderingContext2D, W: number, H: number, G: R
       }
       g.globalAlpha = 1;
     };
-    notes.forEach((n, k) => drawStepAt(n, n.step));
+    notes.forEach(n => drawStepAt(n, n.step, n.muted ? MUTED_ALPHA : 1));
     // FL 20.1's channel looping: the cell repeats as faint ghost steps — exactly what the
     // engine plays (repeats land inside the pattern only; the boundary and the dim are
     // drawn above, on every kind of row)
     if (loop > 0) {
-      const cellSteps = notes.filter(n => n.step < loop);
+      const cellSteps = notes.filter(n => n.step < loop && !n.muted);
       for (let k = 1; ; k++) {
         const s0 = k * loop;
         if (s0 >= G.end) break;
@@ -252,7 +258,7 @@ export function drawRollLane(g: CanvasRenderingContext2D, W: number, H: number, 
     const x = Math.round(o.x0 + n.step * o.pps - o.sx), fw = Math.max(5, n.len * o.pps - 2);
     if (x > W || x + fw < o.x0 - 4) return;
     const sel = o.sel.has(i), y = pan ? base - (bh / 2) * panOf(n) : top + bh * (1 - velOf(n));
-    const a = (o.muted ? 0.45 : 1) * (some && !sel ? 0.5 : 1), c = sel ? T.fgHi : col;
+    const a = (o.muted || n.muted ? 0.45 : 1) * (some && !sel ? 0.5 : 1), c = sel ? T.fgHi : col;
     g.fillStyle = rgba(c, 0.3 * a); g.fillRect(x, y - 1, fw, 2); // the flag: the note's length
     g.fillStyle = rgba(c, 0.85 * a); g.fillRect(x, Math.min(y, base), 2, Math.abs(y - base)); // the stem
     g.fillStyle = rgba(c, a); g.beginPath(); g.arc(x + 1, y, 3.2, 0, Math.PI * 2); g.fill(); // the head
@@ -436,6 +442,16 @@ export function drawRoll(g: CanvasRenderingContext2D, W: number, H: number, G: R
     const k = keyOf(n, o.ch), x = rollX(G, n.step), y = rollY(G, k), w = noteWidth(n, G.pps);
     if (x > W || x + w < G.kw || y > H || y + G.rowH < 0) return;
     const sel = o.sel.has(i), v = velOf(n);
+    if (n.muted) {
+      // FL's muted note: still there, greyed out — a dark body with its channel's outline, so it
+      // reads apart from the borderless ghosts of other channels
+      g.fillStyle = sel ? mix(o.ch.color, 30, theme.light ? '#000000' : '#ffffff') : mix(o.ch.color, 14, T.viz);
+      g.beginPath(); rr(g, x, y + 0.5, w, G.rowH - 1, 2.5); g.fill();
+      g.strokeStyle = sel ? T.fgHi : rgba(o.ch.color, 0.7); g.lineWidth = 1;
+      g.beginPath(); rr(g, x + 0.5, y + 1, w - 1, G.rowH - 2, 2.5); g.stroke();
+      if (w > 26 && G.rowH >= 11) { g.fillStyle = rgba(sel ? T.onFill : T.fgHi, 0.45); g.fillText(noteName(k), x + 4, y + G.rowH / 2 + 0.5); }
+      return;
+    }
     if (n.slide) {
       // FL's slide note: a note like the others, darker (it has no sound of its own), with a ramp
       // triangle at its start (the slide icon)

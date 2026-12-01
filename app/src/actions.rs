@@ -1906,6 +1906,9 @@ fn pattern_json(p: &wave_engine::Project, pt: &wave_engine::Pattern) -> Value {
                         if n.slide {
                             j["slide"] = json!(true);
                         }
+                        if n.muted {
+                            j["muted"] = json!(true);
+                        }
                         j
                     })
                     .collect::<Vec<_>>());
@@ -1989,7 +1992,7 @@ pub fn pattern(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> 
             pt.notes.extend(parse_steps(s, vel)?.into_iter().map(|(k, v)| Note { v, ..Note::trigger(ch, k, None) }));
         }
         if let Some(ns) = notes {
-            let list = ns.as_array().ok_or("--notes is a JSON array of {step, len, p?, v?, trig?, slide?}")?;
+            let list = ns.as_array().ok_or("--notes is a JSON array of {step, len, p?, v?, trig?, slide?, muted?}")?;
             for n in list {
                 let step = opt_f64(n, "step").ok_or("each note needs `step` (16ths)")? as f32;
                 let len = opt_f64(n, "len").unwrap_or(1.0) as f32;
@@ -2000,7 +2003,8 @@ pub fn pattern(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> 
                 if slide && trigger {
                     return Err("a slide note is held for its length (the glide time): it cannot be a trigger".into());
                 }
-                pt.notes.push(Note { v, trig: Some(trigger), slide, ..Note::new(ch, step, len, key) });
+                let muted = arg(n, "muted").map(|v| v.as_bool().ok_or("note `muted` must be a boolean")).transpose()?.unwrap_or(false);
+                pt.notes.push(Note { v, trig: Some(trigger), slide, muted, ..Note::new(ch, step, len, key) });
             }
         }
     }

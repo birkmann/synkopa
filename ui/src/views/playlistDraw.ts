@@ -80,15 +80,16 @@ function melodic(p: Pattern, chans: Map<Id, Channel>): Set<Id> {
 }
 /** Row of a note in the clip preview: one row per key of a melodic channel, one row per channel for the rest. */
 const rowKey = (n: Note, chans: Map<Id, Channel>, multi: Set<Id>) => (multi.has(n.ch) ? 'p' + keyOf(n, chans.get(n.ch)) : 'c' + n.ch);
-const patSig = (p: Pattern, chans: Map<Id, Channel>) => { const multi = melodic(p, chans); return p.notes.map(n => rowKey(n, chans, multi) + '@' + n.step + ':' + n.len).join(','); };
+const patSig = (p: Pattern, chans: Map<Id, Channel>) => { const multi = melodic(p, chans); return p.notes.map(n => rowKey(n, chans, multi) + '@' + n.step + ':' + n.len + (n.muted ? 'm' : '')).join(','); };
 let curChans = new Map<Id, Channel>();
 /** Note rectangles [beat, y, lenBeats, h]* of a pattern clip body, cached by geometry (zoom-independent). */
 function patRects(p: Pattern, sig: string, offset: number, len: number, h: number, chans = curChans): Float32Array {
   const key = p.id + '|' + offset + '|' + len + '|' + h + '|' + p.len + '|' + sig;
   let r = patCache.get(key);
   if (r) return r;
-  // notes past the pattern end are kept in the project but hidden (and silent)
-  const notes = p.notes.filter(n => n.step < p.len * 4 - 1e-4);
+  // notes past the pattern end are kept in the project but hidden (and silent); muted notes
+  // stay in the Piano roll only: the clip shows what plays
+  const notes = p.notes.filter(n => n.step < p.len * 4 - 1e-4 && !n.muted);
   const order = [...chans.keys()], multi = melodic(p, chans);
   const drums = [...new Set(notes.map(n => rowKey(n, chans, multi)).filter(k => k[0] === 'c'))].sort((a, b) => order.indexOf(+a.slice(1)) - order.indexOf(+b.slice(1)));
   const pitches = [...new Set(notes.map(n => rowKey(n, chans, multi)).filter(k => k[0] === 'p'))].sort((a, b) => +b.slice(1) - +a.slice(1));
