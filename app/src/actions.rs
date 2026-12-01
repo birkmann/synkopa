@@ -93,6 +93,7 @@ pub const ALL_COMMANDS: &[&str] = &[
     "note_model",
     "note_model_install",
     "music_analyze",
+    "project_key",
     "chords_model",
     "chords_model_install",
     "chords_analyze",
@@ -1315,8 +1316,10 @@ pub fn import(app: &dyn Host, a: &Value) -> R<Value> {
     };
     // `step: false`: the file is loaded for an edit that follows (a sampler channel), which is the undo step
     let step = arg(a, "step").and_then(Value::as_bool).unwrap_or(true);
-    let (s, c, errors) = app.engine().import_audio_with(&paths, place, step).map_err(|e| e.to_string())?;
-    Ok(json!({ "sourceIds": s, "clipIds": c, "errors": errors }))
+    // `fit`: a placed loop of known tempo is stretched to the song's (the browser's drop)
+    let fit = arg(a, "fit").and_then(Value::as_bool).unwrap_or(false);
+    let ((s, c, errors), fitted) = app.engine().import_audio_fit(&paths, place, step, fit).map_err(|e| e.to_string())?;
+    Ok(json!({ "sourceIds": s, "clipIds": c, "errors": errors, "fitted": fitted }))
 }
 
 // ---------------------------------------------------------------- missing audio
@@ -2483,6 +2486,8 @@ pub fn control(app: &dyn Host, cmd: &str, a: &Value, if_revision: Option<u64>, l
         "note_model" => Ok(json!(crate::models::note_status(e))),
         // the download (~46 MB) is SHA-256 checked, then unpacked and loaded
         "note_model_install" => crate::models::note_install(e, |_, _| {}).map(|st| json!(st)),
+        // the song's key as its notes and audio sound now, and whether to suggest it over the set one
+        "project_key" => Ok(json!(e.project_key())),
         "music_analyze" => {
             let cid = arg(a, "clipId").and_then(as_index);
             let ex = arg(a, "excludeFx").and_then(as_index);

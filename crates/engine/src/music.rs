@@ -475,6 +475,17 @@ pub fn estimate_key(chroma: &[f32; 12], tuning_cents: f32) -> Option<KeyEstimate
     Some(KeyEstimate { root: best.root, minor: best.minor, confidence, candidates: all[..3].to_vec(), chroma: norm, tuning_cents })
 }
 
+/// How well a pitch-class profile fits one key (profile correlation, −1..1).
+pub fn key_score(chroma: &[f32; 12], root: u8, minor: bool) -> f32 {
+    let mx = chroma.iter().copied().fold(0f32, f32::max);
+    if mx <= 0.0 || !mx.is_finite() {
+        return 0.0;
+    }
+    let mut norm = *chroma;
+    norm.iter_mut().for_each(|v| *v /= mx);
+    pearson(&norm, if minor { &MINOR } else { &MAJOR }, root as usize % 12)
+}
+
 /// Human name like "A minor".
 pub fn key_name(root: u8, minor: bool) -> String {
     format!("{} {}", NOTE_NAMES[root as usize % 12], if minor { "minor" } else { "major" })

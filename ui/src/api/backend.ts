@@ -7,7 +7,7 @@ import type { BeatRange } from '../lib/patLoop';
 import type {
   PreviewWave,
   AudioConfig, AudioDevices, AudioHost, AudioStatus, LatencyReport, Catalog, CliStatus, ExportAudioOptions, ExportProgress, ExportResult, ExportStemsOptions, ExportStemsResult, F0ModelStatus, FxChainLoadResult, FxChainPreset, Id, ImportResult, MidiExportResult, MidiImportArgs, MidiImportResult, MidiInfo, Relinked, RelinkSearch,
-  KeysStatus, LibraryFiles, LibraryList, LibraryProgress, Melody, MelodyChannel, MidiDevice, MidiNoteEvent, MidiStatus, ModelProgress, AppInfo, UpdateInfo, UpdateProgress, MusicAnalysis, AutoVocalPlan, AutoVocalResult, AutoVocalStyle, MasterListenResult, Op, OpenResult, PitchAnalysis, ProjectTemplate, RecentDraft, RecentProject, PitchTarget, RecoveredProject, RefTune, SaveResult, StateDto, TransportDto, PluginFolders, PluginScan, PluginParam, PluginCrashSuspect,
+  KeysStatus, LibraryFiles, LibraryList, LibraryProgress, SampleAnalysisBatch, SampleAnalyzed, ProjectKey, Melody, MelodyChannel, MidiDevice, MidiNoteEvent, MidiStatus, ModelProgress, AppInfo, UpdateInfo, UpdateProgress, MusicAnalysis, AutoVocalPlan, AutoVocalResult, AutoVocalStyle, MasterListenResult, Op, OpenResult, PitchAnalysis, ProjectTemplate, RecentDraft, RecentProject, PitchTarget, RecoveredProject, RefTune, SaveResult, StateDto, TransportDto, PluginFolders, PluginScan, PluginParam, PluginCrashSuspect,
   AudioToMidiArgs, AudioToMidiResult, ExtractStemsResult, StemId, StemModelStatus, StemsProgress, ChordAnalysis, ChordDetail, ChordModelStatus, ChordsToPatternResult,
 } from './types';
 
@@ -28,6 +28,8 @@ export interface EventMap {
   /** A key Synkopa took from a focused plugin window (typing keyboard, Space, global shortcuts): handle it as if pressed in the main window. */
   'plugin-key': PluginKey;
   'library-progress': LibraryProgress;
+  /** The background sample analysis finished some files (`libraryAnalyze`). */
+  'library-analysis': SampleAnalysisBatch;
   /** Synkopa Instruments: the piano started loading, is ready, or is not on this computer. */
   'keys-status': KeysStatus;
   'model-progress': ModelProgress;
@@ -65,7 +67,8 @@ export interface Backend {
   watchFx(ids: Id[]): Promise<void>;
   fxCatalog(): Promise<Catalog>;
   /** `step: false`: the files are loaded for an edit that follows (a sampler channel made from them), which is the undo step. */
-  importAudio(args: { paths: string[]; track?: number; beat?: number; step?: boolean }): Promise<ImportResult>;
+  /** `fit`: a placed loop of known tempo is stretched (pitch kept) to the song's and follows its tempo. */
+  importAudio(args: { paths: string[]; track?: number; beat?: number; step?: boolean; fit?: boolean }): Promise<ImportResult>;
   /** Native "open files" dialog for audio; null when cancelled. */
   pickAudioFiles(): Promise<string[] | null>;
   sourcePeaks(id: Id, norm?: boolean, rev?: boolean): Promise<Float32Array>;
@@ -92,6 +95,8 @@ export interface Backend {
   noteModelInstall(): Promise<F0ModelStatus>;
   /** Tempo (BPM) and musical key of an audio clip, or key/tempo of the project's active audio clips (excluding `excludeFx`'s insert). */
   musicAnalyze(args?: { clipId?: Id; excludeFx?: Id }): Promise<MusicAnalysis>;
+  /** The key the song's pitched notes and audio sound in now, and whether to suggest it over the key in use. Changes nothing. */
+  projectKey(): Promise<ProjectKey>;
   /** The chord recognition model (ChordMini): size, licence, whether it is installed. */
   chordsModelStatus(): Promise<ChordModelStatus>;
   /** Downloads the chord model (progress: `model-progress` with id `chordmini`), SHA-256 checked. */
@@ -248,6 +253,10 @@ export interface Backend {
   /** Loads a missing or failed Keys instrument (or a kit's instruments) again. */
   keysRetry(id: string): Promise<KeysStatus>;
   libraryFiles(q: { kit?: string; folder?: string }): Promise<LibraryFiles>;
+  /** What library files are: the cached answers now, the rest later as `library-analysis` events. */
+  libraryAnalyze(paths: string[]): Promise<SampleAnalyzed[]>;
+  /** The `n` analysed files among `among` that sound most like `path`, closest first. */
+  librarySimilar(path: string, among: string[], n?: number): Promise<{ path: string; dist: number }[]>;
   libraryAddFolder(): Promise<string[]>;
   libraryRemoveFolder(path: string): Promise<string[]>;
   /** A new project: empty (eight tracks, the starter kit in the Channel Rack), or with `demo` the built-in demo project. */
@@ -442,7 +451,7 @@ export function tauriBackend(): Backend {
     },
     watchFx: ids => invoke('watch_fx', { ids }),
     fxCatalog: () => invoke('fx_catalog'),
-    importAudio: a => invoke('import_audio', { paths: a.paths, track: a.track ?? null, beat: a.beat ?? null, step: a.step ?? true }),
+    importAudio: a => invoke('import_audio', { paths: a.paths, track: a.track ?? null, beat: a.beat ?? null, step: a.step ?? true, fit: a.fit ?? false }),
     async pickAudioFiles() {
       // tauri-plugin-dialog's command, invoked directly so the UI needs no extra npm dependency.
       const r = await invoke<string | string[] | null>('plugin:dialog|open', {
@@ -460,6 +469,7 @@ export function tauriBackend(): Backend {
     f0ModelInstall: () => invoke('f0_model_install'),
     noteModelStatus: () => invoke('note_model_status'),
     noteModelInstall: () => invoke('note_model_install'),
+    projectKey: () => invoke('project_key'),
     musicAnalyze: a => invoke('music_analyze', { clipId: a?.clipId ?? null, excludeFx: a?.excludeFx ?? null }),
     chordsModelStatus: () => invoke('chords_model_status'),
     chordsModelInstall: () => invoke('chords_model_install'),
@@ -565,6 +575,8 @@ export function tauriBackend(): Backend {
     keysStatus: () => invoke('keys_status'),
     keysRetry: (id: string) => invoke('keys_retry', { id }),
     libraryFiles: q => invoke('library_files', { kit: q.kit ?? null, folder: q.folder ?? null }),
+    libraryAnalyze: paths => invoke('library_analyze', { paths }),
+    librarySimilar: (path, among, n) => invoke('library_similar', { path, among, n: n ?? null }),
     libraryAddFolder: () => invoke('library_add_folder'),
     libraryRemoveFolder: path => invoke('library_remove_folder', { path }),
     projectNew: demo => invoke('project_new', { demo: !!demo }),

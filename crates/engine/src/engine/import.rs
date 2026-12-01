@@ -14,6 +14,15 @@ pub struct ImportFileError {
 /// What an import loads: the new sources, the clips placed for them, the files that did not.
 pub type Imported = (Vec<Id>, Vec<Id>, Vec<ImportFileError>);
 
+/// A loop clip an import stretched to the song's tempo: from the loop's own `from` BPM to `to`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fitted {
+    pub clip_id: Id,
+    pub from: f64,
+    pub to: f64,
+}
+
 impl Engine {
     /// Decodes files (slow; call off the UI thread) and adds them as sources, as one undo step.
     /// With `place`, also puts one clip per file on consecutive tracks starting there.
@@ -27,6 +36,23 @@ impl Engine {
     /// on the rack took two presses, one of which changed nothing you could see. A new source still
     /// clears redo, so ids only ever grow along the history.
     pub fn import_audio_with(&self, paths: &[PathBuf], place: Option<(u32, f64)>, step: bool) -> Result<Imported, EngineError> {
+        self.import_audio_fit(paths, place, step, false).map(|(i, _)| i)
+    }
+
+    /// [`Engine::import_audio_with`] that, with `fit`, plays each placed loop in time with the
+    /// song: a file [`crate::sample_info`] takes for a loop of known tempo gets a clip stretched
+    /// (pitch kept) from its tempo — halved or doubled to the nearest of the song's — to the
+    /// song's, that follows later tempo changes, exactly its beats long. One-shots, files whose
+    /// tempo is not known and songs with a tempo map are placed as they are. Answers which
+    /// clips were fitted and from what tempo.
+    pub fn import_audio_fit(
+        &self,
+        paths: &[PathBuf],
+        place: Option<(u32, f64)>,
+        step: bool,
+        fit: bool,
+    ) -> Result<(Imported, Vec<Fitted>), EngineError> {
+        let mut fitted = vec![];
         let mut loaded = vec![];
         let mut errors: Vec<ImportFileError> = vec![];
         // A file of the sample library is one source however often it is used (a sampler
@@ -61,6 +87,22 @@ impl Engine {
             let why = errors.iter().map(|e| e.error.as_str()).collect::<Vec<_>>().join("; ");
             return Err(EngineError::Msg(why));
         }
+        // a loop's own tempo, by its stored path (analysed outside the lock; a library sample
+        // already in the project is read from there)
+        let mut loop_bpm: HashMap<String, f64> = HashMap::new();
+        if fit && place.is_some() {
+            for (p, stored, audio) in &loaded {
+                let shared = match audio {
+                    Some(_) => None,
+                    None => known.get(stored).and_then(|id| self.core.lock().sources.get(*id).cloned()),
+                };
+                let Some(a) = audio.as_ref().or(shared.as_deref()) else { continue };
+                // tempo only, bounded: a drop must not wait for the fingerprint and the key
+                if let Some(bpm) = crate::sample_info::loop_tempo(a, p) {
+                    loop_bpm.insert(stored.clone(), bpm);
+                }
+            }
+        }
         // A cache hit from the scan can go stale before the commit (another open replaces
         // the project): such a sample is decoded here, outside the lock, and the commit is
         // retried — the import must never succeed having silently skipped a file.
@@ -91,7 +133,13 @@ impl Engine {
                 for stored in &missing {
                     match Audio::load_path(stored, Path::new(".")) {
                         Ok(a) => {
-                            if let Some((_, _, slot)) = loaded.iter_mut().find(|(_, s, _)| s == stored) {
+                            if let Some((path, _, slot)) = loaded.iter_mut().find(|(_, s, _)| s == stored) {
+                                if fit && place.is_some() {
+                                    let info = crate::sample_info::analyze(&a, path);
+                                    if let (crate::sample_info::SampleKind::Loop, Some(t)) = (info.kind, info.tempo) {
+                                        loop_bpm.insert(stored.clone(), t.bpm);
+                                    }
+                                }
                                 *slot = Some(a);
                             }
                         }
@@ -162,6 +210,23 @@ impl Engine {
                     let track = (track + k as u32).min(ntracks - 1);
                     let cid = c.project.alloc_id();
                     let start = beat.max(0.0);
+                    // a loop of known tempo, in a song of one tempo: stretched to it
+                    let song = c.project.bpm;
+                    let fit_to = loop_bpm
+                        .get(stored.as_str())
+                        .filter(|_| c.project.tempo_points.is_empty())
+                        .map(|&b| (b, crate::sample_info::fold_tempo(b, song)))
+                        .filter(|(_, at)| (crate::model::STRETCH_MIN..=crate::model::STRETCH_MAX).contains(&(at / song)));
+                    let (len_beats, stretch) = match fit_to {
+                        Some((from, at)) => {
+                            fitted.push(Fitted { clip_id: cid, from, to: song });
+                            // a loop cut to whole beats is exactly that long (not a frame's rounding off)
+                            let beats = seconds * at / 60.0;
+                            let tidy = (beats * 64.0).round() / 64.0;
+                            (if (beats - tidy).abs() < 2e-3 { tidy } else { beats }, at / song)
+                        }
+                        None => (len_beats, 1.0),
+                    };
                     c.project.clips.push(Clip {
                         id: cid,
                         track,
@@ -178,9 +243,9 @@ impl Engine {
                         norm: false,
                         rev: false,
                         tune: None,
-                        stretch: 1.0,
+                        stretch,
                         resample: false,
-                        follow_tempo: false,
+                        follow_tempo: fit_to.is_some(),
                         pitch: 0.0,
                         insert: None,
                         root: crate::model::CLIP_ROOT,
@@ -210,7 +275,7 @@ impl Engine {
             }
             self.sync(&mut c, Dirty { timeline: true, ..Default::default() });
             self.changed(c);
-            return Ok((src_ids, clip_ids, std::mem::take(&mut errors)));
+            return Ok(((src_ids, clip_ids, std::mem::take(&mut errors)), fitted));
         }
         Err(EngineError::Msg(errors.iter().map(|e| e.error.as_str()).collect::<Vec<_>>().join("; ")))
     }

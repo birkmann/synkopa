@@ -798,6 +798,25 @@ export interface LibFile { name: string; path: string; group: string; root?: num
 /** A library listing: the files, and whether a bigger folder was cut off at the walk's cap. */
 export interface LibraryFiles { files: LibFile[]; truncated: boolean }
 export interface LibraryProgress { id: string; done: number; total: number; error?: string }
+/** The song's key as its notes and audio sound now (engine `project_key`). `suggestion`: a key that fits
+ *  clearly better than the one in use (`current`: the project key, else a Pitch Correct's); null = keep it. */
+export interface ProjectKey {
+  key: { root: number; minor: boolean; confidence: number } | null;
+  suggestion: { root: number; minor: boolean } | null;
+  current: { root: number; minor: boolean } | null;
+  /** pitched notes counted, audio clips listened to */
+  notes: number; audioClips: number;
+}
+/** Where a library file's tempo or key came from: its name, or listening to it. */
+export type SampleOrigin = 'name' | 'audio';
+export interface SampleTempo { bpm: number; /** the file's length in beats at `bpm` */ beats: number; from: SampleOrigin }
+export interface SampleKey { /** pitch class, 0 = C */ root: number; minor: boolean; from: SampleOrigin }
+/** What a library file is (engine `sample_info::SampleInfo`): `tempo`/`key` only on loops; `feat` = timbre fingerprint. */
+export interface SampleInfo { dur: number; kind: 'loop' | 'oneShot'; tempo?: SampleTempo; key?: SampleKey; feat: number[] }
+/** One file's analysis: `info`, or `error` when it could not be analysed. */
+export interface SampleAnalyzed { path: string; info?: SampleInfo; error?: string }
+/** `library-analysis`: files just analysed, and how many still wait. */
+export interface SampleAnalysisBatch { items: SampleAnalyzed[]; pending: number }
 
 /** `wavBits`: 16 or 24 = signed PCM, 32 = float (default); `dither` (TPDF, ±1 LSB) only for PCM.
  *  The same `wavBits`/`dither` fields drive FLAC (16/24 only, default 24; no wrap tail). */
@@ -863,7 +882,9 @@ export interface RecentProject { path: string; name: string; dir: string; exists
 export interface RecoveredProject { id: string; savedMs: number; project?: string }
 
 export interface ImportResult { sourceIds: Id[]; clipIds: Id[]; /** The files that did not load (the rest did). */
-  errors: { path: string; error: string }[] }
+  errors: { path: string; error: string }[];
+  /** Loop clips an import with `fit` stretched from their own tempo (`from`) to the song's (`to`). */
+  fitted?: { clipId: Id; from: number; to: number }[] }
 
 /** One relink (`relinkSources`): `error` = why it was not done (the source is unchanged). */
 export interface Relinked { sourceId: Id; path: string; error: string | null; lengthDiffers: boolean }

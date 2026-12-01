@@ -3,7 +3,7 @@ import { favs, isFav, toggleFav } from '../state/browserFavs';
 import { createMemo, For, Match, Show, Switch } from 'solid-js';
 import { batch, createSignal, createStore, effect, onCleanup, onMount } from '../lib/reactive';
 import { be } from '../api/backend';
-import type { Channel, ClipKind, Id, Kit, LibFile, LibraryProgress, Pattern, Source } from '../api/types';
+import type { Channel, ClipKind, Id, Kit, LibFile, LibraryProgress, Pattern, SampleKey, SampleOrigin, SampleTempo, Source } from '../api/types';
 import { clamp, fmtBytes, baseName } from '../lib/format';
 import { t } from '../lib/i18n';
 import { rackSampleDrop } from '../lib/rack';
@@ -28,6 +28,9 @@ import { libFileGlyph, libGroupGlyph, type MenuGlyph } from '../ui/menuIcons';
 import { patternItemMenu } from './patternShared';
 import { InstIcon, patternIcon, sampleIcon } from '../ui/instIcons';
 import { PanelBoundary } from '../ui/PanelBoundary';
+import { analysisPending, requestInfo, sampleInfo } from '../state/sampleInfo';
+import { bpmText, fitsSong, relativeKey, shortKey, songMode } from '../lib/loopFit';
+import { songKey } from '../state/songKey';
 
 /**
  * A sample row's middle button (FL): load the sample into the open sampler window, else into the
@@ -88,12 +91,15 @@ function previewSource(s: Source) {
 export async function importFiles(paths: string[], at?: { track: number; beat: number }, samples: SampleFile[] = []) {
   if (!paths.length) return;
   try {
-    const r = await be().importAudio({ paths, track: at?.track, beat: at?.beat });
+    // a loop placed on the Playlist plays at the song tempo (the engine stretches what it takes for a loop)
+    const r = await be().importAudio({ paths, track: at?.track, beat: at?.beat, fit: !!at });
     if (r.sourceIds.length) for (const f of samples) if (!r.errors.some(e => e.path === f.path)) rememberSample(f);
     if (r.sourceIds.length) setU('cur', { kind: 'audio', ref: r.sourceIds[r.sourceIds.length - 1], clipId: null });
     if (r.clipIds.length) setU('sel', r.clipIds);
     // the failed files are named, not swallowed: everything else imported
+    const fit = r.fitted?.[0];
     if (r.errors.length) say(t('d.br.partial', { names: r.errors.map(e => baseName(e.path)).join(', ') }));
+    else if (fit && paths.length === 1) say(t('d.br.fitted', { name: paths.map(p => samples.find(f => f.path === p)?.name?.replace(/\.[^.]+$/, '') ?? baseName(p)).join(', '), from: bpmText(fit.from), to: bpmText(fit.to) }));
     else say(t('d.br.loaded', { names: paths.map(baseName).join(', ') }));
   } catch (err) { say(t('d.br.loadfail', { err: String(err) })); }
 }
@@ -284,15 +290,17 @@ function AudioTab() {
 const STD = 'k:' + STD_KIT;
 // The kits, folders and groups left open are remembered across restarts (FL's browser keeps its tree).
 const OPEN_KEY = 'wave.browser.open';
-function loadBrowserOpen(): { open: Record<string, boolean>; gopen: Record<string, boolean | undefined> } {
+type KindFilter = 'all' | 'loop' | 'oneShot';
+function loadBrowserOpen(): { open: Record<string, boolean>; gopen: Record<string, boolean | undefined>; kind: KindFilter; fits: boolean } {
   try {
-    const v = JSON.parse(localStorage.getItem(OPEN_KEY) ?? 'null') as { open?: unknown; gopen?: unknown } | null;
+    const v = JSON.parse(localStorage.getItem(OPEN_KEY) ?? 'null') as { open?: unknown; gopen?: unknown; kind?: unknown; fits?: unknown } | null;
     const flags = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, x]) => typeof x === 'boolean')) as Record<string, boolean>;
-    return { open: flags(v?.open), gopen: flags(v?.gopen) };
-  } catch { return { open: {}, gopen: {} }; } // private window, or not JSON
+    const kind: KindFilter = v?.kind === 'loop' || v?.kind === 'oneShot' ? v.kind : 'all';
+    return { open: flags(v?.open), gopen: flags(v?.gopen), kind, fits: v?.fits === true };
+  } catch { return { open: {}, gopen: {}, kind: 'all', fits: false }; } // private window, or not JSON
 }
 function saveBrowserOpen() {
-  try { localStorage.setItem(OPEN_KEY, JSON.stringify({ open: lib.open, gopen: lib.gopen })); } catch { /* private window */ }
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify({ open: lib.open, gopen: lib.gopen, kind: lib.kind, fits: lib.fits })); } catch { /* private window */ }
 }
 /**
  * `files` by list key (`k:<kit>`, `f:<folder>`); `open` = kits and folders shown open; `gopen` =
@@ -305,14 +313,33 @@ const [lib, setLib] = createStore<{
   progress: Record<string, LibraryProgress | undefined>; loaded: boolean; error: string | null;
   /** the list was cut off at the folder walk's cap (the note under the list says so) */
   trunc: Record<string, boolean | undefined>;
-}>({ kits: [], folders: [], files: {}, errs: {}, sopen: {}, q: '', sel: null, progress: {}, loaded: false, error: null, trunc: {}, ...loadBrowserOpen() });
+  /** Loops / One-shots / everything, and "Fits" (loops in the song's tempo and key) */
+  kind: KindFilter; fits: boolean;
+  /** "Find similar": the file asked about and the files that sound like it (null while ranking) */
+  similar: { path: string; name: string; files: LibFile[] | null; among: number } | null;
+}>({ kits: [], folders: [], files: {}, errs: {}, sopen: {}, q: '', sel: null, progress: {}, loaded: false, error: null, trunc: {}, similar: null, ...loadBrowserOpen() });
 /** Where the library list was scrolled to, so leaving the tab (Patterns, Audio) and coming back returns to the same place. */
 let libScroll = 0;
 const terms = createMemo(() => searchTerms(lib.q));
 const searching = () => terms().length > 0;
+/** A type filter or "Fits" is on: like a search, the tree opens to what is left. */
+const filtering = () => lib.kind !== 'all' || lib.fits;
+/** Searching or filtering: every list loads, sections and groups open on what they keep. */
+const narrowed = () => searching() || filtering();
+/** The song a loop has to fit: its tempo, and its key and mode when one is known. */
+const song = createMemo(() => { const k = songKey(); return { bpm: S.project.bpm, key: songMode(k.root, k.scale, k.from !== 'none') }; });
+/** Does a file pass the type filter and "Fits"? A file not analysed yet (or that failed) is left out while one is on. */
+function passes(f: LibFile): boolean {
+  if (!filtering()) return true;
+  const i = sampleInfo(f.path);
+  if (!i) return false;
+  if (lib.kind !== 'all' && i.kind !== lib.kind) return false;
+  return !lib.fits || fitsSong(i, song());
+}
+const keeps = (f: LibFile) => matches(f, terms(), libGroup) && passes(f);
 /** Whole sections (STANDARD LIBRARY, KITS, FOLDERS) the user closed; in U so it survives a restart. A search opens everything it matched, like the groups inside a list. */
-const secOpen = (s: 'std' | 'kits' | 'folders') => searching() || !U.browserSec[s];
-const toggleSec = (s: 'std' | 'kits' | 'folders') => { if (!searching()) setU('browserSec', s, U.browserSec[s] ? undefined : true); };
+const secOpen = (s: 'std' | 'kits' | 'folders') => narrowed() || !U.browserSec[s];
+const toggleSec = (s: 'std' | 'kits' | 'folders') => { if (!narrowed()) setU('browserSec', s, U.browserSec[s] ? undefined : true); };
 const GROUP_COLOR = new Map(FACTORY_FILES.map(f => [f.group, f.color]));
 let listEl: HTMLDivElement | undefined, searchEl: HTMLInputElement | undefined;
 
@@ -325,7 +352,7 @@ function ensure(key: string): Promise<void> {
   if (!p) {
     setLib('errs', key, undefined);
     p = be().libraryFiles(listQuery(key)).then(
-      r => { setLib('files', key, r.files); setLib('trunc', key, r.truncated || undefined); },
+      r => { setLib('files', key, r.files); setLib('trunc', key, r.truncated || undefined); void requestInfo(r.files.map(f => f.path)); },
       e => setLib('errs', key, String(e)),
     ).finally(() => loading.delete(key));
     loading.set(key, p);
@@ -333,14 +360,18 @@ function ensure(key: string): Promise<void> {
   return p;
 }
 async function refreshLib() {
-  try { const l = await be().libraryList(); setLib({ kits: l.kits, folders: l.folders, loaded: true, error: null }); if (searching()) loadAll(); }
+  try { const l = await be().libraryList(); setLib({ kits: l.kits, folders: l.folders, loaded: true, error: null }); if (narrowed()) loadAll(); }
   catch (e) { setLib({ loaded: true, error: String(e) }); }
 }
 function toggleOpen(key: string) {
   const open = !lib.open[key];
   setLib('open', key, open);
   saveBrowserOpen();
-  if (open) void ensure(key);
+  if (!open) return;
+  // a list loaded before is checked again: a file replaced on disk gets a fresh answer
+  const known = lib.files[key];
+  if (known) void requestInfo(known.map(f => f.path));
+  void ensure(key);
 }
 /** A search looks in everything that is installed, opened before or not. */
 function loadAll() {
@@ -348,10 +379,36 @@ function loadAll() {
   for (const f of lib.folders) void ensure('f:' + f);
 }
 function setQuery(q: string) {
-  setLib({ q, sopen: {} });
+  // the similar list does not follow the search: changing it goes back to the library
+  setLib({ q, sopen: {}, similar: null });
   if (searching()) loadAll();
 }
-const matchCount = (key: string) => { const tm = terms(); return (lib.files[key] ?? []).reduce((n, f) => n + (matches(f, tm, libGroup) ? 1 : 0), 0); };
+/** Turns the type filter or "Fits" on or off; every list is loaded (and analysed) to filter it. */
+function setFilter(kind: KindFilter, fits: boolean) {
+  setLib({ kind, fits, sopen: {}, similar: null });
+  saveBrowserOpen();
+  if (filtering()) loadAll();
+}
+const matchCount = (key: string) => (lib.files[key] ?? []).reduce((n, f) => n + (keeps(f) ? 1 : 0), 0);
+/** Every file of the lists loaded so far, by path. */
+const loadedFiles = () => { const m = new Map<string, LibFile>(); for (const fs of Object.values(lib.files)) for (const f of fs ?? []) m.set(f.path, f); return m; };
+/** "Find similar": ranks the analysed files of every list against `f` (all lists are loaded and analysed for it). */
+let similarRequest = 0;
+async function findSimilar(f: LibFile) {
+  const request = ++similarRequest;
+  const name = f.name.replace(/\.[^.]+$/, '');
+  setLib('similar', { path: f.path, name, files: null, among: 0 });
+  loadAll();
+  await Promise.all([...loading.values()]);
+  const all = loadedFiles();
+  const among = [...all.keys()].filter(p => sampleInfo(p));
+  try {
+    const r = await be().librarySimilar(f.path, among, 30);
+    if (request !== similarRequest || lib.similar?.path !== f.path) return; // another file was asked about meanwhile
+    setLib('similar', { path: f.path, name, files: r.map(x => all.get(x.path)).filter((x): x is LibFile => !!x), among: among.length });
+    bumpWalk(1);
+  } catch (e) { if (request === similarRequest && lib.similar?.path === f.path) { setLib('similar', null); say(String(e)); } }
+}
 /**
  * The flat row model of every mounted list (`k:<kit>`, `f:<folder>`, the standard library's
  * key), each list's way to scroll a row into its drawn window, and the walk the keyboard
@@ -366,7 +423,7 @@ const rowSelected = (key: string, path: string) => lib.sel?.key === key && lib.s
 const revealAt = (i: number) => {
   const r = walk[i]; if (!r) return;
   // the favourites and recents are plain DOM rows (no virtualized window to scroll to)
-  if (r.k === 'fav' || r.k === 'recent') {
+  if (r.k === 'fav' || r.k === 'recent' || r.k === 'similar') {
     const row = Array.from(listEl?.querySelectorAll<HTMLElement>(`.b${r.k} .fitem`) ?? []).find(el => el.dataset.path === r.f.path);
     row?.scrollIntoView({ block: 'nearest' });
   } else reveals[r.k]?.(r.f.path);
@@ -527,11 +584,21 @@ function fileRowMenu(f: LibFile): MenuItem[] {
     { t: 'item', label: t('d.br.addsampler'), title: t('d.br.addsampler.tip'), act: () => void addSamplerFiles([f]) },
     { t: 'item', label: t(starred ? 'd.br.unfav' : 'd.br.fav'), title: t('d.br.fav.tip'),
       act: () => { toggleFav(f); bumpWalk(1); } },
+    { t: 'item', label: t('d.br.similar'), title: sampleInfo(f.path) ? t('d.br.similar.tip') : t('d.br.similar.wait'), disabled: !sampleInfo(f.path), act: () => void findSimilar(f) },
   ];
+}
+
+/** "Loop: 124 BPM, 16 beats — tempo from the file name, key Am detected by listening". */
+function loopTip(i: { tempo: SampleTempo; key?: SampleKey }) {
+  const from = (o: SampleOrigin) => t(o === 'name' ? 'd.br.info.name' : 'd.br.info.audio');
+  return t('d.br.info.tip', { bpm: bpmText(i.tempo.bpm), beats: Math.round(i.tempo.beats * 10) / 10, tfrom: from(i.tempo.from) })
+    + (i.key ? t('d.br.info.key', { key: shortKey(i.key), kfrom: from(i.key.from) }) : '');
 }
 
 function FileRow(props: { f: LibFile; k: string; sub: boolean }) {
   const f = props.f, color = GROUP_COLOR.get(f.group);
+  // a loop shows its tempo and key (from the background analysis) where a one-shot shows its note
+  const loopInfo = () => { const i = sampleInfo(f.path); return i?.kind === 'loop' && i.tempo ? { tempo: i.tempo, key: i.key } : null; };
   return (
     <div class={['fitem', { playing: U.previewing && U.previewPath === f.path, sel: rowSelected(props.k, f.path), sub: props.sub }]} data-path={f.path} title={t('d.br.file.tip')}
       {...middleLoad(() => ({ file: f }))}
@@ -549,17 +616,19 @@ function FileRow(props: { f: LibFile; k: string; sub: boolean }) {
       <span class="fico" style={{ color: color ?? 'var(--fg4)' }}><Glyph g={libFileGlyph(f)} size={11} /></span>
       <span class="ell nm">{f.name.replace(/\.[^.]+$/, '')}</span>
       <Show when={isFav(f.path)}><span class="fstar" title={t('d.br.fav.tip')}>★</span></Show>
-      <Show when={f.pitched && f.root != null}><span class="fkey" title={t('d.br.key.tip')}>{noteName(f.root!)}</span></Show>
+      <Show when={loopInfo()} fallback={<Show when={f.pitched && f.root != null}><span class="fkey" title={t('d.br.key.tip')}>{noteName(f.root!)}</span></Show>}>
+        {i => <span class="fbpm" title={loopTip(i())}>{bpmText(i().tempo.bpm)}<Show when={i().key}>{k => <b>{shortKey(k())}</b>}</Show></span>}
+      </Show>
     </div>
   );
 }
 
 function GroupHead(props: { k: string; g: { name: string; total: number }; open: boolean }) {
   const key = () => props.k + '|' + props.g.name;
-  const choices = () => (searching() ? 'sopen' : 'gopen');
+  const choices = () => (narrowed() ? 'sopen' : 'gopen');
   return (
     <div class="grow" role="button" aria-expanded={props.open ? 'true' : 'false'} title={t('d.br.group.tip', { n: props.g.total })} style={{ '--c': GROUP_COLOR.get(props.g.name) ?? 'var(--fg3)' }}
-      onClick={() => { setLib(choices(), key(), !props.open); if (!searching()) saveBrowserOpen(); }}>
+      onClick={() => { setLib(choices(), key(), !props.open); if (!narrowed()) saveBrowserOpen(); }}>
       <Chev open={props.open} />
       <span class="gico"><Glyph g={libGroupGlyph(props.g.name)} size={11} /></span>
       <span class="ell nm">{libGroup(props.g.name)}</span>
@@ -570,11 +639,11 @@ function GroupHead(props: { k: string; g: { name: string; total: number }; open:
 
 function FileList(props: { k: string }) {
   const all = () => lib.files[props.k];
-  const groups = createMemo(() => groupFiles(all() ?? [], terms(), libGroup));
-  const choices = () => (searching() ? 'sopen' : 'gopen');
+  const groups = createMemo(() => groupFiles(filtering() ? (all() ?? []).filter(passes) : all() ?? [], terms(), libGroup));
+  const choices = () => (narrowed() ? 'sopen' : 'gopen');
   // every row of the list with its offset (virtualized: the block is this tall, only the
   // viewport's rows are built)
-  const flat = createMemo(() => flatten(groups(), g => groupOpen(lib[choices()][props.k + '|' + g], searching(), all()!.length)));
+  const flat = createMemo(() => flatten(groups(), g => groupOpen(lib[choices()][props.k + '|' + g], narrowed(), all()!.length)));
   const totalH = () => { const f = flat(); return f.length ? f[f.length - 1].y + (f[f.length - 1].kind === 'ghead' ? GHEAD_H : ROW_H) : 0; };
   let el: HTMLDivElement | undefined;
   const [win, setWin] = createSignal<{ f: FlatItem[]; i0: number; i1: number } | null>(null, { equals: (a, b) => !!a && !!b && a.f === b.f && a.i0 === b.i0 && a.i1 === b.i1 });
@@ -610,7 +679,7 @@ function FileList(props: { k: string }) {
           {err => <div class="fnote err">{t('d.br.liberr', { err: err() })} <button class="linkbtn" onClick={() => void ensure(props.k)}>{t('d.br.retry')}</button></div>}
         </Show>
       }>
-        <Show when={groups().length} fallback={<div class="fnote">{searching() ? t('d.br.nomatch', { q: lib.q.trim() }) : t('d.br.nofiles')}</div>}>
+        <Show when={groups().length} fallback={<div class="fnote">{searching() ? t('d.br.nomatch', { q: lib.q.trim() }) : filtering() ? t('d.br.f.none') : t('d.br.nofiles')}</div>}>
           <div style={{ position: 'relative', height: totalH() + 'px' }}>
             <Show when={win()}>
               {w => (
@@ -672,6 +741,7 @@ function LibraryTab() {
     walkTick();
     const out: { f: LibFile; k: string }[] = [];
     const push = (k: string) => { for (const it of flats[k] ?? []) if (it.kind === 'frow' && it.f) out.push({ f: it.f, k }); };
+    if (lib.similar) { for (const f of lib.similar.files ?? []) out.push({ f, k: 'similar' }); walk = out; return; }
     if (favOpen()) for (const f of favs()) out.push({ f, k: 'fav' });
     if (recentOpen()) for (const f of recentSamples()) out.push({ f, k: 'recent' });
     if (stdShown() && secOpen('std')) push(STD);
@@ -683,21 +753,26 @@ function LibraryTab() {
     setLib('progress', k.id, { id: k.id, done: 0, total: k.bytes });
     be().libraryInstall(k.id).catch(e => { setLib('progress', k.id, undefined); say(t('d.br.insterr', { err: String(e) })); });
   };
-  const addFolder = async () => { try { setLib('folders', await be().libraryAddFolder()); if (searching()) loadAll(); } catch (e) { say(String(e)); } };
+  const addFolder = async () => { try { setLib('folders', await be().libraryAddFolder()); if (narrowed()) loadAll(); } catch (e) { say(String(e)); } };
   const removeFolder = async (p: string) => { try { setLib('folders', await be().libraryRemoveFolder(p)); setLib('files', 'f:' + p, undefined); setLib('trunc', 'f:' + p, undefined); setLib('open', 'f:' + p, false); saveBrowserOpen(); } catch (e) { say(String(e)); } };
   // browsing: every kit and folder; searching: the installed ones the search found something in
-  const kits = () => lib.kits.filter(k => k.id !== STD_KIT && (!searching() || (k.installed && matchCount('k:' + k.id) > 0)));
+  const kits = () => lib.kits.filter(k => k.id !== STD_KIT && (!narrowed() || (k.installed && matchCount('k:' + k.id) > 0)));
   const mine = () => kits().filter(k => k.installed || lib.progress[k.id]), avail = () => kits().filter(k => !k.installed && !lib.progress[k.id]);
-  const recentOpen = () => !searching() && lib.open.recent !== false;
+  const recentOpen = () => !narrowed() && lib.open.recent !== false;
   const toggleRecent = () => { setLib('open', 'recent', !recentOpen()); saveBrowserOpen(); };
-  const favOpen = () => !searching() && lib.open.fav !== false;
+  const favOpen = () => !narrowed() && lib.open.fav !== false;
   const toggleFavSec = () => { setLib('open', 'fav', !favOpen()); saveBrowserOpen(); bumpWalk(1); };
+  effect(() => { if (favOpen()) void requestInfo(favs().map(f => f.path)); });
+  effect(() => { if (recentOpen()) void requestInfo(recentSamples().map(f => f.path)); });
   const [moreOpen, setMoreOpen] = createSignal(false);
   const collapseAll = () => {
     // Search opens matching sections automatically, so return to the normal tree first.
     batch(() => {
       setLib(draft => {
         draft.q = '';
+        draft.kind = 'all';
+        draft.fits = false;
+        draft.similar = null;
         draft.sopen = {};
         draft.sel = null;
         draft.open.recent = false;
@@ -721,12 +796,12 @@ function LibraryTab() {
               const prog = () => lib.progress[k.id], key = 'k:' + k.id;
               return (
                 <div class="kit">
-                  <div class={['top', { can: k.installed && !searching() }]} role={k.installed ? 'button' : undefined} aria-expanded={k.installed ? (isOpen(key) ? 'true' : 'false') : undefined} onClick={() => k.installed && !searching() && toggleOpen(key)}>
+                  <div class={['top', { can: k.installed && !narrowed() }]} role={k.installed ? 'button' : undefined} aria-expanded={k.installed ? (isOpen(key) ? 'true' : 'false') : undefined} onClick={() => k.installed && !narrowed() && toggleOpen(key)}>
                     <Show when={k.installed} fallback={<span style={{ width: '12px', flex: 'none' }} />}><Chev open={isOpen(key)} /></Show>
                     <span class="nm ell">{k.name}</span>
                     <Show when={!k.installed && !prog()}><button class="smallbtn primary" onClick={e => { e.stopPropagation(); install(k); }}>{t('d.br.install')}</button></Show>
                   </div>
-                  <Show when={!searching()}>
+                  <Show when={!narrowed()}>
                     <span class="desc" style={{ 'padding-left': '20px' }}>{k.description}</span>
                     <span class="meta" style={{ 'padding-left': '20px' }}>{t('d.br.kitmeta', { n: k.count, size: fmtBytes(k.bytes) }) + (k.installed ? t('d.br.kitinst') : '')}</span>
                   </Show>
@@ -742,13 +817,18 @@ function LibraryTab() {
                 </div>
               );
             };
-  const folders = () => lib.folders.filter(f => !searching() || matchCount('f:' + f) > 0);
-  const stdShown = () => !searching() || !lib.files[STD] || matchCount(STD) > 0;
-  const nothing = () => searching() && !!lib.files[STD] && !stdShown() && !kits().length && !folders().length;
+  const folders = () => lib.folders.filter(f => !narrowed() || matchCount('f:' + f) > 0);
+  const stdShown = () => !narrowed() || !lib.files[STD] || matchCount(STD) > 0;
+  const nothing = () => narrowed() && !!lib.files[STD] && !stdShown() && !kits().length && !folders().length;
   // a folder cut off at the walk's cap hides itself from a search whose matches its retained files
   // don't show — say so, or "no matches" would claim a search the browser never completed
-  const searchTruncated = () => searching() && lib.folders.some(f => lib.trunc['f:' + f] && matchCount('f:' + f) === 0);
-  const isOpen = (key: string) => searching() || !!lib.open[key];
+  const searchTruncated = () => narrowed() && lib.folders.some(f => lib.trunc['f:' + f] && matchCount('f:' + f) === 0);
+  const isOpen = (key: string) => narrowed() || !!lib.open[key];
+  /** "Only loops at 128 BPM ±5 % (or half / double time) and A minor or its relative C …". */
+  const fitsTip = () => {
+    const k = song().key;
+    return t('d.br.f.fits.tip', { bpm: bpmText(song().bpm), key: k ? t('d.br.f.fits.key', { key: shortKey(k), rel: shortKey(relativeKey(k)) }) : t('d.br.f.fits.nokey') });
+  };
   return (
     <>
       <div class="bsearch" title={t('d.br.search.tip')}>
@@ -764,12 +844,41 @@ function LibraryTab() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 11 6-6 6 6m-12 8 6-6 6 6" /></svg>
         </button>
       </div>
+      <div class="bfilter">
+        <div class="seg" role="group" title={t('d.br.f.kind.tip')}>
+          <For each={[['all', 'd.br.f.all'], ['loop', 'd.br.f.loops'], ['oneShot', 'd.br.f.shots']] as const}>
+            {([k, label]) => <button type="button" class={{ on: lib.kind === k }} aria-pressed={lib.kind === k ? 'true' : 'false'} onClick={() => setFilter(k, lib.fits)}>{t(label)}</button>}
+          </For>
+        </div>
+        <button type="button" class={['bfits', { on: lib.fits }]} aria-pressed={lib.fits ? 'true' : 'false'} title={fitsTip()} onClick={() => setFilter(lib.kind, !lib.fits)}>
+          {t('d.br.f.fits')} <span class="mono">{bpmText(song().bpm)}<Show when={song().key}>{k => ' · ' + shortKey(k())}</Show></span>
+        </button>
+      </div>
       <div class="scroll" ref={listEl} tabindex={0} onKeyDown={onListKey}>
-        <div ref={contentEl}>
+        <Show when={filtering() && analysisPending() > 0}><div class="bnote banalyse">{t('d.br.f.analysing', { n: analysisPending() })}</div></Show>
+        <Show when={lib.similar}>
+          {sim => (
+            <div class="bsimilar">
+              <div class="bhead">
+                <span class="ell">{t('d.br.similar.head', { name: sim().name })}</span>
+                <button class="xbtn" title={t('d.br.similar.close')} aria-label={t('d.br.similar.close')} onClick={() => { setLib('similar', null); bumpWalk(1); listEl?.focus({ preventScroll: true }); }}>×</button>
+              </div>
+              <Show when={sim().files} fallback={<div class="fnote">{t('d.br.loading')}</div>}>
+                {files => (
+                  <Show when={files().length} fallback={<div class="fnote">{t('d.br.similar.none', { n: sim().among })}</div>}>
+                    <div class="flist"><For each={files()}>{f => <FileRow f={f} k="similar" sub={false} />}</For></div>
+                    <div class="bnote">{t('d.br.similar.among', { n: sim().among })}</div>
+                  </Show>
+                )}
+              </Show>
+            </div>
+          )}
+        </Show>
+        <div ref={contentEl} style={{ display: lib.similar ? 'none' : undefined }}>
         <Show when={lib.error}><div class="bnote" style={{ color: 'var(--danger)' }}>{lib.error}</div></Show>
-        <Show when={nothing()}><div class="bnote">{t('d.br.nomatch', { q: lib.q.trim() })}</div></Show>
+        <Show when={nothing()}><div class="bnote">{searching() ? t('d.br.nomatch', { q: lib.q.trim() }) : t('d.br.f.none')}</div></Show>
         <Show when={searchTruncated()}><div class="bnote">{t('d.br.searchtrunc')}</div></Show>
-        <Show when={!searching() && favs().length}>
+        <Show when={!narrowed() && favs().length}>
           <div class="bfav">
             <button type="button" class="bhead tog" style={{ width: '100%', background: 'transparent', border: 0, 'text-align': 'left', cursor: 'pointer' }} aria-expanded={favOpen() ? 'true' : 'false'} onClick={toggleFavSec}>
               <Chev open={favOpen()} />
@@ -781,7 +890,7 @@ function LibraryTab() {
             </Show>
           </div>
         </Show>
-        <Show when={!searching() && recentSamples().length}>
+        <Show when={!narrowed() && recentSamples().length}>
           <div class="brecent">
             <button type="button" class="bhead tog" style={{ width: '100%', background: 'transparent', border: 0, 'text-align': 'left', cursor: 'pointer' }} aria-expanded={recentOpen() ? 'true' : 'false'} onClick={toggleRecent}>
               <Chev open={recentOpen()} />
@@ -797,7 +906,7 @@ function LibraryTab() {
           <div class="bhead tog" role="button" aria-expanded={secOpen('std') ? 'true' : 'false'} title={t('d.br.sec.tip')} onClick={() => toggleSec('std')}>
             <Chev open={secOpen('std')} />
             <span class="ell" style={{ 'text-transform': 'uppercase' }}>{t('d.br.stdlib')}</span>
-            <Show when={lib.files[STD]}>{f => <span class="hmeta">{searching() ? `${matchCount(STD)} / ${f().length}` : f().length}</span>}</Show>
+            <Show when={lib.files[STD]}>{f => <span class="hmeta">{narrowed() ? `${matchCount(STD)} / ${f().length}` : f().length}</span>}</Show>
           </div>
           <Show when={secOpen('std')}>
             <div class="flist"><FileList k={STD} /></div>
@@ -805,7 +914,7 @@ function LibraryTab() {
         </Show>
         {/* installed kits sit in the list like the library's own groups: no section header */}
         <For each={mine()}>{kitRow}</For>
-        <Show when={!searching() || folders().length}>
+        <Show when={!narrowed() || folders().length}>
           <div class="bhead top tog" role="button" aria-expanded={secOpen('folders') ? 'true' : 'false'} title={t('d.br.sec.tip')} onClick={() => toggleSec('folders')}>
             <Chev open={secOpen('folders')} />
             <span class="ell">{t('d.br.folders')}</span>
@@ -815,7 +924,7 @@ function LibraryTab() {
           <For each={folders()} fallback={<div class="bnote">{t('d.br.addown')}</div>}>
             {f => (
               <>
-                <div class="folder" role="button" aria-expanded={isOpen('f:' + f) ? 'true' : 'false'} onClick={() => !searching() && toggleOpen('f:' + f)} title={f}>
+                <div class="folder" role="button" aria-expanded={isOpen('f:' + f) ? 'true' : 'false'} onClick={() => !narrowed() && toggleOpen('f:' + f)} title={f}>
                   <Chev open={isOpen('f:' + f)} />
                   <span class="ell" style={{ flex: 1 }}>{baseName(f) || f}</span>
                   <button class="xbtn" title={t('d.br.rmfolder')} onClick={e => { e.stopPropagation(); void removeFolder(f); }}>×</button>
@@ -828,7 +937,7 @@ function LibraryTab() {
         </Show>
         <div class="bnote">{t('d.br.libnote')}</div>
         {/* kits not downloaded yet: used once in a while, so they wait behind one row at the end of the list */}
-        <Show when={!searching() && avail().length}>
+        <Show when={!narrowed() && avail().length}>
           <button class="bmore" aria-expanded={moreOpen() ? 'true' : 'false'} aria-label={t('d.br.more')} title={t('d.br.more')} onClick={() => setMoreOpen(v => !v)}>
             <span class={['plus', { open: moreOpen() }]}>+</span>
           </button>

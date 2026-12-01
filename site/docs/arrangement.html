@@ -190,9 +190,17 @@
           <h3>Song key</h3>
           <ol>
             <li>Click <strong>No key</strong> next to the BPM.</li>
-            <li>Choose the root and the scale, for example <strong>C</strong> and <strong>Minor</strong>.<span class="result">The Piano roll shades the notes of C minor. Notes you already wrote keep their pitch.</span></li>
+            <li>Click a key on the circle of fifths: major keys are on the outer ring, each one's relative minor (the same notes) just inside it, for example <strong>Cm</strong>.<span class="result">The Piano roll shades the notes of C minor, and the keyboard beside the circle shows them. Notes you already wrote keep their pitch.</span></li>
+            <li>For a pentatonic or chromatic scale, click it in the list beside the circle. Neighbours on the circle are the closely related keys; the key that shares your notes in the other mode is tinted.</li>
           </ol>
           <p>To remove the guide, open the picker again and choose <strong>No key</strong>.</p>
+          <h3 id="key-update">Let Synkopa notice the key</h3>
+          <p>As you write, Synkopa listens to the song a moment after each edit: the notes of melodic channels (synths, instruments, plugins and pitched library samples) in the patterns on the Playlist, or in all patterns while the Playlist is still empty, and the audio clips on audible tracks. Drums are left out. When the song clearly sounds in a key other than the one set, or when no key is set yet, a blue update arrow appears on the key badge.</p>
+          <ol>
+            <li>Click the key badge with the arrow.<span class="result">The picker opens with <strong>Sounds like A minor</strong> at the top and what it was heard in, for example <strong>From 34 notes and 2 audio clips</strong>.</span></li>
+            <li>Click <strong>Use A minor</strong> to make it the song key (<kbd>Ctrl</kbd> + <kbd>Z</kbd> undoes it), or <strong>Keep</strong> to stay with yours.<span class="result">The arrow goes. After <strong>Keep</strong> the same suggestion does not come back for this project; a different key the song moves to later does.</span></li>
+          </ol>
+          <p>Synkopa never changes the key on its own. A key of the same notes (C major for a song set to A minor) is only suggested when the music clearly leans there, and a few notes or a drum beat are not enough to suggest anything. From the command line, <code>synkopa key</code> without a note prints the same analysis.</p>
         </section>
 
         <section>

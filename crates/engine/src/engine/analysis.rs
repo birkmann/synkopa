@@ -351,6 +351,41 @@ impl Engine {
         Ok(crate::music::MusicAnalysis { tempo: best_tempo.map(|(_, t)| t), key })
     }
 
+    /// The song's key as it sounds now (the pitched notes of the patterns on the Playlist and
+    /// the audio clips) and whether to suggest it over the key that is set
+    /// ([`crate::project_key`]). Audio analysis is cached per source, so after the first call
+    /// this is cheap; the first call with long audio takes a moment (call off the UI thread).
+    pub fn project_key(&self) -> crate::project_key::ProjectKey {
+        let p = self.project();
+        let notes = crate::project_key::note_chroma(&p);
+        let any_solo = p.tracks.iter().any(|t| t.solo);
+        let mut chroma = [0f32; 12];
+        let (mut frames, mut clips, mut tuning, mut tw) = (0usize, 0usize, 0f32, 0f32);
+        for cl in p.clips.iter().filter(|c| c.kind == ClipKind::Audio && !c.muted) {
+            let Some(tr) = p.tracks.get(cl.track as usize) else { continue };
+            if !p.track_audible_with(tr, any_solo) {
+                continue;
+            }
+            let Some(m) = self.source_music(cl.source, cl.norm, cl.rev) else { continue };
+            let (a, b) = cl.source_span(p.bpm);
+            let (cs, n) = m.chroma_sum(a, b);
+            if n == 0 {
+                continue;
+            }
+            clips += 1;
+            frames += n;
+            // a transposed clip sounds its notes that many semitones away (the cents part shows as tuning)
+            let semis = cl.pitch.round() as i32;
+            tuning += (m.tuning_cents + (cl.pitch - semis as f32) * 100.0) * n as f32;
+            tw += n as f32;
+            for k in 0..12 {
+                chroma[(k as i32 + semis).rem_euclid(12) as usize] += cs[k];
+            }
+        }
+        let tuning = if tw > 0.0 { tuning / tw } else { 0.0 };
+        crate::project_key::decide(&p, notes, (chroma, frames, clips), tuning)
+    }
+
     /// The mixer insert the clip is heard on (its own, else its track's); `None` when the
     /// clip does not exist. What Auto Vocal's chain replaces the effects of.
     pub fn clip_insert(&self, clip_id: Id) -> Option<Id> {

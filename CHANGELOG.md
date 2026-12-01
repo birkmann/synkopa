@@ -21,6 +21,19 @@ shown in the app after an update and is published as the release notes (see
   source code on GitHub.
   **Copy version info** puts the version, release date and system on the clipboard for a bug
   report.
+- **The key badge notices when the song changes key.** A moment after each edit, Synkopa
+  listens to the melodic notes on the Playlist and the audio clips. When the song clearly
+  sounds in another key than the one set (or none is set), a blue arrow appears on the key
+  badge; the picker says **Sounds like A minor** with **Use** and **Keep**. Nothing changes
+  until you choose, and a kept key is not suggested again. `synkopa key` prints the same analysis.
+- **Loops that fit the song.** The Library now knows which samples are loops and which are
+  one-shots, and a loop's tempo and key — read from the file name (`Drums_124_Am.wav`) or found
+  by listening in the background, with results cached until a file changes. Under the search, **Loops** and
+  **One-shots** show only those, and **Fits** keeps the loops within 5 % of the song tempo (half
+  and double time too) in the song's key or its relative (including keyless loops). A loop of known tempo dropped into a single-tempo song now
+  plays at the song tempo: stretched with its pitch kept, exactly its bars long, and following
+  later tempo changes. Right-click an analysed sample → **Find similar** lists up to 30 that sound most
+  like it.
 - **Piano roll on double-click (option).** Turn on **Settings → Editing → Piano roll on
   double-click** and double-clicking a pattern clip in the Playlist opens the **Piano roll**
   on its channel — when the pattern plays through a single channel, as with a melody or a

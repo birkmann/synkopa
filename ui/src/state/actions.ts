@@ -1,4 +1,5 @@
 // Commands shared by the toolbar, keyboard, menus and views.
+import { newProjectIdentity } from './keySuggest';
 import { batch, createSignal } from '../lib/reactive';
 import { shownFloating } from './winOrder';
 import { be } from '../api/backend';
@@ -430,6 +431,7 @@ function rememberProjView(path: string) {
 }
 function afterProjectLoad() {
   clearPeaks();
+  newProjectIdentity();
   // an armed learn belonged to the previous project. Its bindings got their pickup anchors
   // when the state landed (the engine's `replacedAt` moved, so `install` armed every one —
   // they are inert on the audio thread until then)

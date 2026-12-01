@@ -4,6 +4,9 @@
 import { filterEnvStep, gateStep } from './mockGateFilter';
 import { askUrl, DISCORD_URL, DOCS_URL, MAX_ASK_URL, REPO_URL, type AskService } from '../lib/askLink';
 import { newClip } from '../lib/clipOps';
+import { foldTempo } from '../lib/loopFit';
+import { projectKeyFromNotes } from '../lib/projectKey';
+import { mockSampleInfo, mockSimilar, nameTags } from './mockSamples';
 import { delayMs, loopGain } from '../lib/delay';
 import { loopPos, type BeatRange } from '../lib/patLoop';
 import type { Backend, EventMap, OsDropEvent } from './backend';
@@ -44,12 +47,12 @@ import type {
   AudioToMidiArgs, AudioToMidiResult,
   PreviewWave,
   AudioConfig, AudioStatus, LatencyReport, AnyBuiltinKind, AutoVocalPlan, AutoVocalResult, AutoVocalStyle, Catalog, MasterListenResult, Clip, ExportAudioOptions, ExportResult, ExportStemsOptions, ExportStemsResult, F0ModelStatus, Fx, Id, KeysStatus, LibraryFiles, LibraryList, Melody, MelodyChannel, MidiDevice, MidiStatus, MusicAnalysis, ChordAnalysis, ChordDetail, ChordModelStatus, ChordQuality, ChordSegment, ChordsToPatternResult, Op, OpenResult, PitchAnalysis, PitchTarget, Project, RefTune, MidiBecomes, MidiExportResult, MidiImportArgs, MidiImportResult, MidiInfo, Channel, Note, Pattern, SaveResult, RecentProject, Source, StateDto, Track, TransportDto, PluginInfo, PluginParam, PluginRef, PluginScan, PluginCrashSuspect, RelinkCandidate,
-  ExtractStemsResult, StemId, StemModelStatus, StemsProgress,
+  ExtractStemsResult, StemId, StemModelStatus, StemsProgress, SampleAnalyzed, SampleInfo, ProjectKey,
 } from './types';
 import { exportRange, exportSeconds, patternProject, patternSilent, safeFileStem, stemInserts, uniqueFileStems } from '../lib/export';
 import { MockUpdates } from './mockUpdates';
 import { MOCK_LV2 } from './mockPlugins';
-import { UNSAFE_PLUGIN, VOL_UNITY } from './types';
+import { STRETCH_MAX, STRETCH_MIN, TOTAL_BEATS, UNSAFE_PLUGIN, VOL_UNITY } from './types';
 import { fromNormalized, lv2Param } from '../lib/pluginParam';
 import { KEYS_DEFAULT_INSTRUMENT, KEYS_DYNAMICS, SAMPLE_ROOT, samplerDefault } from './types';
 import { KEYS_CATALOG } from '../lib/keysCatalog';
@@ -191,6 +194,12 @@ export class MockBackend implements Backend {
       .map(i => ({ id: i.kit, name: i.name, description: i.description, bytes: i.bytes, count: 1, installed: false })),
   ];
   private folders = ['C:\\Users\\michal\\Music\\Samples'];
+  /** Library files listed so far, by path: their group (the mock's analysis hears a file's timbre as its group's). */
+  private libGroups = new Map<string, string>();
+  /** The mock's analysis cache, and the files it has yet to "analyse" (`libraryAnalyze`). */
+  private sampleCache = new Map<string, SampleInfo>();
+  private sampleQueue: string[] = [];
+  private sampleTimer: ReturnType<typeof setTimeout> | null = null;
   /** Live plugin instances' parameters (VST3: normalized only; LV2: by port, with their real values). */
   private plugParams = new Map<Id, PluginParam[]>();
   private lv2Real = new Map<Id, Map<number, number>>();
@@ -951,10 +960,11 @@ export class MockBackend implements Backend {
 
   // ---------- catalog / audio files ----------
   async fxCatalog() { await delay(); return structuredClone(this.cat); }
-  async importAudio(a: { paths: string[]; track?: number; beat?: number; step?: boolean }) {
+  async importAudio(a: { paths: string[]; track?: number; beat?: number; step?: boolean; fit?: boolean }) {
     await delay(30);
     const prev = structuredClone(this.p);
     const sourceIds: Id[] = [], clipIds: Id[] = [];
+    const fitted: { clipId: Id; from: number; to: number }[] = [];
     a.paths.forEach((path, k) => {
       // a file of the sample library is one source however often it is used (engine.rs `import_audio`)
       const lib = path.startsWith(LIB_SCHEME), had = lib ? this.p.sources.find(s => s.path === path) : undefined;
@@ -963,7 +973,7 @@ export class MockBackend implements Backend {
       const h = hash(path), id = had?.id ?? this.p.nextId++;
       const vocal = isVocalName(name);
       const mins = /(\d+)\s*min/i.exec(name); // e.g. "Long take 4min.wav" (dev/perf checks)
-      const dur = had?.dur ?? fac?.dur ?? (mins ? +mins[1] * 60 : vocal ? VOCAL_DUR : /loop/i.test(name) ? 4 * 4 * this.spb() : 0.6 + (h % 700) / 100);
+      const dur = had?.dur ?? fac?.dur ?? (mins ? +mins[1] * 60 : vocal ? VOCAL_DUR : /loop/i.test(name) ? 4 * 4 * (nameTags(name).bpm ? 60 / nameTags(name).bpm![0] : this.spb()) : 0.6 + (h % 700) / 100);
       if (!had) {
         const src: MockSource = fac
           ? { id, name, color: fac.color, path, dur, sr: 44100, ch: fac.ch, peakDb: -1, seed: h }
@@ -973,6 +983,16 @@ export class MockBackend implements Backend {
       sourceIds.push(id);
       if (a.track != null && a.beat != null) {
         const tr = clamp(a.track + k, 0, this.p.tracks.length - 1), cid = this.p.nextId++;
+        // engine `import_audio_fit`: a loop of known tempo, in a song of one tempo, stretched to it
+        const info = a.fit ? mockSampleInfo(path, this.libGroups.get(path) ?? '') : null;
+        const song = this.p.bpm, at = info?.kind === 'loop' && info.tempo && !this.p.tempoPoints?.length ? foldTempo(info.tempo.bpm, song) : null;
+        if (info?.tempo && at != null && at / song >= STRETCH_MIN && at / song <= STRETCH_MAX) {
+          const clip = newClip(cid, tr, a.beat, Math.min(dur * at / 60, TOTAL_BEATS - a.beat), 'audio', id);
+          clip.stretch = at / song; clip.followTempo = true;
+          this.p.clips.push(clip); clipIds.push(cid);
+          fitted.push({ clipId: cid, from: info.tempo.bpm, to: song });
+          return;
+        }
         const len = Math.min(dur / this.spb(), 512 - a.beat);
         this.p.clips.push(newClip(cid, tr, a.beat, len, 'audio', id)); clipIds.push(cid);
       }
@@ -987,7 +1007,7 @@ export class MockBackend implements Backend {
     this.changed();
     // the edit that follows (the sampler channel) is the step, and it takes the source with it
     if (fold) this.importBase = { rev: this.revision, p: this.importBase && this.importBase.rev + 1 === this.revision ? this.importBase.p : prev };
-    return { sourceIds, clipIds, errors };
+    return { sourceIds, clipIds, errors, fitted };
   }
   async pickAudioFiles(): Promise<string[] | null> {
     return new Promise(res => {
@@ -1125,6 +1145,8 @@ export class MockBackend implements Backend {
     this.noteBackend = 'game';
     return this.noteModelStatus();
   }
+  /** engine `project_key`: the mock hears no audio, so the notes alone decide. */
+  async projectKey(): Promise<ProjectKey> { await delay(10); return projectKeyFromNotes(this.p); }
   async musicAnalyze(a?: { clipId?: Id; excludeFx?: Id }): Promise<MusicAnalysis> {
     await delay(80);
     if (a?.clipId != null) {
@@ -2198,6 +2220,39 @@ export class MockBackend implements Backend {
     };
   }
   async libraryFiles(q: { kit?: string; folder?: string }): Promise<LibraryFiles> {
+    const r = await this.libraryFilesNow(q);
+    for (const f of r.files) this.libGroups.set(f.path, f.group);
+    return r;
+  }
+  /** Like the engine's index: cached answers now, the rest in batches as they are "analysed". */
+  async libraryAnalyze(paths: string[]): Promise<SampleAnalyzed[]> {
+    await delay(5);
+    const now: SampleAnalyzed[] = [];
+    for (const p of paths) {
+      const c = this.sampleCache.get(p);
+      if (c) now.push({ path: p, info: c });
+      else if (!this.sampleQueue.includes(p)) this.sampleQueue.push(p);
+    }
+    const tick = () => {
+      const items = this.sampleQueue.splice(0, 24).map(p => {
+        const info = mockSampleInfo(p, this.libGroups.get(p) ?? '');
+        this.sampleCache.set(p, info);
+        return { path: p, info };
+      });
+      this.emit('library-analysis', { items, pending: this.sampleQueue.length });
+      this.sampleTimer = this.sampleQueue.length ? setTimeout(tick, 40) : null;
+    };
+    if (this.sampleQueue.length && !this.sampleTimer) this.sampleTimer = setTimeout(tick, 40);
+    return now;
+  }
+  async librarySimilar(path: string, among: string[], n = 30) {
+    await delay(5);
+    const names = [...new Set([path, ...among])].filter(p => this.sampleCache.has(p));
+    if (!names.includes(path)) return [];
+    const pool = names.map(p => this.sampleCache.get(p)!);
+    return mockSimilar(names.indexOf(path), pool, n).map(([i, dist]) => ({ path: names[i], dist }));
+  }
+  private async libraryFilesNow(q: { kit?: string; folder?: string }): Promise<LibraryFiles> {
     await delay(10);
     // the standard library is listed by its portable paths (the app lists where it is installed; importing either gives `lib:` sources)
     if (q.kit === FACTORY_KIT) return { truncated: false, files: FACTORY_LISTED_FILES.map(f => ({ name: f.name, path: libPath(f.file), group: f.group, root: f.root, ...(f.pitched ? { pitched: true } : {}) })) };

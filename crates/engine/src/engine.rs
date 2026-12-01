@@ -34,7 +34,7 @@ mod takes;
 pub use analysis::PitchView;
 pub use graph::playback_latency;
 use graph::{build_graph, build_timeline, c_watch, comp_audio, live_audition, mix_state, monitor_of, playback_latency_with, sample_audio};
-pub use import::{ImportFileError, Imported};
+pub use import::{Fitted, ImportFileError, Imported};
 pub(crate) use project_files::project_document;
 use project_files::{audio_dir, fresh_path, load_library_sources, sanitize};
 pub use project_files::{backup_path, scratch_dir};
