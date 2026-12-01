@@ -6,24 +6,32 @@
   <meta name="description" content="Install Synkopa on Windows, macOS or Linux, play the demo, choose your audio device, and fix crackles or recording delay.">
   <title>Install and set up Synkopa · Synkopa Docs</title>
   <link rel="icon" href="images/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="guide.css">
   <script defer src="guide.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html"><img src="images/icon.png" width="24" height="24" alt="">Synkopa <span>Docs</span></a>
+    <button type="button" class="search" data-search hidden aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+      Search <kbd data-search-key>Ctrl K</kbd>
+    </button>
+    <nav class="toplinks" aria-label="Synkopa">
+      <a href="https://miskibin.github.io/synkopa/">Website<svg class="i sm" aria-hidden="true"><use href="images/ui-icons.svg#external"/></svg></a>
+      <a href="https://github.com/miskibin/synkopa"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#github"/></svg>GitHub</a>
+      <a class="get" href="https://github.com/miskibin/synkopa/releases/latest"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#download"/></svg>Download</a>
+    </nav>
+  </header>
   <div class="shell">
     <aside class="sidebar">
-      <header class="toolbar">
-        <a class="brand" href="index.html"><img src="images/icon.png" width="24" height="24" alt="">Synkopa <span>Docs</span></a>
-        <button type="button" class="search" data-search hidden aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
-          Search <kbd data-search-key>Ctrl K</kbd>
-        </button>
-      </header>
       <details class="menu" open>
         <summary>Guides</summary>
         <nav aria-label="Guides">
-          <p>Start here</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#start"/></svg>Start here</p>
           <ul>
             <li><a href="index.html">Overview</a></li>
             <li><a href="setup.html" aria-current="page">Install &amp; set up</a></li>
@@ -31,7 +39,7 @@
             <li><a href="first-song.html">First song</a></li>
             <li><a href="projects.html">Save &amp; recover projects</a></li>
           </ul>
-          <p>Build a song</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#build"/></svg>Build a song</p>
           <ul>
             <li><a href="patterns.html">Write patterns</a></li>
             <li><a href="midi.html">Set up &amp; record MIDI</a></li>
@@ -40,7 +48,7 @@
             <li><a href="audio-editing.html">Edit audio clips</a></li>
             <li><a href="audio-analysis.html">Find chords &amp; stems</a></li>
           </ul>
-          <p>Record &amp; finish</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#record"/></svg>Record &amp; finish</p>
           <ul>
             <li><a href="record.html">Record &amp; comp</a></li>
             <li><a href="vocal-production.html">Produce vocals</a></li>
@@ -49,7 +57,7 @@
             <li><a href="mastering.html">Master &amp; measure</a></li>
             <li><a href="export.html">Export &amp; share</a></li>
           </ul>
-          <p>Reference</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#reference"/></svg>Reference</p>
           <ul>
             <li><a href="plugins.html">Plugin guide</a></li>
             <li><a href="dynamics.html">EQ &amp; dynamics</a></li>
@@ -62,6 +70,7 @@
     </aside>
     <main id="main" tabindex="-1">
       <header class="intro">
+        <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Docs</a><span aria-hidden="true">›</span><span>Start here</span></nav>
         <h1>Install and set up Synkopa</h1>
         <p class="lede">Install Synkopa, start it for the first time and make sure you hear sound. This takes about five minutes. Come back here later if playback crackles or your recordings land out of time.</p>
       </header>

@@ -6,24 +6,32 @@
   <meta name="description" content="Find practical Synkopa guides for setup, writing, recording, editing, mixing, and export.">
   <title>Overview · Synkopa Docs</title>
   <link rel="icon" href="images/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="guide.css">
   <script defer src="guide.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html"><img src="images/icon.png" width="24" height="24" alt="">Synkopa <span>Docs</span></a>
+    <button type="button" class="search" data-search hidden aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+      Search <kbd data-search-key>Ctrl K</kbd>
+    </button>
+    <nav class="toplinks" aria-label="Synkopa">
+      <a href="https://miskibin.github.io/synkopa/">Website<svg class="i sm" aria-hidden="true"><use href="images/ui-icons.svg#external"/></svg></a>
+      <a href="https://github.com/miskibin/synkopa"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#github"/></svg>GitHub</a>
+      <a class="get" href="https://github.com/miskibin/synkopa/releases/latest"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#download"/></svg>Download</a>
+    </nav>
+  </header>
   <div class="shell">
     <aside class="sidebar">
-      <header class="toolbar">
-        <a class="brand" href="index.html"><img src="images/icon.png" width="24" height="24" alt="">Synkopa <span>Docs</span></a>
-        <button type="button" class="search" data-search hidden aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
-          Search <kbd data-search-key>Ctrl K</kbd>
-        </button>
-      </header>
       <details class="menu" open>
         <summary>Guides</summary>
         <nav aria-label="Guides">
-          <p>Start here</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#start"/></svg>Start here</p>
           <ul>
             <li><a href="index.html" aria-current="page">Overview</a></li>
             <li><a href="setup.html">Install &amp; set up</a></li>
@@ -31,7 +39,7 @@
             <li><a href="first-song.html">First song</a></li>
             <li><a href="projects.html">Save &amp; recover projects</a></li>
           </ul>
-          <p>Build a song</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#build"/></svg>Build a song</p>
           <ul>
             <li><a href="patterns.html">Write patterns</a></li>
             <li><a href="midi.html">Set up &amp; record MIDI</a></li>
@@ -40,7 +48,7 @@
             <li><a href="audio-editing.html">Edit audio clips</a></li>
             <li><a href="audio-analysis.html">Find chords &amp; stems</a></li>
           </ul>
-          <p>Record &amp; finish</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#record"/></svg>Record &amp; finish</p>
           <ul>
             <li><a href="record.html">Record &amp; comp</a></li>
             <li><a href="vocal-production.html">Produce vocals</a></li>
@@ -49,7 +57,7 @@
             <li><a href="mastering.html">Master &amp; measure</a></li>
             <li><a href="export.html">Export &amp; share</a></li>
           </ul>
-          <p>Reference</p>
+          <p><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#reference"/></svg>Reference</p>
           <ul>
             <li><a href="plugins.html">Plugin guide</a></li>
             <li><a href="dynamics.html">EQ &amp; dynamics</a></li>
@@ -75,7 +83,7 @@
       <h2 class="index-title">I want to…</h2>
       <div class="workflow-index">
         <section>
-          <h2>Set up</h2>
+          <h2><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#setup"/></svg></span>Set up</h2>
           <ul>
             <li><a href="setup.html#audio">Choose audio devices</a></li>
             <li><a href="midi.html">Connect a MIDI keyboard</a></li>
@@ -83,7 +91,7 @@
           </ul>
         </section>
         <section>
-          <h2>Write and edit</h2>
+          <h2><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#edit"/></svg></span>Write and edit</h2>
           <ul>
             <li><a href="patterns.html">Write drums and notes</a></li>
             <li><a href="arrangement.html">Turn patterns into a song</a></li>
@@ -92,7 +100,7 @@
           </ul>
         </section>
         <section>
-          <h2>Record and finish</h2>
+          <h2><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#record"/></svg></span>Record and finish</h2>
           <ul>
             <li><a href="record.html#comp">Record and comp takes</a></li>
             <li><a href="vocal-production.html">Tune and process vocals</a></li>
@@ -102,7 +110,10 @@
           </ul>
         </section>
       </div>
-      <p class="workbench-links"><a href="plugins.html">Choose a plugin</a> · <a href="cli.html">Work from the command line</a></p>
+      <div class="link-cards">
+        <a href="plugins.html"><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#plug"/></svg></span><b>Choose a plugin</b><span>Find the right effect by describing what you hear.</span></a>
+        <a href="cli.html"><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#terminal"/></svg></span><b>Work from the command line</b><span>Script projects and connect a coding agent.</span></a>
+      </div>
       <figure class="overview">
         <a class="shot" href="images/overview.webp"><img src="images/overview.webp" width="1600" height="900" alt="Synkopa with the Browser on the left, the Playlist in the center, and the Mixer docked below."></a>
       </figure>
