@@ -151,6 +151,33 @@ fn run(rt: &mut Rt, frames: usize) -> f32 {
 }
 
 #[test]
+fn preset_browser_auditions_the_loaded_preset_without_editing_the_project() {
+    let (p, id) = song("Pad Warm", &[], 4.0);
+    let e = Engine::new(p, Arc::new(NoPlugins));
+    let mut rt = e.create_rt(SR as f32, BLOCK);
+    let revision = e.revision();
+
+    e.preview_synth_preset(id, "808 Deep"); // a stale UI request
+    assert_eq!(run(&mut rt, SR as usize / 5), 0.0);
+
+    e.preview_synth_preset(id, "Pad Warm");
+    assert!(run(&mut rt, SR as usize / 2) > 0.01);
+    assert!(run(&mut rt, SR as usize / 2) > 0.01, "the pad needs time to open up");
+    assert_eq!(e.shared().preview_pos(), -1.0, "no sample-player waveform for a synth preview");
+    assert_eq!(e.revision(), revision);
+
+    let pid = e.project().patterns[0].id;
+    e.pattern_play(Some(pid), 0.0, None).unwrap();
+    run(&mut rt, SR as usize / 100); // allow the short fade when playback starts
+    e.preview_synth_preset(id, "Pad Warm");
+    assert_eq!(run(&mut rt, SR as usize / 2), 0.0);
+
+    e.play(0.0);
+    e.preview_synth_preset(id, "Pad Warm");
+    assert_eq!(run(&mut rt, SR as usize / 2), 0.0);
+}
+
+#[test]
 fn the_midi_keyboard_plays_a_synth_channel_and_parameter_edits_reach_it() {
     let (p, id) = song("Pad Warm", &[], 4.0);
     let e = Engine::new(p, Arc::new(NoPlugins));

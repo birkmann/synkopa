@@ -1,6 +1,43 @@
 //! One-shot previews and auditions: clips, files, sources, notes and patterns.
 
 use super::*;
+use crate::poly::{self, params::ix, Patch, SynthInst};
+
+const PRESET_PREVIEW_SR: u32 = 48_000;
+const PRESET_PREVIEW_BPM: f64 = 120.0;
+
+/// (Start and length in milliseconds, MIDI key, velocity). The same phrase makes
+/// presets in each family easy to compare, including before a project has notes.
+fn preset_phrase(category: &str, mono: bool) -> &'static [(u32, u32, u8, f32)] {
+    match (category, mono) {
+        ("808", _) => &[(0, 410, 43, 0.83), (500, 300, 46, 0.73)],
+        ("Bas", _) => &[(0, 210, 43, 0.83), (250, 140, 43, 0.68), (500, 340, 50, 0.77)],
+        ("Pad" | "Pads" | "Dęte/Smyczki", false) => &[(0, 1100, 60, 0.74), (0, 1100, 63, 0.69), (0, 1100, 67, 0.71)],
+        ("Pad" | "Pads" | "Dęte/Smyczki" | "FX", _) => &[(0, 1100, 60, 0.8)],
+        ("Arp" | "Pluck" | "Plucks" | "Dzwonki" | "Bells", _) => {
+            &[(0, 100, 60, 0.78), (125, 100, 67, 0.65), (250, 100, 72, 0.74), (375, 200, 75, 0.7)]
+        }
+        ("Klawisze" | "Keys" | "Lo-fi", false) => &[(0, 620, 60, 0.73), (0, 620, 63, 0.69), (0, 620, 67, 0.74)],
+        _ => &[(0, 180, 60, 0.77), (250, 170, 63, 0.68), (500, 290, 67, 0.8)],
+    }
+}
+
+fn render_preset_preview(chan: Id, category: &str, patch: Patch, keys: Option<&crate::keys::KeysBank>) -> Audio {
+    let sr = PRESET_PREVIEW_SR;
+    let notes = preset_phrase(category, patch[ix::V_MODE] != 0.0);
+    let frames = |ms| ms * (sr / 1000);
+    let mut synth = SynthInst::new(chan, patch, sr as f32);
+    let mut end_ms = 0;
+    for &(start, len, key, vel) in notes {
+        synth.note(frames(start), frames(len), key, vel, crate::synth::Dest::Insert(0));
+        end_ms = end_ms.max(start + len);
+    }
+    let n = frames(end_ms + 350) as usize;
+    let (mut l, mut r) = (vec![0.0; n], vec![0.0; n]);
+    synth.render_layered(&mut l, &mut r, PRESET_PREVIEW_BPM, keys);
+    let pcm = l.into_iter().zip(r).flat_map(|(l, r)| [l, r]).collect();
+    Audio::from_stereo(pcm, sr, 2)
+}
 
 /// Most [min,max] pairs a preview's waveform carries: enough for a status line, small on the wire.
 pub const PREVIEW_WAVE_PAIRS: usize = 1024;
@@ -74,6 +111,7 @@ impl Engine {
             fade_out: clip.fade_out as f64,
             rate: 1.0,
             audio,
+            preset: false,
         };
         send(&mut c, Cmd::Preview(Some(Box::new(pv))));
         Ok(())
@@ -107,6 +145,7 @@ impl Engine {
             fade_out: clip.fade_out as f64,
             rate: 2f64.powf(semis / 12.0),
             audio,
+            preset: false,
         };
         send(&mut c, Cmd::Preview(Some(Box::new(pv))));
         Ok(())
@@ -123,7 +162,17 @@ impl Engine {
         let end = audio.frames as f64;
         send(
             &mut c,
-            Cmd::Preview(Some(Box::new(Preview { audio, pos: 0.0, start: 0.0, end, gain: 0.8, fade_in: 0.0, fade_out: 0.0, rate: 1.0 }))),
+            Cmd::Preview(Some(Box::new(Preview {
+                audio,
+                pos: 0.0,
+                start: 0.0,
+                end,
+                gain: 0.8,
+                fade_in: 0.0,
+                fade_out: 0.0,
+                rate: 1.0,
+                preset: false,
+            }))),
         );
         Ok(wave)
     }
@@ -142,9 +191,63 @@ impl Engine {
         let wave = preview_wave(&audio);
         send(
             &mut c,
-            Cmd::Preview(Some(Box::new(Preview { audio, pos: 0.0, start: 0.0, end, gain: 0.8, fade_in: 0.0, fade_out: 0.0, rate: 1.0 }))),
+            Cmd::Preview(Some(Box::new(Preview {
+                audio,
+                pos: 0.0,
+                start: 0.0,
+                end,
+                gain: 0.8,
+                fade_in: 0.0,
+                fade_out: 0.0,
+                rate: 1.0,
+                preset: false,
+            }))),
         );
         Ok(wave)
+    }
+
+    /// Auditions the selected factory preset in isolation while the transport is stopped.
+    /// Rendering does not hold the project lock or touch the live synth, mixer, or history.
+    pub fn preview_synth_preset(&self, chan: Id, name: &str) {
+        let (category, patch, keys, revision, request) = {
+            let mut c = self.core.lock();
+            if c.wires.is_none() || c.transport.playing || c.pat_loop.is_some() {
+                return;
+            }
+            let Some(ch) = c.project.channel(chan) else { return };
+            let (category, patch, keys) = match &ch.src {
+                ChannelSrc::Synth { synth } if synth.preset.as_deref() == Some(name) => {
+                    let Some(p) = poly::presets::by_name(name) else { return };
+                    (p.category, p.patch, None)
+                }
+                ChannelSrc::Hybrid { hybrid } if hybrid.synth.preset.as_deref() == Some(name) => {
+                    let Some(p) = poly::hybrid::by_name(name) else { return };
+                    (p.category, p.patch, c.keys.get(p.instrument).cloned())
+                }
+                _ => return,
+            };
+            c.preview_generation += 1;
+            (category, patch, keys, c.revision, c.preview_generation)
+        };
+        let audio = render_preset_preview(chan, category, patch, keys.as_deref());
+        let peak = audio.peaks.iter().fold(0.0f32, |p, x| p.max(x.abs()));
+        let mut c = self.core.lock();
+        if c.revision != revision || c.preview_generation != request || c.transport.playing || c.pat_loop.is_some() {
+            return;
+        }
+        let end = audio.frames as f64;
+        let preview = Preview {
+            audio: Arc::new(audio),
+            pos: 0.0,
+            start: 0.0,
+            end,
+            gain: 0.65 / peak.max(1.0),
+            fade_in: 0.003,
+            fade_out: 0.035,
+            rate: 1.0,
+            preset: true,
+        };
+        send(&mut c, Cmd::Preview(Some(Box::new(preview))));
     }
 
     /// Panic: cut everything still ringing after a stop (see [`Cmd::Silence`]). Not an edit.

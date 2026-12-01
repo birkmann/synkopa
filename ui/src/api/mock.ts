@@ -2020,6 +2020,8 @@ export class MockBackend implements Backend {
     this.preview = { t0: performance.now(), dur, off: 0 };
     return mockWave(dur, hash(path));
   }
+  // The mock has no synth audio or preset-preview position to report.
+  async previewSynthPreset(_ch: Id, _name: string) {}
   async previewStop() { this.preview = null; }
   async previewSource(id: Id) {
     const src = this.p.sources.find(s => s.id === id);

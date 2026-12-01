@@ -12,7 +12,8 @@ import { pFmt, pNorm, pVal } from '../lib/presets';
 import { catalogFor, clampSynth, filterDb, synthOf, synthParam, synthValue, withSynthParam, withSynthPreset } from '../lib/synth';
 import { autoDisplay, autoTweak, autoWheel, isAutomated, isOverridden, paramMenu, type Tweak } from '../state/automation';
 import { commit, Gesture } from '../state/edit';
-import { audition, chanById, chanOp } from '../state/pattern';
+import { chanById, chanOp } from '../state/pattern';
+import { prefs } from '../state/prefs';
 import { S } from '../state/store';
 import { say } from '../state/ui';
 import { Knob, Segmented } from '../ui/Knob';
@@ -68,19 +69,29 @@ function Panel(props: { cat: SynthCatalog; c: Channel; side?: JSX.Element }) {
   const ctx: Ctx = { cat: props.cat, ch, v, set, def, auto, target, menu };
   const presetName = () => synthOf(ch())!.preset;
   const list = () => props.cat.presets;
-  const load = (name: string) => { commit([chanOp(withSynthPreset(props.cat, ch(), name))], t('b.sp.presetUndo')); say(t('b.sp.presetSay', { name: tName(name) })); };
+  const load = (name: string) => {
+    const done = commit([chanOp(withSynthPreset(props.cat, ch(), name))], t('b.sp.presetUndo'));
+    say(t('b.sp.presetSay', { name: tName(name) }));
+    return done;
+  };
   const step = (d: number) => {
     if (!list().length) return;
     const i = list().findIndex(p => p.name === presetName());
     load(list()[(i + d + list().length) % list().length].name);
   };
-  // the browser loads as you click or step, and plays a short note so each sound is heard
-  // (when the app's note audition is on; basses an octave and a half lower)
   const [browsing, setBrowsing] = createSignal(false);
+  let latestPreview = 0;
+  let previews = Promise.resolve();
+  onCleanup(() => { latestPreview++; });
   const browseLoad = (name: string) => {
-    load(name);
-    const c = props.cat.presets.find(p => p.name === name)?.category;
-    audition(ch().id, c === '808' || c === 'Bas' ? 48 : 60, 0.8);
+    const selection = ++latestPreview;
+    const id = ch().id;
+    const loaded = load(name);
+    // Let preset edits continue immediately. Rapid browsing skips superseded renders.
+    previews = previews.then(async () => {
+      if (selection !== latestPreview || !await loaded || selection !== latestPreview || !prefs().noteAudition) return;
+      await be().previewSynthPreset(id, name);
+    }).catch(e => console.warn(e));
   };
   return (
     <div class="syn">

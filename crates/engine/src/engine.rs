@@ -441,6 +441,8 @@ pub(crate) struct Core {
     /// Why a source's audio did not load when the project was opened (by source id).
     source_errors: HashMap<Id, String>,
     wires: Option<Wires>,
+    /// Invalidates an in-flight preset render when a newer preview or transport command arrives.
+    preview_generation: u64,
     take: Option<RecBuf>,
     /// The pattern the loop preview plays and the part of it that loops (PAT mode).
     pat_loop: Option<(Id, Option<(f64, f64)>)>,
@@ -623,6 +625,7 @@ impl Engine {
                 plugin_gen: 0,
                 source_errors: HashMap::new(),
                 wires: None,
+                preview_generation: 0,
                 take: None,
                 pat_loop: None,
                 pat_gen: 0,
@@ -2076,6 +2079,9 @@ fn armed_insert(c: &Core) -> Option<usize> {
 }
 
 fn send(c: &mut Core, cmd: Cmd) {
+    if matches!(&cmd, Cmd::Preview(_) | Cmd::Play { .. } | Cmd::PatPlay { .. } | Cmd::Stop | Cmd::Silence) {
+        c.preview_generation += 1;
+    }
     if let Some(w) = c.wires.as_mut() {
         if w.cmds.push(cmd).is_err() {
             log::warn!("audio command queue full; dropping a command");

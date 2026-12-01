@@ -745,6 +745,12 @@ async fn preview_file(app: St<'_>, path: String) -> R<wave_engine::PreviewWave> 
 }
 
 #[tauri::command]
+async fn preview_synth_preset(app: St<'_>, ch: u64, name: String) -> R<()> {
+    let e = app.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || e.preview_synth_preset(ch, &name)).await.map_err(es)
+}
+
+#[tauri::command]
 async fn preview_source(app: St<'_>, id: u64) -> R<wave_engine::PreviewWave> {
     app.engine.preview_source(id).map_err(es)
 }
@@ -1722,6 +1728,7 @@ pub fn run(project_arg: Option<&str>) {
             preview_clip,
             preview_clip_key,
             preview_file,
+            preview_synth_preset,
             preview_source,
             preview_stop,
             note_audition,

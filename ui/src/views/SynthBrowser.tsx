@@ -3,7 +3,7 @@
 // Favourites (per user, best effort), one row per preset with what it is (category, filter model,
 // voice mode). A click loads and keeps the browser open; ↑↓ load the next one (audition while
 // stepping, like a hardware synth's preset knob); Enter or a double click closes; Esc closes.
-// Each load plays a short preview note when the app's note audition is on.
+// With note preview enabled, each load auditions a phrase while the transport is stopped.
 import { createMemo, For, Show } from 'solid-js';
 import { createSignal, effect, onMount } from '../lib/reactive';
 import type { SynthCatalog, SynthPreset } from '../api/types';
@@ -108,7 +108,7 @@ export function SynthBrowser(props: {
               const model = () => presetModel(props.cat, p);
               return (
                 <div class={['synb-row', { on: p.name === props.current }]} data-name={p.name}
-                  onClick={() => pick(p)} onDblClick={() => { pick(p); props.close(); }} title={t('b.sp.rowTip')}>
+                  onClick={e => { if (e.detail <= 1) pick(p); }} onDblClick={props.close} title={t('b.sp.rowTip')}>
                   <span class="nm ell">{tName(p.name)}</span>
                   <span class="tags">
                     <Show when={rail() === 'all' || rail() === 'fav' || q()}><span class="tag cat">{tName(p.category)}</span></Show>

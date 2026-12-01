@@ -196,6 +196,8 @@ export interface Backend {
   melodyReference(clipId: Id, channel: Id, span?: [number, number] | null): Promise<{ melody: Melody; fit: number }>;
   /** Play a file alone (the Browser's preview); resolves with its length and waveform (the toolbar's status line). */
   previewFile(path: string): Promise<PreviewWave>;
+  /** Hear the loaded factory preset on a short phrase while the transport is stopped. */
+  previewSynthPreset(ch: Id, name: string): Promise<void>;
   previewStop(): Promise<void>;
   /** Play a project source alone (Browser ▸ Project ▸ Audio), from its loaded audio; resolves like `previewFile`. */
   previewSource(id: Id): Promise<PreviewWave>;
@@ -530,6 +532,7 @@ export function tauriBackend(): Backend {
     melodyChannels: clipId => invoke('melody_channels', { clipId }),
     melodyReference: (clipId, channel, span) => invoke('melody_reference', { clipId, channel, span: span ?? null }),
     previewFile: path => invoke('preview_file', { path }),
+    previewSynthPreset: (ch, name) => invoke('preview_synth_preset', { ch, name }),
     previewStop: () => invoke('preview_stop'),
     previewSource: id => invoke('preview_source', { id }),
     typingNote: a => invoke('typing_note', { ch: a.ch, key: a.key, vel: a.vel ?? null, on: a.on }),

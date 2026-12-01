@@ -1027,6 +1027,43 @@ pub struct Preview {
     pub start: f64,
     /// Read speed: 1 = the audio's own pitch; 2 = an octave up (the sample editor's keyboard).
     pub rate: f64,
+    /// Synth preset previews have no waveform UI and stop when the transport starts.
+    pub preset: bool,
+}
+
+impl Preview {
+    fn shorten_to_fade(&mut self) {
+        let sr = self.audio.sr as f64;
+        let remaining = (self.end - self.pos) / sr;
+        if self.fade_out > 0.0 {
+            self.gain *= (remaining / self.fade_out).min(1.0) as f32;
+        }
+        self.fade_out = remaining.min(0.005 * self.rate);
+        self.end = self.pos + self.fade_out * sr;
+    }
+
+    fn mix(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) {
+        let source_sr = self.audio.sr as f64;
+        let rate = self.rate * source_sr / sr as f64;
+        for (l, r) in l.iter_mut().zip(r) {
+            if self.pos >= self.end {
+                break;
+            }
+            let t = (self.pos - self.start) / source_sr;
+            let left = (self.end - self.pos) / source_sr;
+            let mut env = self.gain as f64;
+            if self.fade_in > 0.0 && t < self.fade_in {
+                env *= t / self.fade_in;
+            }
+            if self.fade_out > 0.0 && left < self.fade_out {
+                env *= left / self.fade_out;
+            }
+            let (a, b) = self.audio.sample(self.pos);
+            *l += a * env as f32;
+            *r += b * env as f32;
+            self.pos += rate;
+        }
+    }
 }
 
 // ------------------------------------------------------------------ messages
@@ -1215,6 +1252,7 @@ pub struct Rt {
     taps: Taps,
     record: rtrb::Producer<f32>,
     preview: Option<Box<Preview>>,
+    preview_tail: Option<Box<Preview>>,
     /// Pattern loop preview: pattern id, beats into it and the part of it that loops.
     pat_play: Option<Id>,
     pat_beat: f64,
@@ -1350,6 +1388,7 @@ impl Rt {
             taps,
             record,
             preview: None,
+            preview_tail: None,
             pat_play: None,
             pat_beat: 0.0,
             pat_range: None,
@@ -1704,6 +1743,7 @@ impl Rt {
                     }
                 }
                 Cmd::Play { from, count_in, rec, rec_loop } => {
+                    self.stop_preset_preview();
                     self.rec_drain = 0;
                     self.voices.clear();
                     self.synths.stop_all();
@@ -1742,7 +1782,10 @@ impl Rt {
                         self.shared.set_rec_start(self.beat);
                     }
                 }
-                Cmd::Stop => self.stop(false),
+                Cmd::Stop => {
+                    self.stop_preset_preview();
+                    self.stop(false);
+                }
                 Cmd::Silence => self.silence(),
                 Cmd::Flags { metro, monitor } => {
                     self.metro = metro;
@@ -1752,14 +1795,7 @@ impl Rt {
                     self.watch = ids;
                     self.watch_n = n as usize;
                 }
-                Cmd::Preview(p) => {
-                    if let Some(old) = std::mem::replace(&mut self.preview, p) {
-                        self.trash(Garbage::Preview(old));
-                    }
-                    if self.preview.is_none() {
-                        fset(&self.shared.preview_pos, -1.0);
-                    }
-                }
+                Cmd::Preview(p) => self.replace_preview(p),
                 Cmd::Audition { chan, key, vel, len, pattern } => {
                     let tl = &*self.timeline;
                     if let Some(i) = tl.chans.iter().position(|c| c.id == chan) {
@@ -1895,6 +1931,7 @@ impl Rt {
                     self.set_pat_play(id);
                     self.pat_range = range;
                     if id.is_some() {
+                        self.stop_preset_preview();
                         self.pat_beat = if from.is_finite() { from.max(0.0) } else { 0.0 };
                         self.shared.pat_beat.store(self.pat_beat.to_bits(), Relaxed);
                         self.jump();
@@ -2036,12 +2073,36 @@ impl Rt {
         // tails of instruments keep ringing; effect tails too (a second Stop: `silence`)
     }
 
+    fn stop_preset_preview(&mut self) {
+        if self.preview.as_ref().is_some_and(|p| p.preset) {
+            self.replace_preview(None);
+        }
+    }
+
+    fn replace_preview(&mut self, next: Option<Box<Preview>>) {
+        let next_is_preset = next.as_ref().is_some_and(|p| p.preset);
+        if let Some(mut old) = std::mem::replace(&mut self.preview, next) {
+            if (old.preset || next_is_preset) && old.pos > old.start {
+                old.shorten_to_fade();
+                if let Some(tail) = self.preview_tail.replace(old) {
+                    self.trash(Garbage::Preview(tail));
+                }
+            } else {
+                self.trash(Garbage::Preview(old));
+            }
+        }
+        if next_is_preset || self.preview.is_none() {
+            fset(&self.shared.preview_pos, -1.0);
+        }
+    }
+
     /// See [`Cmd::Silence`]. Allocation-free: buffers are zeroed in place, the preview goes to
     /// the garbage queue. Hosted plugins get note-offs (their own effect tails are theirs).
     fn silence(&mut self) {
         self.voices.clear();
         self.synths.silence();
         self.plugs.stop_all();
+        self.stop_preset_preview();
         if let Some(old) = self.preview.take() {
             fset(&self.shared.preview_pos, -1.0);
             self.trash(Garbage::Preview(old));
@@ -2553,27 +2614,18 @@ impl Rt {
         if n > 0 {
             self.last = (out_l[at + n - 1], out_r[at + n - 1]);
         }
-        if let Some(pv) = self.preview.as_mut() {
-            let rate = pv.rate * pv.audio.sr as f64 / sr as f64;
-            for i in 0..n {
-                if pv.pos >= pv.end {
-                    break;
-                }
-                let t = (pv.pos - pv.start) / pv.audio.sr as f64;
-                let tl = (pv.end - pv.pos) / pv.audio.sr as f64;
-                let mut env = pv.gain as f64;
-                if pv.fade_in > 0.0 && t < pv.fade_in {
-                    env *= t / pv.fade_in;
-                }
-                if pv.fade_out > 0.0 && tl < pv.fade_out {
-                    env *= tl / pv.fade_out;
-                }
-                let (a, b) = pv.audio.sample(pv.pos);
-                out_l[at + i] += a * env as f32;
-                out_r[at + i] += b * env as f32;
-                pv.pos += rate;
+        if let Some(tail) = self.preview_tail.as_mut() {
+            tail.mix(&mut out_l[at..at + n], &mut out_r[at..at + n], sr);
+            if tail.pos >= tail.end {
+                let done = self.preview_tail.take().unwrap();
+                self.trash(Garbage::Preview(done));
             }
-            fset(&self.shared.preview_pos, (pv.pos / pv.audio.sr as f64) as f32);
+        }
+        if let Some(pv) = self.preview.as_mut() {
+            pv.mix(&mut out_l[at..at + n], &mut out_r[at..at + n], sr);
+            if !pv.preset {
+                fset(&self.shared.preview_pos, (pv.pos / pv.audio.sr as f64) as f32);
+            }
             if pv.pos >= pv.end {
                 let done = self.preview.take().unwrap();
                 fset(&self.shared.preview_pos, -1.0);
