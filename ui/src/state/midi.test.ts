@@ -72,8 +72,29 @@ describe('MIDI files', () => {
     expect(store.S.project.bpm).toBe(before.bpm);
   });
 
-  it('one part goes into a channel, replacing or adding; only one part may', async () => {
-    const pat = store.S.project.patterns[0], ch = store.S.project.channels![0].id;
+  it('routeFree lands every new channel on its own insert, one undo step (engine `routeFree` parity)', async () => {
+    const insBefore = store.plain(store.S.project).inserts;
+    const r = await mock.midiImport({ path: FILE, parts: [0, 1, 2], beat: 8, routeFree: true });
+    await sync();
+    const chans = r.channelIds.map(id => store.S.project.channels!.find(c => c.id === id)!);
+    // each channel its own new insert after the last (the demo routes a track into every insert),
+    // named and coloured after it
+    const maxBefore = Math.max(...insBefore.map(b => b.id));
+    const inserts = chans.map(c => store.S.project.inserts.find(m => m.id === c.insert)!);
+    expect(new Set(inserts.map(m => m.id)).size).toBe(chans.length);
+    expect(inserts.every(m => m.id > maxBefore)).toBe(true);
+    chans.forEach((c, k) => {
+      expect(inserts[k].name).toBe(c.name);
+      expect(inserts[k].color).toBe(c.color);
+    });
+    // one Ctrl+Z takes the channels and their inserts back
+    await A.undo();
+    await sync();
+    expect(store.S.project.channels!.some(c => r.channelIds.includes(c.id))).toBe(false);
+    expect(store.S.project.inserts).toEqual(insBefore);
+  });
+
+  it('one part goes into a channel, replacing or adding; only one part may', async () => {    const pat = store.S.project.patterns[0], ch = store.S.project.channels![0].id;
     const others = pat.notes.filter(n => n.ch !== ch).length;
     await mock.midiImport({ path: FILE, parts: [0], into: { pattern: pat.id, ch, replace: true } });
     await sync();

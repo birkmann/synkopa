@@ -899,6 +899,8 @@ export interface MidiInfo {
 }
 export interface MidiImportArgs {
   path: string; parts: number[]; setTempo?: boolean; beat?: number; track?: number;
+  /** FL's auto routing (Settings → Editing): every new channel also lands on a mixer insert of its own. */
+  routeFree?: boolean;
   /** One part's notes into a channel of a pattern instead of a new pattern. */
   into?: { pattern: Id; ch: Id; replace: boolean };
 }

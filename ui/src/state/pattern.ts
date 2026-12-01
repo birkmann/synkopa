@@ -28,7 +28,7 @@ import { docked, say, setU, tucked, U } from './ui';
 import { warnIfNoAudio } from './audioWatch';
 import { markPlayCmd } from './telemetry';
 import { leaveMixView } from './mixView';
-import { planRoute, rangeSelect, toggleSelect } from '../lib/mixer';
+import { planRoute, rangeSelect, routeNewChannels, toggleSelect } from '../lib/mixer';
 
 /** Channel Rack geometry shared with the view (sizes the window to its content). */
 export const RACK_LEFT = 212, RACK_HEAD = 34, RACK_ROW = 32;
@@ -506,11 +506,23 @@ export function toggleChanSolo(c: Channel) {
   say(alone ? t('b.st.soloAllOn') : c.name + t('b.st.soloOn'));
 }
 
+/**
+ * The ops that add `made` (`index`: the rack place of each, default the end): with "route new
+ * channels to a free mixer insert" off, just the channels; on, each also lands on a mixer insert
+ * of its own (FL): the first free one, else a new one after the last, named and coloured after
+ * the channel. The inserts go first, so the whole thing stays one undo step with the channels.
+ */
+function addChannelOps(made: Channel[], index?: (k: number) => number | undefined): Op[] {
+  if (!prefs().routeFreeInsert || !made.length) return made.map((c, k) => chanOp(c, {}, index?.(k)));
+  const plan = routeNewChannels(rawOf(S.project), made, allocId);
+  return [...plan.inserts.map(m => ({ op: 'putInsert', insert: m }) as Op), ...made.map((c, k) => chanOp(c, { insert: plan.ids[k] }, index?.(k)))];
+}
+
 /** A new channel of the built-in synth playing factory preset `name` (or the blank patch). */
 export function addSynth(name: string | null) {
   const cat = S.catalog?.synth; if (!cat) { say(t('b.st.synthNA')); return; }
   const c = newSynthChannel(cat, allocId(), name, freshColor());
-  commit([chanOp(c)], t('b.st.addSynth'));
+  commit(addChannelOps([c]), t('b.st.addSynth'));
   selectChannel(c.id);
   say(t('b.st.synthSay', { name: name ? tName(name) : t('b.st.emptySound') }));
 }
@@ -518,7 +530,7 @@ export function addSynth(name: string | null) {
 export function addHybrid(name: string | null) {
   const cat = S.catalog; if (!cat?.hybrid) { say(t('b.st.synthNA')); return; }
   const c = newHybridChannel(hybridView(cat.synth, cat.hybrid), allocId(), name, freshColor());
-  commit([chanOp(c)], t('b.st.addHybrid'));
+  commit(addChannelOps([c]), t('b.st.addHybrid'));
   selectChannel(c.id);
   say(t('b.st.hybridSay', { name: name ? tName(name) : keysInstrument(HYBRID_DEFAULT_INSTRUMENT)?.name ?? 'Grand Piano' }));
 }
@@ -664,14 +676,14 @@ export async function loadIntoOpenSampler(item: SamplerLoad): Promise<boolean> {
 /** A new channel playing a scanned VST3 instrument (the engine loads it; a failure shows on the channel). */
 export function addPlugin(p: PluginInfo) {
   const c = { ...pluginChannel(allocId(), p), color: freshColor() };
-  commit([chanOp(c)], t('b.st.addPlugin'));
+  commit(addChannelOps([c]), t('b.st.addPlugin'));
   selectChannel(c.id);
   say(t('b.st.pluginSay', { name: p.name }));
 }
 /** A new Synkopa Instruments channel: the sampled grand piano. */
 export function addKeys() {
   const c = { ...keysChannel(allocId()), color: freshColor() };
-  commit([chanOp(c)], t('b.st.addKeys'));
+  commit(addChannelOps([c]), t('b.st.addKeys'));
   selectChannel(c.id);
   say(t('b.st.keysSay'));
 }
@@ -706,7 +718,7 @@ export function setKeysArticulation(id: Id, key: number | undefined) {
 /** A new Music Box channel: the modeled tine instrument. */
 export function addMusicBox() {
   const c = { ...musicBoxChannel(allocId()), color: freshColor() };
-  commit([chanOp(c)], t('b.st.addMusicBox'));
+  commit(addChannelOps([c]), t('b.st.addMusicBox'));
   selectChannel(c.id);
   say(t('b.st.musicBoxSay'));
 }
@@ -716,7 +728,7 @@ export function addSampler(sourceId: Id, root?: number, index?: number) {
   const s = S.project.sources.find(x => x.id === sourceId); if (!s) return;
   const clipRoot = S.project.clips.find(x => x.kind === 'audio' && x.ref === sourceId && x.root != null)?.root;
   const c = { ...samplerChannel(allocId(), s, root ?? clipRoot), color: freshColor() };
-  commit([chanOp(c, {}, index)], t('b.st.addSampler'));
+  commit(addChannelOps([c], () => index), t('b.st.addSampler'));
   selectChannel(c.id);
   say(t('b.st.samplerSay', { name: s.name }));
 }
@@ -742,7 +754,7 @@ export async function addSamplerFiles(files?: SampleFile[] | null, index?: () =>
       return [{ ...samplerChannel(allocId(), s, list[k]?.root ?? clipRoot), color }];
     });
     if (!made.length) return 0;
-    commit(made.map((c, k) => chanOp(c, {}, at != null ? at + k : undefined)), t('b.st.addSampler'));
+    commit(addChannelOps(made, k => (at != null ? at + k : undefined)), t('b.st.addSampler'));
     selectChannel(made[made.length - 1].id);
     say(t('b.st.samplersSay', { n: made.length }));
     return made.length;

@@ -7,12 +7,12 @@
 //! writes the song (pattern clips as the Playlist plays them) or one pattern as a format 1
 //! file with the tempo, one track per channel.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use wave_engine::midi_file::{self, Instrument, MidiFile, OutTrack, SmfNote, DRUM_CHANNEL};
-use wave_engine::{factory, Channel, ChannelSrc, Clip, ClipKind, Id, Note, Op, Pattern, Project};
+use wave_engine::{factory, Channel, ChannelSrc, Clip, ClipKind, Id, Insert, Note, Op, Pattern, Project, VOL_UNITY};
 
 use crate::actions::{arg, as_index, need_str, opt_f64, Host, R};
 
@@ -105,6 +105,122 @@ fn chosen<'a>(f: &'a MidiFile, a: &Value) -> R<Vec<&'a midi_file::Part>> {
     Ok(list)
 }
 
+/// The mixer inserts FL's routing may claim, in mixer order (never the Master): nothing plays
+/// into them (no channel, playlist track, audio clip, send routed to it, or effect listening to
+/// it as its sidechain key), no automation moves them, and they are still as a new insert is: no
+/// effects, no sends, the default name, the fader at unity and centred, not muted, soloed or
+/// narrowed, into the Master. A muted, renamed or prepared insert is the user's, not free.
+/// `ui/src/lib/mixer.ts` `freeInserts` is the UI's twin; keep the two in step.
+fn free_inserts(p: &Project) -> Vec<Id> {
+    let mut used = HashSet::new();
+    for c in &p.channels {
+        if let Some(i) = c.insert {
+            used.insert(i);
+        }
+    }
+    for t in &p.tracks {
+        used.insert(t.insert);
+    }
+    for c in &p.clips {
+        if let Some(i) = c.insert {
+            used.insert(i);
+        }
+    }
+    for m in &p.inserts {
+        for s in &m.sends {
+            used.insert(s.to);
+        }
+        // a sidechain key is a routing dependency too (routing.rs walks it like a send): an
+        // insert a detector listens to is not free, or the new channel feeds the detector
+        for f in &m.fx {
+            if let Some(k) = f.key {
+                used.insert(k);
+            }
+        }
+    }
+    for a in &p.automations {
+        match a.target {
+            wave_engine::AutoTarget::InsertVol { id } | wave_engine::AutoTarget::InsertPan { id } => {
+                used.insert(id);
+            }
+            _ => {}
+        }
+    }
+    p.inserts
+        .iter()
+        .filter(|m| {
+            m.id != 0
+                && !used.contains(&m.id)
+                && m.fx.is_empty()
+                && m.sends.is_empty()
+                && (m.name.trim().is_empty() || is_default_insert_name(&m.name))
+                && (m.vol - VOL_UNITY).abs() < 1e-4
+                && m.pan == 0.0
+                && !m.muted
+                && !m.solo
+                && (m.width - 1.0).abs() < 1e-4
+                && m.master
+        })
+        .map(|m| m.id)
+        .collect()
+}
+
+/// `"Insert 7"`, the name the app gives an insert (`ui/src/lib/mixer.ts` `isDefaultInsertName`).
+fn is_default_insert_name(name: &str) -> bool {
+    let mut it = name.trim().splitn(2, char::is_whitespace);
+    it.next().is_some_and(|w| w.eq_ignore_ascii_case("insert")) && it.next().is_some_and(|w| w.parse::<u64>().is_ok())
+}
+
+/// FL's auto routing, engine side: every channel a `midi_import` with `routeFree` creates lands on
+/// a mixer insert of its own — the first free one (`free_inserts`), renamed and coloured after the
+/// channel, else a new one after the last. The picks claim themselves, so two channels of one
+/// import never share an insert. Each `putInsert` op goes into `ops` before the channel's own op,
+/// so the import stays one undo step. The UI's twin is `ui/src/lib/mixer.ts` `routeNewChannels`.
+struct InsertRouter {
+    pool: Vec<Id>,
+    taken: HashSet<Id>,
+}
+
+impl InsertRouter {
+    fn new(p: &Project) -> Self {
+        Self { pool: free_inserts(p), taken: HashSet::new() }
+    }
+
+    /// Routes `ch`: claims its insert (a free one renamed, or a new one), pushes the `putInsert`
+    /// op into `ops` and sets `ch.insert`. `id` hands out the batch's new ids.
+    fn route(&mut self, ops: &mut Vec<Op>, p: &Project, id: &mut impl FnMut() -> Id, ch: &mut Channel) {
+        let free = self.pool.iter().find(|x| !self.taken.contains(x)).copied();
+        let (insert, insert_id) = match free {
+            Some(i) => {
+                let mut m = p.inserts.iter().find(|m| m.id == i).unwrap().clone();
+                m.name = ch.name.clone();
+                m.color = ch.color.clone();
+                (m, i)
+            }
+            None => {
+                let new = Insert {
+                    id: id(),
+                    name: ch.name.clone(),
+                    color: ch.color.clone(),
+                    vol: VOL_UNITY,
+                    pan: 0.0,
+                    width: 1.0,
+                    muted: false,
+                    solo: false,
+                    fx: Vec::new(),
+                    sends: Vec::new(),
+                    master: true,
+                };
+                let id = new.id;
+                (new, id)
+            }
+        };
+        self.taken.insert(insert_id);
+        ops.push(Op::PutInsert { insert });
+        ch.insert = Some(insert_id);
+    }
+}
+
 /// `midi_import {path, parts?, setTempo?, beat?, track?}` → a new pattern on the Playlist;
 /// `midi_import {path, parts: [i], into: {pattern, ch, replace?}}` → that part's notes in a channel.
 pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
@@ -116,6 +232,7 @@ pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
         return import_into(app, &parts, into, if_revision);
     }
     let set_tempo = arg(a, "setTempo").and_then(Value::as_bool).unwrap_or(false);
+    let route_free = arg(a, "routeFree").and_then(Value::as_bool).unwrap_or(false);
     let beat = opt_f64(a, "beat").unwrap_or(0.0).max(0.0);
     let keys = app.keys_installed();
     let stem = Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "MIDI".into());
@@ -166,6 +283,9 @@ pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
             let pattern_id = id();
             let mut notes: Vec<Note> = vec![];
             let mut channels: Vec<Id> = vec![];
+            // "route new channels to a free mixer insert" (Settings → Editing): the routing runs
+            // here, in the import's own undo step
+            let mut router = route_free.then(|| InsertRouter::new(p));
             // drums: one sampler per drum key, shared by every drum part
             let mut drum_ch: HashMap<u8, Id> = HashMap::new();
             for k in &drum_keys {
@@ -174,7 +294,10 @@ pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
                 let source = *src.get(file).ok_or(format!("the library sample {file} did not load"))?;
                 let cid = id();
                 // rooted at the drum key: the notes play the sample unpitched and export as that key
-                let ch = Channel { root: *k, ..Channel::sampler(cid, name, factory::color(ff), source) };
+                let mut ch = Channel { root: *k, ..Channel::sampler(cid, name, factory::color(ff), source) };
+                if let Some(r) = router.as_mut() {
+                    r.route(&mut ops, p, &mut id, &mut ch);
+                }
                 ops.push(Op::PutChannel { channel: ch, index: None });
                 drum_ch.insert(*k, cid);
                 channels.push(cid);
@@ -187,7 +310,7 @@ pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
                     continue;
                 }
                 let cid = id();
-                let ch = match midi_file::instrument_for(part.program, keys) {
+                let mut ch = match midi_file::instrument_for(part.program, keys) {
                     Instrument::Keys => Channel::new(cid, &part.name, "#e0a44a", ChannelSrc::Keys { keys: Default::default() }),
                     Instrument::Synth { preset } => {
                         let synth = wave_engine::poly::preset_state(preset).ok_or(format!("no synth preset {preset}"))?;
@@ -195,6 +318,9 @@ pub fn import(app: &dyn Host, a: &Value, if_revision: Option<u64>) -> R<Value> {
                         Channel { root: if bass { 36 } else { 60 }, ..Channel::new(cid, &part.name, "#9b7cf8", ChannelSrc::Synth { synth }) }
                     }
                 };
+                if let Some(r) = router.as_mut() {
+                    r.route(&mut ops, p, &mut id, &mut ch);
+                }
                 ops.push(Op::PutChannel { channel: ch, index: None });
                 channels.push(cid);
                 for n in &part.notes {

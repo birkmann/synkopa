@@ -19,7 +19,7 @@ let A: typeof import('./actions');
 let store: typeof import('./store');
 let ui: typeof import('./ui');
 let edit: typeof import('./edit');
-let prefsM: typeof import('./prefs');
+let prefs: typeof import('./prefs');
 const sync = () => syncEngine(mock, store, edit);
 
 beforeEach(async () => {
@@ -31,7 +31,7 @@ beforeEach(async () => {
   A = await import('./actions');
   store = await import('./store');
   ui = await import('./ui');
-  prefsM = await import('./prefs');
+  prefs = await import('./prefs');
   await sync();
   ui.setU({ rackWin: null, rollWin: null, mixView: false });
 });
@@ -84,14 +84,14 @@ describe('double-click on a pattern clip (the Piano roll setting)', () => {
     return last().id;
   };
   it('default off: even a one-channel pattern opens the Channel Rack', async () => {
-    expect(prefsM.prefs().dblPatternRoll).toBe(false);
+    expect(prefs.prefs().dblPatternRoll).toBe(false);
     const id = await patWithNotes([P.channels()[0].id]);
     P.openPattern(id);
     expect(ui.U.rackWin).not.toBeNull();
     expect(ui.U.rollWin).toBeNull();
   });
   it('on: a one-channel pattern opens the Piano roll on that channel', async () => {
-    prefsM.setPref('dblPatternRoll', true);
+    prefs.setPref('dblPatternRoll', true);
     const ch = P.channels()[0].id;
     const id = await patWithNotes([ch]);
     P.openPattern(id, true);
@@ -101,14 +101,14 @@ describe('double-click on a pattern clip (the Piano roll setting)', () => {
     expect(ui.U.selCh).toBe(ch);
   });
   it('on: a plain openPattern (a Browser click, the pattern panel) still opens the Channel Rack', async () => {
-    prefsM.setPref('dblPatternRoll', true);
+    prefs.setPref('dblPatternRoll', true);
     const id = await patWithNotes([P.channels()[0].id]);
     P.openPattern(id); // no `dbl`: the Browser click / pattern-panel Open path
     expect(ui.U.rackWin).not.toBeNull();
     expect(ui.U.rollWin).toBeNull();
   });
   it('on: a pattern on several channels still opens the Channel Rack', async () => {
-    prefsM.setPref('dblPatternRoll', true);
+    prefs.setPref('dblPatternRoll', true);
     const [a, b] = P.channels();
     const id = await patWithNotes([a.id, b.id]);
     P.openPattern(id);
@@ -116,7 +116,7 @@ describe('double-click on a pattern clip (the Piano roll setting)', () => {
     expect(ui.U.rollWin).toBeNull();
   });
   it('on: an empty pattern still opens the Channel Rack', async () => {
-    prefsM.setPref('dblPatternRoll', true);
+    prefs.setPref('dblPatternRoll', true);
     const id = await blankPat();
     P.openPattern(id);
     expect(ui.U.rackWin).not.toBeNull();
@@ -504,5 +504,56 @@ describe('channel lights (FL): click = on / off, solo = only this one plays', ()
     const after = (await mock.getState()).project.channels!;
     expect(after.some(c => c.solo)).toBe(false);
     expect(after.map(c => !c.mute)).toEqual(all.map((_, i) => i === 0 || i === 1));
+  });
+});
+
+describe('the "route new channels to a free mixer insert" setting', () => {
+  const insOf = (id: number) => store.S.project.inserts.find(m => m.id === id)!;
+  /** A spare pristine insert (the demo routes a track into every one it ships with). */
+  const spare = (name = 'Insert 9') => {
+    edit.commit([{ op: 'putInsert', insert: { id: 950, name, color: '#8b93a1', vol: 0.7937, pan: 0, width: 1, muted: false, solo: false, fx: [] } }], 'test');
+    return 950;
+  };
+  it('off (the default): a sampler stays unrouted, as before', async () => {
+    expect(prefs.prefs().routeFreeInsert).toBe(false);
+    P.addSampler(store.S.project.sources[0].id);
+    await sync();
+    expect(P.channels()[P.channels().length - 1].insert ?? null).toBeNull();
+    expect(store.S.project.inserts.length).toBe(9);
+  });
+  it('on: a sampler takes a free insert, renamed and coloured after it', async () => {
+    prefs.setPref('routeFreeInsert', true);
+    const free = spare();
+    P.addSampler(store.S.project.sources[0].id);
+    await sync();
+    const c = P.channels()[P.channels().length - 1];
+    expect(c.insert).toBe(free);
+    expect(insOf(free).name).toBe(c.name);
+    expect(insOf(free).color).toBe(c.color);
+  });
+  it('on: a Keys channel skips the user\'s renamed insert and makes a new one', async () => {
+    prefs.setPref('routeFreeInsert', true);
+    spare('Vox bus');
+    P.addKeys();
+    await sync();
+    const c = P.channels()[P.channels().length - 1];
+    expect(c.insert).toBeGreaterThan(950);
+    expect(insOf(c.insert!).name).toBe(c.name);
+  });
+  it('on: several dropped files land on their own inserts and one undo takes it all back', async () => {
+    prefs.setPref('routeFreeInsert', true);
+    const files = store.S.project.sources.slice(0, 3).map(s => ({ path: s.path }));
+    const nChan = store.S.project.channels!.length, nIns = store.S.project.inserts.length;
+    const made = await P.addSamplerFiles(files);
+    await sync();
+    expect(made).toBe(3);
+    const chans = store.S.project.channels!.slice(-3);
+    const ids = chans.map(c => c.insert!);
+    expect(new Set(ids).size).toBe(3);
+    chans.forEach((c, k) => expect(insOf(ids[k]).name).toBe(c.name));
+    await A.undo();
+    await sync();
+    expect(store.S.project.channels!.length).toBe(nChan);
+    expect(store.S.project.inserts.length).toBe(nIns);
   });
 });

@@ -495,3 +495,97 @@ fn a_pattern_exports_at_the_base_tempo_in_the_meter_where_it_plays() {
     assert_eq!(f.sig_points.len(), 2, "both changes: {:?}", f.sig_points);
     std::fs::remove_dir_all(&d).ok();
 }
+
+#[test]
+fn route_free_lands_every_new_channel_on_its_own_insert() {
+    let d = tmp("routefree");
+    let (path, _) = song_file(&d);
+    let doc = Files.create("empty").unwrap();
+    let r = call(&*doc, "midi_import", json!({ "path": path, "parts": [0, 1, 2], "routeFree": true }));
+    let ctx = call(&*doc, "context", json!({ "full": true }));
+    let p = &ctx["project"];
+    let chan = |id: u64| p["channels"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap().clone();
+    let ins = |id: u64| p["inserts"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
+    let ids: Vec<u64> = r["channelIds"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect();
+    // creation order: the drums (kick, snare, hat), then Bass and Piano; every channel is routed
+    let routed: Vec<(String, u64, u64)> =
+        ids.iter().map(|id| (chan(*id)["name"].as_str().unwrap().into(), *id, chan(*id)["insert"].as_u64().unwrap())).collect();
+    let names: Vec<&str> = routed.iter().map(|x| x.0.as_str()).collect();
+    assert_eq!(names, ["Bass Drum", "Snare", "Closed Hi-hat", "Bass", "Piano"]);
+    // inserts 5-8 of the empty project are free (the starter kit plays into 1-4): the drums take
+    // 5-7, Bass takes 8, each renamed and coloured after its channel
+    let take: Vec<u64> = routed.iter().map(|x| x.2).collect();
+    assert_eq!(&take[..4], &[5, 6, 7, 8]);
+    for (name, ch, id) in routed.iter().take(4) {
+        assert_eq!(ins(*id)["name"], name.as_str());
+        assert_eq!(ins(*id)["color"], chan(*ch)["color"], "{name} wears its channel's colour");
+    }
+    // Piano finds no free insert: a new one after the last, pristine but for the name
+    let last_before = 8u64;
+    assert!(take[4] > last_before, "a new insert past the old last");
+    let piano_ins = ins(take[4]);
+    assert_eq!(piano_ins["name"], "Piano");
+    assert_eq!(piano_ins["vol"], serde_json::to_value(wave_engine::VOL_UNITY).unwrap());
+    assert_eq!(piano_ins["fx"].as_array().unwrap().len(), 0);
+    assert_eq!(piano_ins["pan"], 0.0);
+    // the new insert sits at the end of the mixer
+    let order = p["inserts"].as_array().unwrap().last().unwrap()["id"].clone();
+    assert_eq!(order, take[4]);
+    // (the whole import is one undo step — ops of a single `apply_with_library_labeled`; the UI
+    // test `midi.test.ts` takes it back with one Ctrl+Z against the mock)
+    // without the arg nothing routes (the default behaviour)
+    let r = call(&*doc, "midi_import", json!({ "path": path, "parts": [0] }));
+    let ctx = call(&*doc, "context", json!({ "full": true }));
+    let p = &ctx["project"];
+    let ids: Vec<u64> = r["channelIds"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect();
+    assert!(ids.iter().all(|id| p["channels"].as_array().unwrap().iter().find(|c| c["id"] == *id).unwrap()["insert"].is_null()));
+    std::fs::remove_dir_all(&d).ok();
+}
+
+#[test]
+fn route_free_leaves_an_insert_a_sidechain_listens_to() {
+    let d = tmp("routefree-scx");
+    // four drums: with `routeFree` they take the free inserts 5-8, so nothing free is left
+    let drums = vec![OutTrack {
+        name: "Drums".into(),
+        channel: DRUM_CHANNEL,
+        program: None,
+        notes: vec![n(36, 0.0, 0.25, 100), n(38, 1.0, 0.25, 100), n(42, 2.0, 0.25, 100), n(46, 3.0, 0.25, 100)],
+    }];
+    let drum_path = d.join("kit.mid");
+    std::fs::write(&drum_path, midi_file::write(&[], "Kit", &drums, &[]).unwrap()).unwrap();
+    let doc = Files.create("empty").unwrap();
+    let r = call(&*doc, "midi_import", json!({ "path": drum_path, "parts": [0], "routeFree": true }));
+    let ctx = call(&*doc, "context", json!({ "full": true }));
+    let ins_of = |id: u64, ctx: &Value| {
+        ctx["project"]["channels"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap()["insert"].as_u64().unwrap()
+    };
+    let ids: Vec<u64> = r["channelIds"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect();
+    let taken: Vec<u64> = ids.iter().map(|id| ins_of(*id, &ctx)).collect();
+    assert_eq!(taken, [5, 6, 7, 8], "the drums take the four free inserts");
+
+    // a pristine insert 9, and a compressor on the Kick insert (1) listening to it as its
+    // sidechain: 9 is a routing dependency now, not a free insert
+    call(
+        &*doc,
+        "apply",
+        json!({ "ops": [
+        { "op": "putInsert", "insert": { "id": 9, "name": "", "color": "#8b93a1", "vol": 0.7937, "pan": 0.0, "width": 1.0, "muted": false, "solo": false, "fx": [], "sends": [], "master": true } },
+        { "op": "putFx", "insertId": 1, "fx": { "id": 600, "type": "comp", "bypass": false, "params": {}, "key": 9 } },
+    ] }),
+    );
+    // one melodic part: the only unused insert is 9, but it feeds a sidechain — a new insert is
+    // made after the last instead of feeding the detector
+    let melodic = vec![OutTrack { name: "P".into(), channel: 0, program: Some(0), notes: vec![n(60, 0.0, 1.0, 100)] }];
+    let mel_path = d.join("mel.mid");
+    std::fs::write(&mel_path, midi_file::write(&[], "M", &melodic, &[]).unwrap()).unwrap();
+    let r = call(&*doc, "midi_import", json!({ "path": mel_path, "parts": [0], "routeFree": true }));
+    let ctx = call(&*doc, "context", json!({ "full": true }));
+    let routed = ins_of(r["channelIds"][0].as_u64().unwrap(), &ctx);
+    assert_ne!(routed, 9, "the sidechain insert stays reserved");
+    assert!(routed > 9, "a new insert past the last, not the sidechain's: got {routed}");
+    // and it is named after the channel (a genuinely new one), not the detector's victim
+    let name = ctx["project"]["inserts"].as_array().unwrap().iter().find(|m| m["id"] == routed).unwrap()["name"].clone();
+    assert_eq!(name, "P");
+    std::fs::remove_dir_all(&d).ok();
+}

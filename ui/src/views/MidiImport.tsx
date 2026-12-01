@@ -6,13 +6,14 @@
 import { For, Show } from 'solid-js';
 import { createSignal, watch } from '../lib/reactive';
 import { be } from '../api/backend';
-import { KEYS_DEFAULT_INSTRUMENT, type MidiInfo, type MidiPart } from '../api/types';
+import { KEYS_DEFAULT_INSTRUMENT, type MidiImportResult, type MidiInfo, type MidiPart } from '../api/types';
 import { keysInstrument } from '../lib/keysCatalog';
 import { t } from '../lib/i18n';
 import { barsText, notesText } from '../lib/pattern';
 import { tName } from '../lib/i18n';
 import { enqueue, resync } from '../state/edit';
 import { openRoll, setCurPattern } from '../state/pattern';
+import { prefs } from '../state/prefs';
 import { S } from '../state/store';
 import { say, setU, U } from '../state/ui';
 import { DialogBoundary } from '../ui/PanelBoundary';
@@ -26,6 +27,9 @@ export function MidiImport() {
   const [tempo, setTempo] = createSignal(false);
   const [replace, setReplace] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
+  // the backend has the import (its reply arrived): submitting again would import the file
+  // twice, so the Import button gives way to a state-refresh retry
+  const [done, setDone] = createSignal(false);
   let req = 0, importBtn: HTMLButtonElement | undefined;
 
 /** Whether the file sets musical time at all — a tempo (at tick 0 or later) or a meter map
@@ -40,9 +44,14 @@ const worthTempo = (f: MidiInfo) =>
 const meterList = (f: MidiInfo) => (f.sigPoints ?? []).map(s => `${s.num}/${s.den}`).join(' · ');
 const bpmText = (f: MidiInfo) => f.bpm?.toFixed(2).replace(/\.?0+$/, '') ?? '';
 const into = () => U.midiWin?.into ?? null;
-  const close = () => setU('midiWin', null);
+  // the import keeps running once it is on its way: dismissing mid-flight (Cancel, ×, Esc, the
+  // overlay) is blocked while busy, so no channel add can plan against the pre-import state and
+  // steal the insert the import is claiming (Route new channels to a free mixer insert)
+  const dismiss = () => setU('midiWin', null);
+  const close = () => { if (!busy()) dismiss(); };
   watch(() => U.midiWin?.path, path => {
     setInfo(null); setErr(null); setPicked(new Set<number>());
+    setDone(false); pending = null;
     if (!path) return;
     const id = ++req;
     be().midiInspect(path).then(f => {
@@ -72,33 +81,65 @@ const into = () => U.midiWin?.into ?? null;
 
   const run = async () => {
     const w = U.midiWin, f = info();
-    if (!w || !f || busy() || !picked().size) return;
+    if (!w || !f || busy() || done() || !picked().size) return;
     setBusy(true);
     try {
       await enqueue(() => Promise.resolve());
       const parts = [...picked()].sort((a, b) => a - b);
       const r = await be().midiImport(w.into
         ? { path: w.path, parts, into: { ...w.into, replace: replace() } }
-        : { path: w.path, parts, setTempo: tempo(), beat: w.beat, track: w.track });
-      const name = fileName();
-      close();
-      // the engine's state with the new pattern and channels, before switching to them
-      await resync();
-      if (w.into) { say(t('d.midi.saidInto', { n: r.notes ?? 0 })); return; }
-      setCurPattern(r.patternId, true);
-      // the backend's import warnings (a clamped tempo point, …) surface where the success
-      // line does — the dialog is already closed here
-      const warns = r.warnings ?? [];
-      const took = r.tempoSet
-        ? ' · ' + (f.bpm != null ? t('d.midi.saidTempo', { bpm: bpmText(f) }) : t('d.midi.saidMeter', { list: meterList(f) }))
-        : '';
-      say(
-        t('d.midi.said', { name, n: r.channelIds.length, bars: barsText((r.len ?? 4) / (r.bar ?? 4)) })
-        + took
-        + (warns.length ? ' · ' + warns[0] + (warns.length > 1 ? t('d.midi.warnMore', { n: warns.length - 1 }) : '') : ''),
-      );
-      openRoll(r.channelIds.find(id => S.project.channels?.find(c => c.id === id)?.kind !== 'sample') ?? r.channelIds[0]);
+        : { path: w.path, parts, setTempo: tempo(), beat: w.beat, track: w.track, routeFree: prefs().routeFreeInsert });
+      setDone(true);
+      pending = { r, w, f };
+      await finish(r, w, f);
     } catch (e) { setErr(String(e)); }
+    finally { setBusy(false); }
+  };
+
+  /** What an import needs before it counts as done: the state dialog waits for. */
+  let pending: { r: MidiImportResult; w: NonNullable<typeof U.midiWin>; f: MidiInfo } | null = null;
+
+  /**
+   * The import's fresh state must be on screen before the dialog goes: dismissing on stale
+   * state is what would let a channel add plan against the pre-import project (and with
+   * "route new channels to a free mixer insert", steal the insert the import claimed). The
+   * state event may already be here; a read that fails retries below. When the reads keep
+   * failing, the dialog stays open with a pending-state line and the Retry button — leaving is
+   * an informed choice, importing again is not possible.
+   */
+  const finish = async (r: MidiImportResult, w: NonNullable<typeof U.midiWin>, f: MidiInfo) => {
+    let fresh = S.revision >= r.revision;
+    for (let k = 0; !fresh && k < 5; k++) {
+      await resync();
+      fresh = S.revision >= r.revision;
+      if (!fresh && k < 4) await new Promise(res => setTimeout(res, 250));
+    }
+    if (!fresh) { setErr(t('d.midi.stale')); return; }
+    setErr(null);
+    dismiss();
+    const name = w.path.split(/[\\/]/).pop() ?? '';
+    if (w.into) { say(t('d.midi.saidInto', { n: r.notes ?? 0 })); return; }
+    setCurPattern(r.patternId, true);
+    // the backend's import warnings (a clamped tempo point, …) surface where the success
+    // line does — the dialog is already closed here
+    const warns = r.warnings ?? [];
+    const took = r.tempoSet
+      ? ' · ' + (f.bpm != null ? t('d.midi.saidTempo', { bpm: bpmText(f) }) : t('d.midi.saidMeter', { list: meterList(f) }))
+      : '';
+    say(
+      t('d.midi.said', { name, n: r.channelIds.length, bars: barsText((r.len ?? 4) / (r.bar ?? 4)) })
+      + took
+      + (warns.length ? ' · ' + warns[0] + (warns.length > 1 ? t('d.midi.warnMore', { n: warns.length - 1 }) : '') : ''),
+    );
+    openRoll(r.channelIds.find(id => S.project.channels?.find(c => c.id === id)?.kind !== 'sample') ?? r.channelIds[0]);
+  };
+
+  /** The pending-state line's button: another read of the landed import, never a re-import. */
+  const retry = async () => {
+    if (!pending || busy()) return;
+    setBusy(true);
+    try { await finish(pending.r, pending.w, pending.f); }
+    catch (e) { setErr(String(e)); }
     finally { setBusy(false); }
   };
 
@@ -110,7 +151,7 @@ const into = () => U.midiWin?.into ?? null;
           onKeyDown={e => { if (e.key === 'Enter' && !e.repeat && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); void run(); } }} data-midi-dialog>
           <div class="hd">
             <span title={U.midiWin?.path}>{into() ? t('d.midi.titleInto', { name: fileName() }) : t('d.midi.title', { name: fileName() })}</span>
-            <button onClick={close} aria-label={t('d.midi.cancel')}>×</button>
+            <button disabled={busy()} onClick={close} aria-label={t('d.midi.cancel')}>×</button>
           </div>
           <Show when={!info() && !err()}><div class="row" style={{ gap: '8px', padding: '18px 0', color: 'var(--fg3)' }}><span class="spin" />{t('d.midi.reading')}</div></Show>
           <Show when={info()}>
@@ -154,10 +195,16 @@ const into = () => U.midiWin?.into ?? null;
           </Show>
           <Show when={err()}><div class="note err" style={{ 'margin-top': '8px' }}>{err()}</div></Show>
           <div class="dlgfoot">
-            <button class="smallbtn" onClick={close}>{t('d.midi.cancel')}</button>
-            <button ref={importBtn} class="smallbtn primary" disabled={!info() || !picked().size || busy()} onClick={() => void run()}>
-              {busy() ? t('d.midi.importing') : t('d.midi.import', { n: picked().size })}
-            </button>
+            <button class="smallbtn" disabled={busy()} onClick={close}>{t('d.midi.cancel')}</button>
+            {/* once the import has gone through, Import gives way to the state-refresh retry:
+                another submit would import the file twice */}
+            <Show when={!done()} fallback={
+              <button ref={importBtn} class="smallbtn primary" onClick={() => void retry()}>{t('d.midi.retry')}</button>
+            }>
+              <button ref={importBtn} class="smallbtn primary" disabled={!info() || !picked().size || busy()} onClick={() => void run()}>
+                {busy() ? t('d.midi.importing') : t('d.midi.import', { n: picked().size })}
+              </button>
+            </Show>
           </div>
         </div>
       </div>

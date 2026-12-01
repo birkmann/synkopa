@@ -54,6 +54,7 @@ import { fromNormalized, lv2Param } from '../lib/pluginParam';
 import { KEYS_DEFAULT_INSTRUMENT, KEYS_DYNAMICS, SAMPLE_ROOT, samplerDefault } from './types';
 import { KEYS_CATALOG } from '../lib/keysCatalog';
 import { newSynthChannel } from '../lib/synth';
+import { routeNewChannels } from '../lib/mixer';
 import { candidate, rank, unambiguous } from '../lib/relink';
 
 const TC = ['#4f8ef7', '#5aa9e6', '#69c3d6', '#47b8a8', '#5fbf8a', '#7c8cf8', '#e0a44a', '#9a8cf0', '#d9678f', '#8b93a1'];
@@ -1688,6 +1689,9 @@ export class MockBackend implements Backend {
       if (f.sigPoints?.length) ops.push({ op: 'setSigPoints', points: f.sigPoints.map(s => ({ beat: s.beat + insBeat, num: s.num, den: s.den })) });
     }
     const patternId = next++, notes: Note[] = [], channelIds: Id[] = [], drumCh = new Map<number, Id>();
+    // the channels this import creates, so `routeFree` can route each to a mixer insert of its own
+    // (the result mirrors midi_actions.rs's `InsertRouter`, ui/src/lib/mixer.ts `routeNewChannels`)
+    const made: Channel[] = [];
     for (const k of keys) {
       const [file, name] = DRUM[k], path = libPath(file), fac = factoryFile(path)!;
       let src = this.p.sources.find(s => s.path === path);
@@ -1696,8 +1700,9 @@ export class MockBackend implements Backend {
         this.srcMeta.set(sm.id, sm); this.p.sources.push(strip(sm)); src = this.p.sources[this.p.sources.length - 1];
       }
       const id = next++;
-      ops.push({ op: 'putChannel', channel: { id, name, color: fac.color, kind: 'sample', source: src.id, sampler: samplerDefault(), vol: 0.7937, pan: 0, mute: false, solo: false, insert: null, root: k } });
-      drumCh.set(k, id); channelIds.push(id);
+      const dch: Channel = { id, name, color: fac.color, kind: 'sample', source: src.id, sampler: samplerDefault(), vol: 0.7937, pan: 0, mute: false, solo: false, insert: null, root: k };
+      ops.push({ op: 'putChannel', channel: dch });
+      drumCh.set(k, id); channelIds.push(id); made.push(dch);
     }
     for (const p of parts) {
       if (p.drums) { for (const n of p.raw) notes.push(note(drumCh.get(n[0])!, n, false)); continue; }
@@ -1708,8 +1713,15 @@ export class MockBackend implements Backend {
         ? { ...newSynthChannel(this.cat.synth!, id, b.preset), ...base, root: /Bas|808/.test(b.preset) ? 36 : 60 }
         : { ...base, color: '#e0a44a', kind: 'keys', keys: { instrument: KEYS_DEFAULT_INSTRUMENT, dynamics: KEYS_DYNAMICS.def }, root: 60 };
       ops.push({ op: 'putChannel', channel: ch });
-      channelIds.push(id);
+      channelIds.push(id); made.push(ch);
       for (const n of p.raw) notes.push(note(id, n, true));
+    }
+    if (a.routeFree && made.length) {
+      // every new channel a mixer insert of its own (FL): the inserts go first, so the whole
+      // import stays one undo step, like the engine's batch
+      const plan = routeNewChannels(this.p, made, () => next++);
+      ops.splice(ops.findIndex(o => o.op === 'putChannel'), 0, ...plan.inserts.map(m => ({ op: 'putInsert', insert: m } as Op)));
+      plan.ids.forEach((id, k) => { made[k].insert = id; });
     }
     const end = Math.max(...parts.flatMap(p => p.raw.map(n => n[1] + n[2])));
     // whole bars of the signature where the pattern lands — under the map as the batch

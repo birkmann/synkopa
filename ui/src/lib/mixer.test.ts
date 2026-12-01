@@ -1,6 +1,6 @@
 import { defaultHomes, defaultSizes } from './dock';
 import { describe, expect, it } from 'vitest';
-import { freeInsert, isDefaultInsertName, planRoute, rangeSelect, restoreArrange, routeToFreeInsert, stripLabel, takeArrange, toggleSelect, type Arrange } from './mixer';
+import { freeInsert, freeInserts, isDefaultInsertName, planRoute, rangeSelect, restoreArrange, routeNewChannels, routeToFreeInsert, stripLabel, takeArrange, toggleSelect, type Arrange } from './mixer';
 import { emptyProject } from './factory';
 import type { Project } from '../api/types';
 
@@ -135,6 +135,16 @@ describe('route to a free insert (FL)', () => {
     ins[5].muted = false;
     expect(freeInsert(p)?.id).toBe(ins[5].id);
   });
+  it('skips an insert an effect listens to as its sidechain key', () => {
+    const p = proj(), ins = p.inserts;
+    // a compressor on the Kick insert listens to insert 8: routing a channel there would feed
+    // the detector (the engine walks fx keys like sends in its routing checks)
+    ins[1].fx.push({ id: 700, type: 'comp', bypass: false, params: {}, key: ins[8].id } as never);
+    expect(freeInserts(p).map(m => m.id)).toEqual([ins[5].id, ins[6].id, ins[7].id]);
+    // the key gone: 8 is free again
+    delete ins[1].fx[0].key;
+    expect(freeInserts(p).map(m => m.id)).toEqual([ins[5].id, ins[6].id, ins[7].id, ins[8].id]);
+  });
   it('makes a new insert when every one is in use', () => {
     const p = proj();
     for (const m of p.inserts.slice(1)) m.fx.push({ id: m.id + 500, type: 'eq', params: {} } as never);
@@ -142,5 +152,37 @@ describe('route to a free insert (FL)', () => {
     const r = routeToFreeInsert(p, 'Bass', '#47b8a8', () => 4242, () => []);
     expect(r.created).toBe(true);
     expect(r.insert).toMatchObject({ id: 4242, name: 'Bass', color: '#47b8a8', fx: [] });
+  });
+});
+
+describe('routeNewChannels (the routing setting)', () => {
+  // a fresh project: Kick, Clap, Hat, Snare on inserts 1-4; 5-8 free
+  const proj = (): Project => emptyProject();
+  it('gives each channel the next free insert, named and coloured after it', () => {
+    const p = proj(), ins = p.inserts;
+    const r = routeNewChannels(p, [{ name: 'Kick 2', color: '#111111' }, { name: 'Vox', color: '#d9678f' }], () => 900);
+    expect(r.ids).toEqual([ins[5].id, ins[6].id]);
+    expect(r.inserts[0]).toMatchObject({ id: ins[5].id, name: 'Kick 2', color: '#111111' });
+    expect(r.inserts[1]).toMatchObject({ id: ins[6].id, name: 'Vox', color: '#d9678f' });
+  });
+  it('never shares an insert inside one batch, and makes new ones after the last when out', () => {
+    const p = proj(), ins = p.inserts;
+    let next = 900;
+    const r = routeNewChannels(p, Array.from({ length: 6 }, (_, i) => ({ name: 'S' + i, color: '#47b8a8' })), () => ++next);
+    expect(r.ids.slice(0, 4)).toEqual([ins[5].id, ins[6].id, ins[7].id, ins[8].id]);
+    expect(r.ids.slice(4)).toEqual([901, 902]);
+    expect(new Set(r.ids).size).toBe(6);
+    expect(r.inserts[4]).toMatchObject({ id: 901, name: 'S4', fx: [] });
+  });
+  it('leaves the user\'s inserts alone and never takes the Master', () => {
+    const p = proj(), ins = p.inserts;
+    ins[5].name = 'Vox bus';
+    const r = routeNewChannels(p, [{ name: 'Kick 2', color: '#111111' }], () => 900);
+    expect(r.ids).toEqual([ins[6].id]);
+    expect(r.ids.every(id => id !== 0)).toBe(true);
+  });
+  it('routes nothing when there is nothing to add', () => {
+    const p = proj();
+    expect(routeNewChannels(p, [], () => 900)).toEqual({ inserts: [], ids: [] });
   });
 });

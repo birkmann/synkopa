@@ -78,22 +78,52 @@ export function restoreArrange(a: Arrange): Partial<UiState> {
 }
 
 /**
- * The insert FL's "route to a free mixer track" picks: the first one (in mixer order, never the
- * Master) that nothing plays into (no channel, playlist track, audio clip or send routed to it),
- * that no automation moves, and that is still as a new insert is: no effects, no sends of its own,
- * its default name, the fader at unity and centred, not muted, soloed or narrowed, into the Master.
- * A muted, renamed or prepared insert is the user's, not free. Null when every insert is in use.
+ * The inserts FL's "route to a free mixer track" picks from (in mixer order, never the Master):
+ * each one that nothing plays into (no channel, playlist track, audio clip, send routed to it,
+ * or effect listening to it as its sidechain key), that no automation moves, and that is still
+ * as a new insert is: no effects, no sends of its own, its default name, the fader at unity and
+ * centred, not muted, soloed or narrowed, into the Master. A muted, renamed or prepared insert
+ * is the user's, not free. The engine mirrors this in `midi_actions.rs` (`free_inserts`).
  */
-export function freeInsert(p: Project): Insert | null {
+export function freeInserts(p: Project): Insert[] {
   const used = new Set<Id>();
   for (const c of p.channels ?? []) if (c.insert != null) used.add(c.insert);
   for (const t of p.tracks) used.add(t.insert);
   for (const c of p.clips) if (c.insert != null) used.add(c.insert);
   for (const m of p.inserts) for (const s of m.sends ?? []) used.add(s.to);
+  for (const m of p.inserts) for (const f of m.fx) if (f.key != null) used.add(f.key);
   for (const a of p.automations ?? []) if (a.target.kind === 'insertVol' || a.target.kind === 'insertPan') used.add(a.target.id);
   const pristine = (m: Insert) => !m.fx.length && !m.sends?.length && (!m.name.trim() || isDefaultInsertName(m.name))
     && Math.abs(m.vol - VOL_UNITY) < 1e-4 && m.pan === 0 && !m.muted && !m.solo && (m.width ?? 1) === 1 && m.master !== false;
-  return p.inserts.find(m => m.id !== 0 && !used.has(m.id) && pristine(m)) ?? null;
+  return p.inserts.filter(m => m.id !== 0 && !used.has(m.id) && pristine(m));
+}
+
+/** `freeInserts`' first pick (null when every insert is in use). */
+export function freeInsert(p: Project): Insert | null {
+  return freeInserts(p)[0] ?? null;
+}
+
+/**
+ * A mixer insert for each of `made` (channels about to be added): the first free one still
+ * unclaimed, else a new one after the last, named and coloured after the channel — FL's auto
+ * routing of new channels. `newId` gives ids for the new inserts; the picks claim themselves, so
+ * two channels of one batch never share an insert. The caller sends each pick with a `putInsert`
+ * op (before the channels, one undo step with them) and sets its channel's `insert`.
+ * The engine mirrors this per new channel in `midi_actions.rs` (`InsertRouter`).
+ */
+export function routeNewChannels(p: Project, made: readonly { name: string; color: string }[], newId: () => Id): { inserts: Insert[]; ids: Id[] } {
+  const pool = freeInserts(p).map(m => m.id), taken = new Set<Id>();
+  const inserts: Insert[] = [], ids: Id[] = [];
+  for (const c of made) {
+    const free = pool.find(id => !taken.has(id));
+    const insert: Insert = free != null
+      ? { ...p.inserts.find(m => m.id === free)!, name: c.name, color: c.color }
+      : { id: newId(), name: c.name, color: c.color, vol: VOL_UNITY, pan: 0, muted: false, solo: false, fx: [] };
+    taken.add(insert.id);
+    inserts.push(insert);
+    ids.push(insert.id);
+  }
+  return { inserts, ids };
 }
 
 /**
