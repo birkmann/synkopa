@@ -9,7 +9,7 @@ import { createSignal, effect, onCleanup, onMount } from '../lib/reactive';
 import { t } from '../lib/i18n';
 import { TOTAL_BEATS, VOL_UNITY, type Channel } from '../api/types';
 import { clamp, panText, volText } from '../lib/format';
-import { barsText, cellsBetween, channelStepsOf, clearChannel, copyChannelNotes, gridW, pasteChannelNotes, stepAt, isRollRow, keyOf, loopStepsOf, notesText, barOf, rotate, setKeyAt, setPanAt, setShiftAt, setStep, setVelAt, shiftOf, MAX_SHIFT, stepsOf, type ChannelClip } from '../lib/pattern';
+import { barsText, cellsBetween, channelStepsOf, clearChannel, copyChannelNotes, gridW, pasteChannelNotes, stepAt, stepsIn, isRollRow, keyOf, loopStepsOf, notesText, barOf, rotate, setKeyAt, setPanAt, setShiftAt, setStep, setVelAt, shiftOf, MAX_SHIFT, stepsOf, type ChannelClip } from '../lib/pattern';
 import { moveIndex, rackMoveIndex, rackSnapWidth } from '../lib/rack';
 import { noteName } from '../lib/pitch';
 import { autoDisplay, autoTweak, autoWheel, isAutomated, isOverridden, paramMenu, type Tweak } from '../state/automation';
@@ -74,14 +74,17 @@ function Rack(props: { z: number; docked?: boolean }) {
   const [scroll, setScroll] = createSignal({ x: 0, y: 0 });
   const [moveSlot, setMoveSlot] = createSignal<number | null>(null);
   const layer = new Layer();
-  // the pattern plus one greyed bar (FL): a step clicked there makes the pattern a bar longer
+  // the pattern, and greyed steps past its end only where the window is wider than the pattern
+  // (FL): a step clicked there makes the pattern longer. The greyed steps never widen the grid
+  // beyond the window, so a window that fits the pattern has nothing to scroll.
   // While steps are being painted the grid keeps its step width and count: the first step in the
   // greyed bar makes the pattern a bar longer, and a grid that refitted at once would slide under
   // the pointer (the rest of the run landed in the wrong columns). It refits on release.
   const [hold, setHold] = createSignal<{ cw: number; pad: number; steps: number } | null>(null);
   const geo = (): RackGeo => {
-    const end = stepsOf(pt()), h = hold(), steps = h ? h.steps : Math.min(TOTAL_BEATS * 4, end + Math.round(barOf(pt()) * 4));
+    const end = stepsOf(pt()), h = hold();
     const cw = h ? h.cw : stepW(), pad = h ? h.pad : stepPad();
+    const steps = h ? h.steps : Math.min(TOTAL_BEATS * 4, Math.max(end, stepsIn(size().w, cw)));
     return { cw, pad, sx: scroll().x, sy: scroll().y, rh: RACK_ROW, steps, end, rows: chans().length };
   };
   // the grid's own height: the add-channel row below the channels scrolls with them

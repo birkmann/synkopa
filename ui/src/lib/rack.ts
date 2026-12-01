@@ -6,19 +6,18 @@ import { gridW } from './pattern';
  * the limit: the window grows until it spans it, and only then does the grid scroll.
  */
 export const RACK_FIT_STEPS = 256;
-/** Steps of the greyed bar after the pattern (a click there makes the pattern a bar longer). */
-export const RACK_EXTRA_STEPS = 16;
 /** Docked at its automatic width, the rack shows at most one bar (FL); a longer pattern scrolls (it shares the row with the Playlist). */
 export const RACK_DOCK_FIT_STEPS = 16;
 
 /**
- * The Channel Rack's width (px) for a pattern of `steps` steps: the pattern and the greyed extra
- * bar at step width `cw`, at most `RACK_FIT_STEPS` steps' worth, then no more than `room` (the
+ * The Channel Rack's width (px) for a pattern of `steps` steps: exactly the pattern at step width
+ * `cw` (2 bars show 2 bars), at most `RACK_FIT_STEPS` steps' worth, then no more than `room` (the
  * space to the screen's right edge) and no less than `min`. `left`: the channel strip; `pad`:
- * the frame around the grid.
+ * the frame around the grid. The greyed steps past the pattern (a click there lengthens it) show
+ * when the user drags the window wider, as in FL; the fit no longer adds a greyed bar of its own.
  */
 export function rackFitWidth(steps: number, o: { left: number; cw: number; pad: number; min: number; room: number }): number {
-  const shown = Math.min(steps + RACK_EXTRA_STEPS, RACK_FIT_STEPS);
+  const shown = Math.min(steps, RACK_FIT_STEPS);
   const want = o.left + gridW(shown, o.cw) + o.pad;
   return Math.round(Math.max(o.min, Math.min(want, o.room)));
 }

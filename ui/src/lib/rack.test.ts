@@ -14,15 +14,16 @@ const project = (notes: Note[]): Project => ({
 } as unknown as Project);
 
 describe('Channel Rack window width', () => {
-  it('shows the pattern and the greyed bar at the comfortable step width', () => {
-    expect(rackFitWidth(16, geo)).toBe(212 + gridW(32, 22) + 8);
-    expect(rackFitWidth(32, geo)).toBe(212 + gridW(48, 22) + 8);
+  it('shows exactly the pattern (2 bars = 2 bars, no greyed extra bar) at the comfortable step width', () => {
+    expect(rackFitWidth(16, geo)).toBe(Math.max(480, 212 + gridW(16, 22) + 8));
+    expect(rackFitWidth(32, geo)).toBe(212 + gridW(32, 22) + 8);
   });
   it('grows with the pattern up to 16 bars, then to the room it has; never below the minimum', () => {
     const wide = { ...geo, room: 50000 };
-    expect(rackFitWidth(64, wide)).toBe(212 + gridW(80, 22) + 8);
-    expect(rackFitWidth(240, wide)).toBe(212 + gridW(RACK_FIT_STEPS, 22) + 8);
-    expect(rackFitWidth(512, wide)).toBe(rackFitWidth(240, wide));
+    expect(rackFitWidth(64, wide)).toBe(212 + gridW(64, 22) + 8);
+    expect(rackFitWidth(240, wide)).toBe(212 + gridW(240, 22) + 8);
+    expect(rackFitWidth(300, wide)).toBe(212 + gridW(RACK_FIT_STEPS, 22) + 8);
+    expect(rackFitWidth(512, wide)).toBe(rackFitWidth(300, wide));
     expect(rackFitWidth(32, { ...geo, room: 700 })).toBe(700);
     expect(rackFitWidth(1, { ...geo, cw: 1 })).toBe(480);
     expect(rackFitWidth(32, { ...geo, room: 300 })).toBe(480);
@@ -107,7 +108,7 @@ describe('rackDockFitWidth', () => {
   const g = { left: 212, cw: 16, pad: 22, min: 480 };
   it('fits the pattern steps only (no greyed extra bar), at the compact step width', () => {
     expect(rackDockFitWidth(16, g)).toBe(Math.max(480, 212 + gridW(16, 16) + 22));
-    expect(rackDockFitWidth(16, g)).toBeLessThan(rackFitWidth(16, { ...g, room: 5000 }));
+    expect(rackDockFitWidth(16, g)).toBeLessThanOrEqual(rackFitWidth(16, { ...g, room: 5000 }));
   });
   it('grows with the pattern, never below the minimum, and is bounded', () => {
     expect(rackDockFitWidth(1, g)).toBe(480);

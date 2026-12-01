@@ -3,7 +3,7 @@ import { samplerDefault, TOTAL_BEATS, type Channel, type Note, type Pattern, typ
 import { applyAll } from './applyOps';
 import {
   followChanges, migrateSamplerEnvelope,
-  BEAT_GAP, burnChannelLoop, cellStep, channelStepsOf, cellsBetween, fitCw, fitLen, gridW, stepAt, stepX, contentLen, duplicateRight, fillEvery, isRollRow, isStepOn, migrateProject, moveNotes, noteAt, resizeNotes,
+  BEAT_GAP, burnChannelLoop, cellStep, channelStepsOf, cellsBetween, fitCw, fitLen, gridW, stepAt, stepsIn, stepX, contentLen, duplicateRight, fillEvery, isRollRow, isStepOn, migrateProject, moveNotes, noteAt, resizeNotes,
   rotate, samplerError, setChannelLoop, setKeyAt, setPanAt, setShiftAt, shiftOf, MAX_SHIFT, setStep, setVelAt, snapStep, stepSpans, swingOffset, transpose,
 } from './pattern';
 
@@ -144,6 +144,15 @@ describe('step sequencer', () => {
 });
 
 describe('step grid geometry (beat gaps)', () => {
+  it('stepsIn: the most whole steps that fit a width, never wider than it', () => {
+    for (const cw of [16, 22, 31]) for (let w = 0; w < 1200; w += 7) {
+      const n = stepsIn(w, cw);
+      expect(gridW(n, cw)).toBeLessThanOrEqual(w);
+      expect(gridW(n + 1, cw)).toBeGreaterThan(w);
+    }
+    expect(stepsIn(gridW(32, 22), 22)).toBe(32);
+    expect(stepsIn(0, 22)).toBe(0);
+  });
   it('puts a gap before every fourth step and none before the first', () => {
     expect(stepX(0, 20)).toBe(0);
     expect(stepX(3, 20)).toBe(60);

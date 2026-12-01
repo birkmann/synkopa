@@ -80,6 +80,12 @@ export const BEAT_GAP = 5;
 export const stepX = (step: number, cw: number) => step * cw + Math.floor(step / 4 + 1e-6) * BEAT_GAP;
 /** Width (px) of `steps` steps including the beat gaps between them. */
 export const gridW = (steps: number, cw: number) => steps * cw + Math.max(0, Math.ceil(steps / 4) - 1) * BEAT_GAP;
+/** The most whole steps (with their beat gaps) that fit into `w` px: `gridW(stepsIn(w, cw), cw) <= w`. */
+export function stepsIn(w: number, cw: number): number {
+  if (!(w > 0) || !(cw > 0)) return 0;
+  const gb = 4 * cw + BEAT_GAP, beats = Math.floor((w + BEAT_GAP) / gb);
+  return beats * 4 + Math.max(0, Math.min(3, Math.floor((w - beats * gb) / cw)));
+}
 /** The step under grid x (px); a point in a beat gap belongs to the step on its left. */
 export function stepAt(x: number, cw: number): number {
   const gw = 4 * cw + BEAT_GAP, b = Math.floor(x / gw);
