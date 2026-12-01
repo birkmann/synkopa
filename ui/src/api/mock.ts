@@ -2507,12 +2507,49 @@ export class MockBackend implements Backend {
     return ch?.kind === 'plugin' && !this.fxErrors()[id] ? ch.plugin : undefined;
   }
   /** Like the engine: a plugin's own window under Synkopa's header (`label`), pinned on top when `pinned`; WAVE Demo Synth has none (plugins.rs `NO_EDITOR`). */
-  async pluginEditor(fxId: Id, open: boolean, label?: { title: string; subtitle: string }, pinned?: boolean) {
+  async pluginEditor(fxId: Id, open: boolean, label?: { title: string; subtitle: string }, pinned?: boolean, keysToPlugin?: boolean) {
     const pl = this.hosted(fxId);
     if (!pl) throw new Error(`${fxId} is not a loaded plugin effect or instrument`);
     if (open && /demo synth/i.test(pl.name)) throw new Error(ERR_NO_EDITOR + ' this plugin has no window of its own; its parameters are listed below');
-    if (open) { this.editors.set(fxId, label ?? { title: '', subtitle: '' }); this.editorPins.set(fxId, !!pinned); } else { this.editors.delete(fxId); this.editorPins.delete(fxId); }
+    if (open) {
+      if (!this.editors.has(fxId)) this.editorKeys.set(fxId, !!keysToPlugin);
+      this.editors.set(fxId, label ?? { title: '', subtitle: '' });
+      this.editorPins.set(fxId, !!pinned);
+    } else this.closeEditorWindow(fxId);
   }
+  private editorKeys = new Map<Id, boolean>();
+  private typingForPlugins = false;
+  async pluginTypingKeys(on: boolean) { this.typingForPlugins = on; }
+  /** Test hook: whether a plugin window sends every key to its plugin (undefined when closed). */
+  editorKeysToPlugin(fxId: Id) { return this.editorKeys.get(fxId); }
+  /** Test hook: the keyboard button in a plugin window's header (toggles, like the real header). */
+  pressEditorKeys(fxId: Id) { const on = !this.editorKeys.get(fxId); this.editorKeys.set(fxId, on); this.emit('plugin-keys', { id: fxId, toPlugin: on }); }
+  /** Test hook: a key pressed or released in the plugin window `fxId` while it has the focus. Like the
+   *  engine (crates/plugin-windows/src/keys.rs), Synkopa takes only its keys and only while the window's
+   *  keyboard button is off; a taken press is followed by its release. Returns whether Synkopa took it. */
+  pluginWindowKey(fxId: Id, code: string, down: boolean, mods: { shift?: boolean; ctrl?: boolean; alt?: boolean } = {}) {
+    if (!this.editors.has(fxId)) return false;
+    const { shift = false, ctrl = false, alt = false } = mods;
+    let id = fxId;
+    if (!down) {
+      const owner = this.pluginKeysHeld.get(code);
+      if (owner == null) return false;
+      id = owner;
+      this.pluginKeysHeld.delete(code);
+    } else {
+      if (this.pluginKeysHeld.has(code)) return true; // auto-repeat: swallowed, not reported
+      if (this.editorKeys.get(fxId) || !mockTakesKey(code, shift, ctrl, alt, this.typingForPlugins)) return false;
+      this.pluginKeysHeld.set(code, fxId);
+    }
+    const key = code.startsWith('Key') ? code.slice(3).toLowerCase() : code.startsWith('Digit') ? code.slice(5) : code === 'Space' ? ' ' : code;
+    this.emit('plugin-key', { id, code, key, down, shift, ctrl, alt });
+    return true;
+  }
+  /** Test hook: the focused plugin window lost the focus: every key it took is released. */
+  pluginWindowBlur(fxId: Id) {
+    for (const [code, id] of this.pluginKeysHeld) if (id === fxId) this.pluginWindowKey(fxId, code, false);
+  }
+  private pluginKeysHeld = new Map<string, Id>();
   private editors = new Map<Id, { title: string; subtitle: string }>();
   private editorPins = new Map<Id, boolean>();
   async pluginEditorOpen(fxId: Id) { return this.editors.has(fxId); }
@@ -2538,7 +2575,12 @@ export class MockBackend implements Backend {
   /** Test hook: whether the plugin's window is pinned on top (undefined when closed). */
   editorPinned(fxId: Id) { return this.editorPins.get(fxId); }
   /** Test hook: the user closed the plugin's window with its X. */
-  closeEditorWindow(fxId: Id) { this.editors.delete(fxId); this.editorPins.delete(fxId); }
+  closeEditorWindow(fxId: Id) {
+    this.pluginWindowBlur(fxId);
+    this.editors.delete(fxId);
+    this.editorPins.delete(fxId);
+    this.editorKeys.delete(fxId);
+  }
   /** Test hook: the gear in a plugin window's header. */
   pressEditorSettings(fxId: Id) { this.emit('plugin-settings', { id: fxId }); }
   /** Test hook: the pin in a plugin window's header (toggles, like the real header). */
@@ -2677,3 +2719,16 @@ function strip(s: MockSource): Source {
   return rest;
 }
 void BUILTIN;
+
+/** crates/plugin-windows/src/keys.rs `takes`: the keys Synkopa answers in a focused plugin window. */
+const MOCK_PIANO_KEYS = new Set(['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM', 'Comma', 'KeyL', 'Period', 'Semicolon', 'Slash',
+  'KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU', 'KeyI', 'Digit9', 'KeyO', 'Digit0', 'KeyP', 'BracketLeft', 'Equal', 'BracketRight']);
+function mockTakesKey(code: string, shift: boolean, ctrl: boolean, alt: boolean, typing: boolean): boolean {
+  const plain = !ctrl && !alt;
+  if (typing && plain && (MOCK_PIANO_KEYS.has(code) || code === 'PageUp' || code === 'PageDown')) return true;
+  if (code === 'Space') return plain && !shift;
+  if (code === 'KeyT' || code === 'KeyH') return ctrl && !alt && !shift;
+  if (code === 'KeyS') return ctrl && !alt;
+  if (['F5', 'F6', 'F7', 'F9'].includes(code)) return plain;
+  return false;
+}

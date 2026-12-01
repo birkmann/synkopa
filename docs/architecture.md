@@ -570,6 +570,18 @@ Synkopa's window instead. Closing Synkopa's window leaves the plugin's open.
   with `StretchDIBits` and answering `HTCAPTION` (move, snap) except over its buttons; a
   resizable plugin keeps the system's side and bottom borders. The plugin attaches to a child
   "host" window below the header. Tauri's loop dispatches everything (same thread).
+* **Keys in a plugin window (Windows).** Keys go to the focused window -- the plugin's child --
+  so a `WH_GETMESSAGE` hook on the UI thread (`win32.rs`) sees each `WM_KEYDOWN` / `WM_KEYUP`
+  bound for a plugin window before it is translated. `crates/plugin-windows/src/keys.rs` decides
+  (FL's "Typing keyboard priority", host first): the typing keyboard's keys while it is on
+  (`plugin_typing_keys`), Space, Ctrl+T / H / S and F5–F7, F9 are swallowed and emitted as
+  `plugin-key` `{id, code, key, down, shift, ctrl, alt}`, which the UI runs through the main
+  window's key handler (same note routing, same shortcuts); every other key reaches the plugin.
+  A taken press keeps its release, including a system-key release with Alt held. Deactivating
+  or destroying the window releases its remaining keys.
+  The header's keyboard button (left of the pin) gives the plugin every key; per window tag
+  (`plugin_editor`'s `keysToPlugin`), reported as `plugin-keys` and remembered per plugin class
+  in the UI (`wave.pluginKeys`). Linux does not route keys yet (no button there).
 * **Linux (X11; XWayland under Wayland).** Synkopa's own connection to the X server (`x11rb`,
   pure Rust: no libX11, no shared Xlib error handler): an undecorated frame (`_MOTIF_WM_HINTS`)
   holding the header child, the embed child the plugin attaches to (VST3 `X11EmbedWindowID`,

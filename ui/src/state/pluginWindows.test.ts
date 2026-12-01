@@ -116,4 +116,56 @@ describe('plugin windows (FL wrapper)', () => {
     await pw.openEditor(fx.id);
     await vi.waitFor(() => expect(mock.editorPinned(fx.id)).toBe(false));
   });
+
+  it('the header keyboard button (keys to plugin) is remembered per plugin and opens the next window the same way', async () => {
+    const m = insert();
+    A.addPlugin(m.id, vst3('Kontakt'));
+    await sync();
+    const fx = store.S.project.inserts.find(x => x.id === m.id)!.fx.at(-1)!;
+    await vi.waitFor(() => expect(pw.editorOpen(fx.id)).toBe(true));
+    expect(mock.editorKeysToPlugin(fx.id)).toBe(false);
+    mock.on('plugin-keys', ({ id, toPlugin }) => pw.reportKeys(id, toPlugin));
+    mock.pressEditorKeys(fx.id);
+    await vi.waitFor(() => expect(localStorageMap.get('wave.pluginKeys')).toContain('Kontakt'), { timeout: 2000 });
+    await pw.closeEditor(fx.id);
+    await pw.openEditor(fx.id);
+    await vi.waitFor(() => expect(mock.editorKeysToPlugin(fx.id)).toBe(true));
+    mock.pressEditorKeys(fx.id);
+    await vi.waitFor(() => expect(JSON.parse(localStorageMap.get('wave.pluginKeys') ?? '{}')).toEqual({}), { timeout: 2000 });
+    await pw.closeEditor(fx.id);
+    await pw.openEditor(fx.id);
+    await vi.waitFor(() => expect(mock.editorKeysToPlugin(fx.id)).toBe(false));
+  });
+
+  it('a focused plugin window hands Synkopa its keys like the engine: typing keys only while typing is on, never with keys to plugin', async () => {
+    const m = insert();
+    A.addPlugin(m.id, vst3('Vitalium'));
+    await sync();
+    const fx = store.S.project.inserts.find(x => x.id === m.id)!.fx.at(-1)!;
+    await vi.waitFor(() => expect(pw.editorOpen(fx.id)).toBe(true));
+    const got: string[] = [];
+    mock.on('plugin-key', k => got.push((k.down ? '+' : '-') + k.code));
+    await mock.pluginTypingKeys(false);
+    expect(mock.pluginWindowKey(fx.id, 'KeyZ', true)).toBe(false);
+    expect(mock.pluginWindowKey(fx.id, 'KeyZ', false)).toBe(false);
+    expect(mock.pluginWindowKey(fx.id, 'Space', true)).toBe(true);
+    expect(mock.pluginWindowKey(fx.id, 'Space', false)).toBe(true);
+    await mock.pluginTypingKeys(true);
+    expect(mock.pluginWindowKey(fx.id, 'KeyZ', true, { shift: true })).toBe(true);
+    expect(mock.pluginWindowKey(fx.id, 'KeyZ', true)).toBe(true); // auto-repeat: swallowed, not reported
+    expect(mock.pluginWindowKey(fx.id, 'KeyZ', true, { ctrl: true })).toBe(true);
+    expect(mock.pluginWindowKey(fx.id, 'KeyA', true)).toBe(false);
+    expect(mock.pluginWindowKey(fx.id, 'KeyZ', false)).toBe(true);
+    mock.pressEditorKeys(fx.id);
+    expect(mock.pluginWindowKey(fx.id, 'KeyX', true)).toBe(false);
+    expect(mock.pluginWindowKey(fx.id, 'Space', true)).toBe(false);
+    mock.pressEditorKeys(fx.id);
+    // a note held when the window loses the focus ends then
+    mock.pluginWindowKey(fx.id, 'KeyQ', true);
+    mock.pluginWindowBlur(fx.id);
+    mock.pluginWindowKey(fx.id, 'KeyX', true);
+    mock.closeEditorWindow(fx.id);
+    expect(mock.editorKeysToPlugin(fx.id)).toBeUndefined();
+    await vi.waitFor(() => expect(got).toEqual(['+Space', '-Space', '+KeyZ', '-KeyZ', '+KeyQ', '-KeyQ', '+KeyX', '-KeyX']));
+  });
 });

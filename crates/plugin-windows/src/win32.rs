@@ -19,7 +19,7 @@ use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Once};
 
@@ -29,17 +29,21 @@ use windows_sys::Win32::Graphics::Gdi::{
     DIB_RGB_COLORS, HBRUSH, PAINTSTRUCT, SRCCOPY,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindow, GetWindowLongPtrW, IsWindow, IsZoomed,
-    KillTimer, MoveWindow, RegisterClassW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, CREATESTRUCTW,
-    CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, GWLP_USERDATA, GW_CHILD, HTCAPTION, HTCLIENT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_NOTOPMOST,
-    HWND_TOPMOST, MINMAXINFO, NCCALCSIZE_PARAMS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNORMAL,
-    USER_DEFAULT_SCREEN_DPI, WINDOW_EX_STYLE, WM_CLOSE, WM_DPICHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEMOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NCHITTEST, WM_NCMOUSEMOVE, WM_PAINT, WM_SIZE, WM_TIMER, WNDCLASSW,
-    WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_THICKFRAME,
-    WS_VISIBLE,
+    BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, GetAncestor, GetClassLongPtrW, GetClientRect,
+    GetWindow, GetWindowLongPtrW, IsWindow, IsZoomed, KillTimer, MoveWindow, RegisterClassW, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, SetWindowsHookExW, ShowWindow, CREATESTRUCTW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, GA_ROOT,
+    GCW_ATOM, GWLP_USERDATA, GW_CHILD, HC_ACTION, HTCAPTION, HTCLIENT, HTTOP, HTTOPLEFT, HTTOPRIGHT, HWND_NOTOPMOST, HWND_TOPMOST,
+    MINMAXINFO, MSG, NCCALCSIZE_PARAMS, PM_REMOVE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNORMAL,
+    USER_DEFAULT_SCREEN_DPI, WH_GETMESSAGE, WINDOW_EX_STYLE, WM_ACTIVATE, WM_CLOSE, WM_DPICHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO,
+    WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NCHITTEST,
+    WM_NCMOUSEMOVE, WM_NULL, WM_PAINT, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN,
+    WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE,
 };
 
 use crate::header::{self, Canvas, Part};
@@ -64,6 +68,11 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 static CLASS: Once = Once::new();
 /// `0` = registered, anything else = the `GetLastError` from the attempt.
 static CLASS_ERROR: AtomicU32 = AtomicU32::new(u32::MAX);
+/// The atom of [`CLASS_NAME`]: how the keyboard hook knows a window is one of ours.
+static CLASS_ATOM: AtomicU16 = AtomicU16::new(0);
+
+/// `WA_INACTIVE`: the low word of `WM_ACTIVATE`'s `wParam` when the window is deactivated.
+const WA_INACTIVE: usize = 0;
 
 const STYLE_RESIZABLE: u32 = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN;
 
@@ -116,8 +125,12 @@ fn ensure_class() -> Result<(), WindowError> {
             };
             // SAFETY: `class` and the name it points at outlive the call; Windows
             // copies both.
-            if unsafe { RegisterClassW(&class) } == 0 && error == 0 {
+            let atom = unsafe { RegisterClassW(&class) };
+            if atom == 0 && error == 0 {
                 error = last_error();
+            }
+            if name == CLASS_NAME {
+                CLASS_ATOM.store(atom, Ordering::Release);
             }
         }
         CLASS_ERROR.store(error, Ordering::Release);
@@ -163,6 +176,7 @@ pub(crate) fn create_window(
     owner: isize,
 ) -> Result<isize, WindowError> {
     ensure_class()?;
+    install_key_hook();
     // owned by the app window (not a child: it keeps its own frame), so it stays in front of it
     let owner = if alive(owner) { owner as HWND } else { ptr::null_mut() };
     let style = style_for(options.resizable);
@@ -425,6 +439,87 @@ unsafe extern "system" fn host_proc(hwnd: HWND, message: u32, wparam: WPARAM, lp
     DefWindowProcW(hwnd, message, wparam, lparam)
 }
 
+thread_local! {
+    static KEY_HOOK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Watch this thread's keyboard messages ([`key_hook`]), once per thread. Keys reach the
+/// focused window -- the plugin's own child, or a grandchild -- not ours, so a window
+/// procedure never sees them; a `WH_GETMESSAGE` hook sees every message the UI loop takes
+/// from the queue before it is translated and dispatched.
+fn install_key_hook() {
+    if KEY_HOOK.with(|k| k.get()) {
+        return;
+    }
+    // SAFETY: a thread hook on the calling thread with a procedure in this module; it stays
+    // for the thread's life (the module cannot unload: it is part of the executable).
+    let hook = unsafe { SetWindowsHookExW(WH_GETMESSAGE, Some(key_hook), ptr::null_mut(), GetCurrentThreadId()) };
+    if hook.is_null() {
+        log::warn!("plugin windows: no keyboard hook ({}); keys in a plugin window go to the plugin only", last_error());
+    } else {
+        KEY_HOOK.with(|k| k.set(true));
+    }
+}
+
+/// Whether `hwnd` is (inside) one of this module's plugin windows: its root's class.
+///
+/// # Safety
+/// Any value of `hwnd`; only answers.
+unsafe fn plugin_window_of(hwnd: HWND) -> Option<HWND> {
+    if hwnd.is_null() {
+        return None;
+    }
+    let root = GetAncestor(hwnd, GA_ROOT);
+    let atom = CLASS_ATOM.load(Ordering::Acquire);
+    (!root.is_null() && atom != 0 && GetClassLongPtrW(root, GCW_ATOM) as u16 == atom).then_some(root)
+}
+
+fn key_down(vk: u16) -> bool {
+    // SAFETY: no preconditions; reads the thread's key state as of the current message.
+    let state = unsafe { GetKeyState(i32::from(vk)) };
+    state < 0
+}
+
+/// A key message about to be dispatched: decide it ([`crate::keys`]) and swallow it
+/// (`WM_NULL`) when Synkopa takes it.
+///
+/// # Safety
+/// `msg` is the message `GetMessageW` / `PeekMessageW(PM_REMOVE)` is returning on this thread.
+unsafe fn route_key(msg: &mut MSG) {
+    let Some(root) = plugin_window_of(msg.hwnd) else { return };
+    let Some(state) = state_of(root) else { return };
+    let lparam = msg.lParam as usize;
+    let Some((code, key)) = crate::keys::code_for_scancode(((lparam >> 16) & 0xFF) as u32, (lparam >> 24) & 1 == 1) else {
+        return;
+    };
+    let down = matches!(msg.message, WM_KEYDOWN | WM_SYSKEYDOWN);
+    let repeat = down && (lparam >> 30) & 1 == 1;
+    let mods = crate::keys::Mods {
+        shift: key_down(VK_SHIFT),
+        ctrl: key_down(VK_CONTROL),
+        alt: matches!(msg.message, WM_SYSKEYDOWN | WM_SYSKEYUP) || key_down(VK_MENU),
+        meta: key_down(VK_LWIN) || key_down(VK_RWIN),
+    };
+    if crate::keys::on_key(state.tag, code, key, down, repeat, mods) {
+        // nothing translates or dispatches it now: the plugin never sees it, no WM_CHAR follows
+        msg.message = WM_NULL;
+    }
+}
+
+/// A press taken without Alt can repeat or finish with Alt held. Route those system
+/// messages too, without taking new Alt presses or interfering with Alt+F4 and menus.
+unsafe extern "system" fn key_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 && wparam == PM_REMOVE as WPARAM {
+        if let Some(msg) = (lparam as *mut MSG).as_mut() {
+            if matches!(msg.message, WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP) {
+                // a panic unwinding into Windows' frames is undefined behaviour
+                let _ = catch_unwind(AssertUnwindSafe(|| route_key(msg)));
+            }
+        }
+    }
+    CallNextHookEx(ptr::null_mut(), code, wparam, lparam)
+}
+
 /// The window procedure. Runs inside the UI loop's `DispatchMessageW`.
 ///
 /// It queues events and returns; the only owner code it runs is the tick
@@ -450,7 +545,7 @@ fn point_of(lparam: LPARAM) -> (i32, i32) {
 unsafe fn part_at(hwnd: HWND, x: i32, y: i32) -> Option<Part> {
     let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     GetClientRect(hwnd, &mut rect);
-    header::hit((rect.right - rect.left).max(0) as u32, x, y, scale_of(dpi(hwnd as isize)))
+    header::hit((rect.right - rect.left).max(0) as u32, x, y, scale_of(dpi(hwnd as isize)), header::KEYS_BUTTON)
 }
 
 /// Repaint the header after a hover / press change.
@@ -513,7 +608,8 @@ unsafe fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> 
                 } as LRESULT);
             }
             Some(match part_at(hwnd, p.x, p.y) {
-                Some(Part::Settings | Part::Close) => HTCLIENT,
+                // the buttons are clicked, not dragged (WM_LBUTTONDOWN / UP below)
+                Some(Part::Keys | Part::Pin | Part::Settings | Part::Close) => HTCLIENT,
                 _ => HTCAPTION,
             } as LRESULT)
         }
@@ -566,7 +662,7 @@ unsafe fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> 
         WM_LBUTTONDOWN => {
             let state = state_of(hwnd)?;
             let (x, y) = point_of(lparam);
-            if let Some(part @ (Part::Pin | Part::Settings | Part::Close)) = part_at(hwnd, x, y) {
+            if let Some(part @ (Part::Keys | Part::Pin | Part::Settings | Part::Close)) = part_at(hwnd, x, y) {
                 SetCapture(hwnd);
                 set_state(hwnd, state, Some(part), Some(part));
             }
@@ -587,6 +683,13 @@ unsafe fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> 
                 }
             }
             Some(0)
+        }
+        WM_ACTIVATE => {
+            if wparam & 0xFFFF == WA_INACTIVE {
+                // the keys this window took end here: their releases go wherever the focus went
+                crate::keys::release_window(state_of(hwnd)?.tag);
+            }
+            None
         }
         WM_SIZE => {
             layout(hwnd);
@@ -638,7 +741,9 @@ unsafe fn dispatch(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> 
         WM_NCDESTROY => {
             let pointer = SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) as *mut WindowState;
             if !pointer.is_null() {
-                drop(Box::from_raw(pointer));
+                let state = Box::from_raw(pointer);
+                crate::keys::set_keys_to_plugin(state.tag, false);
+                crate::keys::release_window(state.tag);
             }
             None
         }

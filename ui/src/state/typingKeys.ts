@@ -31,9 +31,21 @@ const syncHeld = () => setHeld([...held.values()].map(h => h.key));
 
 export const baseText = () => noteName(typingBase()) + '–' + noteName(typingBase() + 31);
 
+/** Plugin windows follow the typing keyboard: its keys play from a focused plugin window too (`plugin-key`). */
+export function syncTypingToPlugins() { be().pluginTypingKeys(typingOn()).catch(() => {}); }
+
+/** A key Synkopa took from a focused plugin window, as the main window's key handlers read it
+ *  (not dispatched: no target, so no text field claims it). */
+export function pluginKeyEvent(k: { code: string; key: string; down: boolean; shift: boolean; ctrl: boolean; alt: boolean }): KeyboardEvent {
+  return {
+    type: k.down ? 'keydown' : 'keyup', code: k.code, key: k.key, shiftKey: k.shift, ctrlKey: k.ctrl, altKey: k.alt, metaKey: false,
+    repeat: false, target: null, defaultPrevented: false, preventDefault() {}, stopPropagation() {},
+  } as unknown as KeyboardEvent;
+}
+
 export function setTypingOn(on: boolean) {
   if (!on) releaseAll();
-  setOn(on); save();
+  setOn(on); save(); syncTypingToPlugins();
   say(on ? t('b.tk.on', { z: noteName(typingBase()), q: noteName(typingBase() + 12) })
     : t('b.tk.off'));
 }

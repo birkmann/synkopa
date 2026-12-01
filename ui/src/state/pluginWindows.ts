@@ -60,6 +60,27 @@ function setPinPref(cid: string, pinned: boolean) {
   if (pinned) m[cid] = true; else delete m[cid];
   try { localStorage.setItem(PIN_KEY, JSON.stringify(m)); } catch { /* private window */ }
 }
+// the header's keyboard button (FL's "Typing keyboard priority"): every key to the plugin, per
+// plugin class, for plugins with text fields or keys of their own; reported through `plugin-keys`
+const KEYS_KEY = 'wave.pluginKeys';
+function keysPrefs(): Record<string, boolean> {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(KEYS_KEY) ?? '{}');
+    return prefs && typeof prefs === 'object' && !Array.isArray(prefs) ? prefs : {};
+  } catch { return {}; }
+}
+const keysPref = (cid: string) => keysPrefs()[cid] === true;
+/** Called by App for the header keyboard button's report (the window has already applied it). */
+export function reportKeys(id: Id, toPlugin: boolean) {
+  const p = pluginOf(id);
+  if (p) {
+    const m = keysPrefs();
+    if (toPlugin) m[p.ref.cid] = true; else delete m[p.ref.cid];
+    try { localStorage.setItem(KEYS_KEY, JSON.stringify(m)); } catch { /* private window */ }
+  }
+  say(t(toPlugin ? 'c.fx.keysToPlugin' : 'c.fx.keysToApp'));
+}
+
 /** Called by App for the header pin's report (the window has already applied it). */
 export function reportPin(id: Id, pinned: boolean) {
   const p = pluginOf(id);
@@ -85,7 +106,7 @@ export async function openEditor(id: Id): Promise<void> {
   const p = pluginOf(id);
   if (!p) throw new Error(`${id} is not a plugin`);
   try {
-    await be().pluginEditor(id, true, pluginLabel(id), pinPref(p.ref.cid));
+    await be().pluginEditor(id, true, pluginLabel(id), pinPref(p.ref.cid), keysPref(p.ref.cid));
   } catch (e) {
     if (isNoEditor(e)) noEditorCids.add(p.ref.cid);
     throw e;

@@ -226,7 +226,15 @@ impl WindowOptions {
     }
 
     pub(crate) fn header(&self) -> Header {
-        Header { title: self.title.clone(), subtitle: self.subtitle.clone(), hover: None, pressed: None, pinned: false }
+        Header {
+            title: self.title.clone(),
+            subtitle: self.subtitle.clone(),
+            hover: None,
+            pressed: None,
+            pinned: false,
+            tag: self.tag,
+            keys_button: crate::header::KEYS_BUTTON,
+        }
     }
 }
 
@@ -314,6 +322,20 @@ impl Service {
     /// Call on the UI thread.
     pub fn set_pinned_handler(&self, handler: Rc<dyn Fn(u64, bool)>) {
         PINNED.with(|h| *h.borrow_mut() = Some(handler));
+    }
+
+    /// What a key Synkopa takes from a focused plugin window does (the typing keyboard, Space,
+    /// global shortcuts; [`crate::keys`]): called on the UI thread, from inside the message
+    /// loop, so it must only hand the key on. Call on the UI thread.
+    pub fn set_key_handler(&self, handler: Rc<dyn Fn(&crate::KeyEvent)>) {
+        crate::keys::set_key_handler(handler);
+    }
+
+    /// What a click on a header's keyboard button does: called on the UI thread with the
+    /// window's [`WindowOptions::tag`] and whether every key now goes to the plugin.
+    /// Call on the UI thread.
+    pub fn set_keys_to_plugin_handler(&self, handler: Rc<dyn Fn(u64, bool)>) {
+        crate::keys::set_to_plugin_handler(handler);
     }
 
     /// The thread this service (and every window it opens) belongs to.
@@ -620,6 +642,9 @@ impl WindowState {
                     h.pinned
                 };
                 pinned_requested(self.tag, pinned);
+            }
+            crate::header::Part::Keys => {
+                crate::keys::toggle_to_plugin(self.tag);
             }
             crate::header::Part::Drag => {}
         }

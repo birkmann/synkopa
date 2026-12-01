@@ -11,6 +11,9 @@ import type {
   AudioToMidiArgs, AudioToMidiResult, ExtractStemsResult, StemId, StemModelStatus, StemsProgress, ChordAnalysis, ChordDetail, ChordModelStatus, ChordsToPatternResult,
 } from './types';
 
+/** A key pressed (`down`) or released in a focused plugin window that Synkopa answers (`KeyboardEvent.code` / `.key`). */
+export interface PluginKey { id: Id; code: string; key: string; down: boolean; shift: boolean; ctrl: boolean; alt: boolean }
+
 export interface OsDropEvent { type: 'over' | 'drop' | 'leave'; paths: string[]; x: number; y: number }
 
 export interface EventMap {
@@ -20,6 +23,10 @@ export interface EventMap {
   'plugin-settings': { id: Id };
   /** The pin in a plugin window's header: the user pinned (`pinned`) or unpinned the window on top of the app. */
   'plugin-pin': { id: Id; pinned: boolean };
+  /** The keyboard button in a plugin window's header: every key now goes to the plugin (`toPlugin`), or Synkopa answers its keys first again. */
+  'plugin-keys': { id: Id; toPlugin: boolean };
+  /** A key Synkopa took from a focused plugin window (typing keyboard, Space, global shortcuts): handle it as if pressed in the main window. */
+  'plugin-key': PluginKey;
   'library-progress': LibraryProgress;
   /** Synkopa Instruments: the piano started loading, is ready, or is not on this computer. */
   'keys-status': KeysStatus;
@@ -289,7 +296,9 @@ export interface Backend {
   pluginScan(rescan: boolean): Promise<PluginScan>;
   /** A plugin's own window (VST3; LV2 with an X11 interface on Linux) under Synkopa's header showing `label`. Rejects with
    *  `NO_EDITOR: …` when the plugin has no window of its own, and with the reason when none can be shown here. */
-  pluginEditor(fxId: Id, open: boolean, label?: { title: string; subtitle: string }, pinned?: boolean): Promise<void>;
+  pluginEditor(fxId: Id, open: boolean, label?: { title: string; subtitle: string }, pinned?: boolean, keysToPlugin?: boolean): Promise<void>;
+  /** Tell plugin windows whether the typing keyboard is on: its piano keys then play from a focused plugin window too (`plugin-key`). */
+  pluginTypingKeys(on: boolean): Promise<void>;
   /** Whether the plugin's own window is open (it may have been closed with its X). */
   pluginEditorOpen(fxId: Id): Promise<boolean>;
   /** The plugins that were loaded when the last session ended without exiting (usually empty): Synkopa did not leave through the front door, and one of these may be why. */
@@ -580,7 +589,8 @@ export function tauriBackend(): Backend {
     pluginThumbnail: (path, cid) => invoke('plugin_thumbnail', { path, cid }),
     pluginSearchFolders: (path, remove) => invoke('plugin_search_folders', { path: path ?? null, remove: remove ?? false }),
     pluginScan: rescan => invoke('plugin_scan', { rescan }),
-    pluginEditor: (fxId, open, label, pinned) => invoke('plugin_editor', { fxId, open, title: label?.title, subtitle: label?.subtitle, pinned }),
+    pluginEditor: (fxId, open, label, pinned, keysToPlugin) => invoke('plugin_editor', { fxId, open, title: label?.title, subtitle: label?.subtitle, pinned, keysToPlugin }),
+    pluginTypingKeys: on => invoke('plugin_typing_keys', { on }),
     pluginEditorOpen: fxId => invoke('plugin_editor_open', { fxId }),
     pluginCrashSuspects: () => invoke('plugin_crash_suspects'),
     pluginBlock: (format, path) => invoke('plugin_block', { format, path }),

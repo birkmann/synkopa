@@ -730,7 +730,7 @@ fn dispatch(c: &Rc<Conn>, event: Event) {
             if e.event != w.header {
                 return;
             }
-            match header::hit(w.size.get().0, x, y, scale_of(c.dpi.get())) {
+            match header::hit(w.size.get().0, x, y, scale_of(c.dpi.get()), header::KEYS_BUTTON) {
                 Some(Part::Drag) => wm_drag(c, &w, e.root_x, e.root_y, MOVE),
                 Some(part) => set_header(c, &w, Some(part), Some(part)),
                 None => {}
@@ -738,7 +738,7 @@ fn dispatch(c: &Rc<Conn>, event: Event) {
         }
         Event::ButtonRelease(e) if e.detail == 1 => {
             let Some(w) = frame_of(c, e.event).filter(|w| w.header == e.event) else { return };
-            let now = header::hit(w.size.get().0, i32::from(e.event_x), i32::from(e.event_y), scale_of(c.dpi.get()));
+            let now = header::hit(w.size.get().0, i32::from(e.event_x), i32::from(e.event_y), scale_of(c.dpi.get()), header::KEYS_BUTTON);
             let pressed = w.state.header.borrow().pressed;
             set_header(c, &w, now, None);
             if let Some(part) = pressed.filter(|p| Some(*p) == now) {
@@ -750,7 +750,8 @@ fn dispatch(c: &Rc<Conn>, event: Event) {
         }
         Event::MotionNotify(e) => {
             if let Some(w) = frame_of(c, e.event).filter(|w| w.header == e.event) {
-                let now = header::hit(w.size.get().0, i32::from(e.event_x), i32::from(e.event_y), scale_of(c.dpi.get()));
+                let now =
+                    header::hit(w.size.get().0, i32::from(e.event_x), i32::from(e.event_y), scale_of(c.dpi.get()), header::KEYS_BUTTON);
                 let pressed = w.state.header.borrow().pressed;
                 set_header(c, &w, now, pressed);
             }

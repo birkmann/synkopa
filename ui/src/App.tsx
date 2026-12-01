@@ -23,7 +23,7 @@ import { MixerWindow, MixView } from './views/Mixer';
 import { hideMixer, leaveMixView, mixFront, toggleMixer } from './state/mixView';
 import { WindowBoundary } from './ui/PanelBoundary';
 import { chanById, routeSelectedChannels } from './state/pattern';
-import { reportPin } from './state/pluginWindows';
+import { reportKeys, reportPin } from './state/pluginWindows';
 import { playlistZoom } from './views/Playlist';
 import { DockGuides, Workspace } from './views/PatDock';
 import { SampleEditor } from './views/SampleEditor';
@@ -37,7 +37,7 @@ import { Updates } from './views/Updates';
 import { About } from './views/About';
 import { midiStatus, startMidi } from './state/midi';
 import { cancelCcLearn, ccLearning, startCcLearn } from './state/ccLearn';
-import { releaseAll, setTypingOn, typingDown, typingOn, typingUp } from './state/typingKeys';
+import { pluginKeyEvent, releaseAll, setTypingOn, syncTypingToPlugins, typingDown, typingOn, typingUp } from './state/typingKeys';
 import { chanWin, closeChannelWindow, toggleChannelWindow } from './views/ChannelWindow';
 import { channels } from './state/pattern';
 import { MusicDialog } from './views/MusicDialog';
@@ -261,7 +261,7 @@ const onKeyUp = (e: KeyboardEvent) => {
   typingUp(e);
   if (e.key === 'Alt') { e.preventDefault(); setU('alt', false); }
   // no button click on Space (it is play / stop); in a modal dialog Space presses the focused button as usual
-  if (e.code === 'Space' && (e.target as HTMLElement).tagName === 'BUTTON' && !modalOpen()) e.preventDefault();
+  if (e.code === 'Space' && (e.target as HTMLElement | null)?.tagName === 'BUTTON' && !modalOpen()) e.preventDefault();
 };
 const onBlur = () => { if (U.alt) setU('alt', false); releaseAll(); };
 
@@ -300,6 +300,14 @@ export function App() {
     // the pin in a plugin window's header: remember the choice for its next window
     const offPin = be().on('plugin-pin', ({ id, pinned }) => reportPin(id, pinned));
     onCleanup(() => void offPin.then(off => off()));
+    // the keyboard button in a plugin window's header (FL's typing keyboard priority): remembered per plugin
+    const offKeys = be().on('plugin-keys', ({ id, toPlugin }) => reportKeys(id, toPlugin));
+    onCleanup(() => void offKeys.then(off => off()));
+    // keys Synkopa took from a focused plugin window: the same handling as in the main window
+    // (the typing keyboard plays the selected channel, Space plays / stops, the global shortcuts)
+    syncTypingToPlugins();
+    const offKey = be().on('plugin-key', k => { const e = pluginKeyEvent(k); if (k.down) onKey(e); else onKeyUp(e); });
+    onCleanup(() => void offKey.then(off => off()));
     // the window's X / Alt+F4 asks the save prompts first; only the guard's OK destroys it
     const offClose = be().win?.onCloseRequested(async destroy => {
       if (await A.closeWindowGuarded()) await destroy();

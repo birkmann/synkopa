@@ -55,6 +55,7 @@
 
 pub mod event_loop;
 pub mod header;
+pub mod keys;
 
 #[cfg(not(any(windows, target_os = "linux")))]
 mod unsupported;
@@ -64,6 +65,8 @@ mod win32;
 mod x11;
 
 mod service;
+
+pub use keys::{keys_to_plugin, set_keys_to_plugin, set_typing_keyboard, KeyEvent, Mods};
 
 pub use service::{
     Label, Service, Window, WindowError, WindowEvent, WindowId, WindowOptions, WindowSize, MAX_WINDOW_SIZE, MIN_WINDOW_SIZE,

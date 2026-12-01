@@ -37,8 +37,15 @@ pub enum Part {
     /// Pins the window on top of the app's (a plugin the user tweaks while the
     /// arrangement plays stays in sight).
     Pin,
+    /// Sends every key to the plugin instead of letting Synkopa answer its keys first
+    /// (FL Studio's "Typing keyboard priority"; [`crate::keys`]). Lit while on.
+    Keys,
     Close,
 }
+
+/// Whether headers carry the keyboard button: only where the backend routes keys
+/// ([`crate::keys`]; Windows). Elsewhere it would be a button that does nothing.
+pub const KEYS_BUTTON: bool = cfg!(windows);
 
 /// What the header shows. `hover` / `pressed` are the button under the pointer.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -49,6 +56,10 @@ pub struct Header {
     pub pressed: Option<Part>,
     /// Whether the window is pinned on top of the app's: the pin is lit.
     pub pinned: bool,
+    /// The window's tag: the keyboard button is lit while [`crate::keys::keys_to_plugin`].
+    pub tag: u64,
+    /// Whether the keyboard button is drawn (and hit) at all ([`KEYS_BUTTON`]).
+    pub keys_button: bool,
 }
 
 /// Header height in device pixels at `scale`.
@@ -56,8 +67,9 @@ pub fn height(scale: f32) -> u32 {
     (HEIGHT * scale.max(0.5)).round() as u32
 }
 
-/// The part of a `width`-pixel header at (`x`, `y`), device pixels.
-pub fn hit(width: u32, x: i32, y: i32, scale: f32) -> Option<Part> {
+/// The part of a `width`-pixel header at (`x`, `y`), device pixels; `keys_button`: the
+/// header carries the keyboard button (left of the pin).
+pub fn hit(width: u32, x: i32, y: i32, scale: f32, keys_button: bool) -> Option<Part> {
     let h = height(scale) as i32;
     if y < 0 || y >= h || x < 0 || x >= width as i32 {
         return None;
@@ -70,6 +82,8 @@ pub fn hit(width: u32, x: i32, y: i32, scale: f32) -> Option<Part> {
         Part::Settings
     } else if x >= right - 3 * bw {
         Part::Pin
+    } else if keys_button && x >= right - 4 * bw {
+        Part::Keys
     } else {
         Part::Drag
     })
@@ -256,6 +270,35 @@ fn pin(c: &mut Canvas, cx: f32, cy: f32, s: f32, color: u32) {
     });
 }
 
+/// A computer keyboard: an outlined body, two rows of keys and a space bar (the keyboard
+/// button's glyph).
+fn keyboard(c: &mut Canvas, cx: f32, cy: f32, s: f32, color: u32) {
+    let (hw, hh, th) = (6.5 * s, 4.3 * s, 0.9 * s);
+    let r = (hw + 1.0).ceil() as i32 + 1;
+    c.shape(cx as i32 - r, cy as i32 - r, cx as i32 + r + 1, cy as i32 + r + 1, color, |x, y| {
+        let (dx, dy) = (x - cx, y - cy);
+        if dx.abs() > hw || dy.abs() > hh {
+            return false;
+        }
+        // the outline
+        if dx.abs() > hw - th || dy.abs() > hh - th {
+            return true;
+        }
+        // the space bar
+        if (dy - 1.9 * s).abs() <= 0.5 * s {
+            return dx.abs() <= 2.6 * s;
+        }
+        // two rows of keys above it, the lower one offset by half a key
+        for (row_y, offset, last) in [(-1.6, 0.0, 4.4), (0.15, 0.5, 3.9)] {
+            if (dy - row_y * s).abs() <= 0.55 * s {
+                let k = (dx + hw) / (2.0 * hw) * 5.0 - offset;
+                return (k - k.round()).abs() > 0.22 && k > 0.6 && k < last;
+            }
+        }
+        false
+    });
+}
+
 impl Header {
     /// Draw the header across the top `height(scale)` rows of `canvas`.
     pub fn render(&self, canvas: &mut Canvas, scale: f32) {
@@ -291,10 +334,28 @@ impl Header {
             ICON
         };
         pin(canvas, (w - 3 * bw) as f32 + bw as f32 / 2.0, (h - 1) as f32 / 2.0, s, pin_color);
+        // keyboard: lit while every key goes to the plugin
+        let buttons = if self.keys_button {
+            let (hov, down) = state(Part::Keys);
+            if hov || down {
+                canvas.fill(w - 4 * bw, 0, w - 3 * bw, h - 1, if down { ACCENT } else { HOVER });
+            }
+            let color = if crate::keys::keys_to_plugin(self.tag) {
+                ACCENT
+            } else if hov || down {
+                ICON_HI
+            } else {
+                ICON
+            };
+            keyboard(canvas, (w - 4 * bw) as f32 + bw as f32 / 2.0, (h - 1) as f32 / 2.0, s, color);
+            4
+        } else {
+            3
+        };
         // title and subtitle
         let px = TEXT_PX * s;
         let baseline = ((h - 1) as f32 / 2.0 + px * 0.36).round();
-        let room = (w - 3 * bw) as f32 - 2.0 * PAD * s;
+        let room = (w - buttons * bw) as f32 - 2.0 * PAD * s;
         let title = fit(&self.title, px, room);
         let tw = text_width(&title, px);
         canvas.text(&title, PAD * s, baseline, px, FG);
@@ -314,17 +375,47 @@ mod tests {
     fn the_header_is_split_into_drag_pin_settings_and_close() {
         assert_eq!(height(1.0), 30);
         assert_eq!(height(2.0), 60);
-        assert_eq!(hit(400, 5, 5, 1.0), Some(Part::Drag));
-        assert_eq!(hit(400, 399, 5, 1.0), Some(Part::Close));
-        assert_eq!(hit(400, 370, 5, 1.0), Some(Part::Close));
-        assert_eq!(hit(400, 369, 5, 1.0), Some(Part::Settings));
-        assert_eq!(hit(400, 340, 29, 1.0), Some(Part::Settings));
-        assert_eq!(hit(400, 339, 5, 1.0), Some(Part::Pin));
-        assert_eq!(hit(400, 310, 5, 1.0), Some(Part::Pin));
-        assert_eq!(hit(400, 309, 5, 1.0), Some(Part::Drag));
-        assert_eq!(hit(400, 5, 30, 1.0), None, "below the header is the plugin");
-        assert_eq!(hit(800, 739, 10, 2.0), Some(Part::Settings));
-        assert_eq!(hit(800, 679, 10, 2.0), Some(Part::Pin));
+        assert_eq!(hit(400, 5, 5, 1.0, false), Some(Part::Drag));
+        assert_eq!(hit(400, 399, 5, 1.0, false), Some(Part::Close));
+        assert_eq!(hit(400, 370, 5, 1.0, false), Some(Part::Close));
+        assert_eq!(hit(400, 369, 5, 1.0, false), Some(Part::Settings));
+        assert_eq!(hit(400, 340, 29, 1.0, false), Some(Part::Settings));
+        assert_eq!(hit(400, 339, 5, 1.0, false), Some(Part::Pin));
+        assert_eq!(hit(400, 310, 5, 1.0, false), Some(Part::Pin));
+        assert_eq!(hit(400, 309, 5, 1.0, false), Some(Part::Drag));
+        assert_eq!(hit(400, 5, 30, 1.0, false), None, "below the header is the plugin");
+        assert_eq!(hit(800, 739, 10, 2.0, false), Some(Part::Settings));
+        assert_eq!(hit(800, 679, 10, 2.0, false), Some(Part::Pin));
+    }
+
+    #[test]
+    fn the_keyboard_button_sits_left_of_the_pin_where_keys_are_routed() {
+        assert_eq!(hit(400, 309, 5, 1.0, true), Some(Part::Keys));
+        assert_eq!(hit(400, 280, 5, 1.0, true), Some(Part::Keys));
+        assert_eq!(hit(400, 279, 5, 1.0, true), Some(Part::Drag));
+        assert_eq!(hit(400, 310, 5, 1.0, true), Some(Part::Pin), "the other buttons do not move");
+        assert_eq!(hit(800, 619, 10, 2.0, true), Some(Part::Keys));
+    }
+
+    #[test]
+    fn the_keyboard_button_is_lit_while_keys_go_to_the_plugin() {
+        let (w, s) = (360_u32, 1.0);
+        let h = height(s);
+        let tag = 0x5EED;
+        let header = Header { title: "Kontakt".into(), tag, keys_button: true, ..Header::default() };
+        let draw = || {
+            let mut px = vec![BG; (w * h) as usize];
+            header.render(&mut Canvas { px: &mut px, width: w, height: h }, s);
+            px
+        };
+        let lit = |px: &[u32]| (0..h).flat_map(|y| (w - 120..w - 90).map(move |x| (y * w + x) as usize)).any(|i| px[i] == ACCENT);
+        crate::keys::set_keys_to_plugin(tag, false);
+        let off = draw();
+        assert!((0..h).flat_map(|y| (w - 120..w - 90).map(move |x| (y * w + x) as usize)).any(|i| off[i] != BG), "the keyboard is drawn");
+        assert!(!lit(&off), "off: not lit");
+        crate::keys::set_keys_to_plugin(tag, true);
+        assert!(lit(&draw()), "on: lit in the accent colour");
+        crate::keys::set_keys_to_plugin(tag, false);
     }
 
     #[test]
@@ -343,7 +434,7 @@ mod tests {
         let h = height(s);
         let mut px = vec![0; (w * h) as usize];
         let mut header =
-            Header { title: "Vitalium".into(), subtitle: "VST3".into(), hover: Some(Part::Settings), pressed: None, pinned: true };
+            Header { title: "Vitalium".into(), subtitle: "VST3".into(), hover: Some(Part::Settings), pinned: true, ..Header::default() };
         header.render(&mut Canvas { px: &mut px, width: w, height: h }, s);
         let region =
             |x0: u32, x1: u32| (0..h).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter(|&(x, y)| px[(y * w + x) as usize] != BG).count();

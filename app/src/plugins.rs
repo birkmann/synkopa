@@ -493,8 +493,8 @@ impl Plugins {
     }
 
     /// Open (or bring forward) or close the plugin's own window, under Synkopa's header showing
-    /// `label`, pinned on top of the app when `pinned`. The window lives on the UI thread; this
-    /// waits for it.
+    /// `label`, pinned on top of the app when `pinned`. On Windows, `keys_to_plugin` sets
+    /// keyboard priority for a new editor. This waits for the UI thread to handle the window.
     pub fn editor(
         &self,
         app: &tauri::AppHandle,
@@ -502,6 +502,7 @@ impl Plugins {
         open: bool,
         label: wave_plugin_windows::Label,
         pinned: bool,
+        keys_to_plugin: bool,
     ) -> Result<(), String> {
         let h = self.handle(fx)?;
         if open {
@@ -517,12 +518,24 @@ impl Plugins {
         let a = app.clone();
         app.run_on_main_thread(move || {
             let w = a.state::<wave_plugin_windows::Service>();
+            let opening = cfg!(windows)
+                && open
+                && !match &h {
+                    Handle::Vst3(h) => h.is_editor_open(),
+                    Handle::Lv2(h) => h.is_editor_open(),
+                };
+            if opening {
+                wave_plugin_windows::set_keys_to_plugin(fx, keys_to_plugin);
+            }
             let r = match (&h, open) {
                 (Handle::Vst3(h), true) => h.open_editor(&w, &label).map_err(vst3_editor_error),
                 (Handle::Vst3(h), false) => h.close_editor().map_err(vst3_editor_error),
                 (Handle::Lv2(h), true) => h.open_editor(&w, &label),
                 (Handle::Lv2(h), false) => h.close_editor(),
             };
+            if opening && r.is_err() {
+                wave_plugin_windows::set_keys_to_plugin(fx, false);
+            }
             if open && r.is_ok() {
                 match &h {
                     Handle::Vst3(h) => {
