@@ -260,7 +260,11 @@ pub(crate) fn module_paths(roots: &[PathBuf]) -> Vec<PathBuf> {
     }
     let mut paths = Vec::new();
     for root in roots {
-        walk(root, 0, &mut paths);
+        if has_vst3_extension(root) && root.exists() {
+            paths.push(root.clone());
+        } else {
+            walk(root, 0, &mut paths);
+        }
     }
     paths.sort();
     paths.dedup();
@@ -344,14 +348,14 @@ pub(crate) fn scan_with_filter(
 ///
 /// Never fails: unreadable roots and broken modules are logged and skipped.
 pub fn scan(rescan: bool) -> Vec<PluginInfo> {
-    scan_both(rescan).0
+    scan_both(rescan, &[]).0
 }
 
 /// The installed VST3 **instruments** (classes declaring `Instrument`), sorted by name: what
 /// the Channel Rack offers. Same cache, same rules and same cost as [`scan`]; one rescan
 /// refreshes both lists.
 pub fn scan_instruments(rescan: bool) -> Vec<PluginInfo> {
-    scan_both(rescan).1
+    scan_both(rescan, &[]).1
 }
 
 /// Folders of plugins that ship with the app (Synkopa Demo Synth), scanned with every list.
@@ -368,12 +372,29 @@ pub fn add_bundled_dir(dir: PathBuf) {
     }
 }
 
-fn scan_both(rescan: bool) -> (Vec<PluginInfo>, Vec<PluginInfo>) {
+/// Locations included without adding a user folder.
+pub fn search_folders() -> Vec<PathBuf> {
+    let mut roots = default_search_paths();
+    roots.extend(BUNDLED.lock().iter().filter(|dir| dir.is_dir()).cloned());
+    let mut seen = std::collections::HashSet::new();
+    roots.retain(|p| seen.insert(p.clone()));
+    roots
+}
+
+pub fn scan_both(rescan: bool, custom: &[PathBuf]) -> (Vec<PluginInfo>, Vec<PluginInfo>) {
     static SCANNER: OnceLock<ModuleScan<ScannedClass>> = OnceLock::new();
     type Lists = (Vec<PluginInfo>, Vec<PluginInfo>);
-    static LIST: Mutex<Option<Lists>> = Mutex::new(None);
+    static LIST: Mutex<Option<(Vec<PathBuf>, Lists)>> = Mutex::new(None);
+    let cached = || LIST.lock().as_ref().filter(|(folders, _)| folders == custom).map(|(_, lists)| lists.clone());
     if !rescan {
-        if let Some(lists) = LIST.lock().clone() {
+        if let Some(lists) = cached() {
+            return lists;
+        }
+    }
+    static DISCOVER: Mutex<()> = Mutex::new(());
+    let _discover = DISCOVER.lock();
+    if !rescan {
+        if let Some(lists) = cached() {
             return lists;
         }
     }
@@ -385,11 +406,12 @@ fn scan_both(rescan: bool) -> (Vec<PluginInfo>, Vec<PluginInfo>) {
     }
     let mut roots = default_search_paths();
     roots.extend(bundled);
+    roots.extend_from_slice(custom);
     let effects = scan_with_filter(scanner, &roots, rescan, ScannedClass::is_effect);
     // the pass above opened whatever was new: this one reads the cache
     let instruments = scan_with_filter(scanner, &roots, false, ScannedClass::is_instrument);
     let lists = (effects, instruments);
-    *LIST.lock() = Some(lists.clone());
+    *LIST.lock() = Some((custom.to_vec(), lists.clone()));
     lists
 }
 

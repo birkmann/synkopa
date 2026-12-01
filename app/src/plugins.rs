@@ -374,10 +374,14 @@ impl Plugins {
             category: p.category,
             unsupported: None,
         };
-        let mut plugins: Vec<ScanEntry> = wave_vst3::scan(rescan).into_iter().map(vst3).collect();
-        // the effects' scan opened whatever was new: this reads the same cache
-        let instruments: Vec<ScanEntry> = wave_vst3::scan_instruments(false).into_iter().map(vst3).collect();
         let mut unavailable = HashMap::new();
+        let folders = crate::plugin_folders::custom().unwrap_or_else(|e| {
+            unavailable.insert(PluginRef::VST3.to_owned(), format!("Could not read custom VST3 folders: {e}"));
+            Vec::new()
+        });
+        let (effects, instruments) = wave_vst3::scan_both(rescan, &folders);
+        let mut plugins: Vec<ScanEntry> = effects.into_iter().map(vst3).collect();
+        let instruments = instruments.into_iter().map(vst3).collect();
         if cfg!(target_os = "linux") {
             match wave_lv2::scan(rescan) {
                 Ok(list) => plugins.extend(list.into_iter().map(|p| ScanEntry {
@@ -397,6 +401,17 @@ impl Plugins {
         let r = ScanResult { plugins, instruments, unavailable };
         *self.known.lock() = Some(r.clone());
         r
+    }
+
+    pub fn thumbnail(&self, path: &str, cid: &str) -> Option<String> {
+        let listed =
+            self.known.lock().as_ref().is_some_and(|s| {
+                s.plugins.iter().chain(&s.instruments).any(|p| p.format == PluginRef::VST3 && p.path == path && p.cid == cid)
+            });
+        if !listed {
+            return None;
+        }
+        crate::plugin_snapshot::thumbnail(std::path::Path::new(path), cid)
     }
 
     /// A scanned effect: from the last scan, else a scan that opens nothing new.

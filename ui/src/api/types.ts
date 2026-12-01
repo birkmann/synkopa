@@ -914,6 +914,7 @@ export interface PluginInfo { format: PluginFormat; path: string; cid: string; n
  * `plugin_scan`: the effects, the VST3 instruments (Channel Rack), and per format why it is unavailable on this
  * machine (LV2 without liblilv). `instruments` is absent from an older backend.
  */
+export interface PluginFolders { supported: boolean; standard: string[]; custom: string[] }
 export interface PluginScan { plugins: PluginInfo[]; instruments?: PluginInfo[]; unavailable: Partial<Record<PluginFormat, string>> }
 /** A plugin that was loaded when the last session ended without exiting: one of these may be why Synkopa died. */
 export interface PluginCrashSuspect { format: string; cid: string; name: string; path: string }

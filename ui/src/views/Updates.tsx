@@ -7,6 +7,7 @@ import type { Release } from '../lib/changelog';
 import { projectNew } from '../state/actions';
 import { checkUpdates, closeUpdateDialog, closeWelcome, closeWhatsNew, installUpdate, openReleasePage, openUpdateDialog, setAutoUpdate, showWhatsNew, startUpdate, upd } from '../state/updates';
 import { DialogBoundary } from '../ui/PanelBoundary';
+import { SettingsHeading } from './SettingsHeading';
 import { modal } from '../ui/modal';
 
 const mb = (n: number) => (n / 1e6).toFixed(n >= 1e8 ? 0 : 1);
@@ -210,16 +211,16 @@ function WhatsNew(p: { news: Release[]; from: string | null }) {
 }
 
 /** Settings → General → Updates. `OnOff` is the Settings dialog's own switch. */
-export function UpdatesSettings(p: { OnOff: (a: { on: () => boolean; set: (v: boolean) => void; title?: string }) => unknown }) {
+export function UpdatesSettings(p: { OnOff: (a: { label: string; on: () => boolean; set: (v: boolean) => void; title?: string }) => unknown }) {
   const s = () => upd();
   return (
     <>
-      <div class="sechd">{t('d.upd.sec')}</div>
+      <SettingsHeading icon="updates" label={t('d.upd.sec')} />
       <div class="form">
         <label>{t('d.upd.version')}</label>
         <div class="updrow"><b>{s().current || '—'}</b><button class="smallbtn" onClick={() => showWhatsNew()}>{t('d.upd.whatsnew')}</button></div>
         <label>{t('d.upd.auto')}</label>
-        {p.OnOff({ on: () => s().autoUpdate, set: v => void setAutoUpdate(v), title: t('d.upd.auto.tip') }) as never}
+        <div class="ctl">{p.OnOff({ label: t('d.upd.auto'), on: () => s().autoUpdate, set: v => void setAutoUpdate(v), title: t('d.upd.auto.tip') }) as never}</div>
         <label />
         <div class="updrow">
           <button class="smallbtn" disabled={s().phase !== 'idle' && s().phase !== 'available'} onClick={() => void checkUpdates(true)}>{s().phase === 'checking' ? t('d.upd.checking') : t('d.upd.check')}</button>

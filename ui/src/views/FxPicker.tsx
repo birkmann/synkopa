@@ -10,7 +10,7 @@ import { lang, t as tr, tName, type TranslationKey } from '../lib/i18n';
 import { presetList } from '../lib/presets';
 import * as A from '../state/actions';
 import { S } from '../state/store';
-import { ensurePluginScan, pluginScan, runPluginScan, setPluginScan } from '../state/pluginScan';
+import { ensurePluginScan, pluginScan, runPluginScan } from '../state/pluginScan';
 import { say, setU, U } from '../state/ui';
 import { openNotebook } from '../state/notebook';
 import { NOTEBOOK_ICON } from './Notebook';
@@ -96,8 +96,6 @@ const toggleFav = (key: string) => { const f = favs().includes(key) ? favs().fil
 const scan = pluginScan;
 const runScan = (rescan: boolean) => void runPluginScan(rescan);
 const ensureScan = ensurePluginScan;
-/** Lets "Add plugin…" share a fresh rescan with the picker. */
-export { setPluginScan };
 
 /** Project tools that open their own window instead of adding an effect. */
 const tools = (): Entry[] => [{ key: 'tool:notebook', tool: 'notebook', name: tr('c.picker.notebook'), desc: tr('c.picker.notebookDesc'), presets: 0 }];

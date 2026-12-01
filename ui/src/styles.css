@@ -1093,40 +1093,42 @@ select option { background: var(--bg4); color: var(--fg); }
 .cname .cicon { margin-right: 4px; }
 .strip .micon { margin-right: 3px; vertical-align: -1px; }
 
-/* settings dialog (views/Settings): a tab sidebar with coloured icon tiles, then a pane of cards */
-.dialog.setdlg { width: min(920px, 95vw); height: min(680px, 92vh); max-height: none; padding: 0; display: flex; overflow: hidden; border-radius: 12px; }
-.setdlg .settabs { flex: none; width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; background: var(--bg3); border-right: 1px solid var(--line); overflow-y: auto; }
-.setdlg .settitle { display: flex; align-items: center; gap: 8px; padding: 2px 8px 14px; font: 600 14px var(--sans); color: var(--fg-hi); }
-.setdlg .settabs button { display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; color: var(--fg2); padding: 6px 8px; border-radius: 7px; cursor: pointer; font: 500 12.5px var(--sans); }
+/* settings dialog (views/Settings): category navigation and a flat list of preferences */
+.dialog.setdlg { width: min(1020px, 96vw); height: min(710px, 92vh); max-height: none; padding: 0; display: flex; overflow: hidden; border-radius: 12px; }
+.setdlg .settabs { flex: none; width: 200px; display: flex; flex-direction: column; gap: 2px; padding: 24px 12px; background: var(--bg3); border-right: 1px solid var(--line); overflow-y: auto; }
+.setdlg .settitle { display: flex; align-items: center; gap: 8px; padding: 0 10px 24px; font: 600 14px var(--sans); color: var(--fg-hi); }
+.setdlg .settabs button { display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; color: var(--fg2); padding: 10px; border-radius: 6px; cursor: pointer; font: 500 13px var(--sans); }
 .setdlg .settabs button:hover { background: var(--bg6); color: var(--fg-hi); }
-.setdlg .settabs button.on { background: var(--sel-bg); color: var(--fg-hi); }
+.setdlg .settabs button.on { background: var(--tone2); color: var(--fg-hi); }
 .setdlg .settabs button:focus-visible { outline: 1px solid var(--blue); outline-offset: -1px; }
-.setdlg .settile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
-.setdlg .settile.big { width: 38px; height: 38px; border-radius: 10px; }
-.setdlg .settile.plain { width: 18px; height: 18px; }
-.setdlg .setmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.setdlg .setph { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 18px 14px 22px; border-bottom: 1px solid var(--line); }
+.setdlg .setmain { --inset: clamp(16px, 3.5vw, 48px); flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.setdlg .setph { flex: none; display: flex; align-items: center; gap: 12px; padding: 28px var(--inset) 16px; }
 .setdlg .setphtx { flex: 1; min-width: 0; }
-.setdlg .setph h2 { margin: 0; font: 600 16px var(--sans); color: var(--fg-hi); }
-.setdlg .setph p { margin: 2px 0 0; font: 12px var(--sans); color: var(--fg4); }
+.setdlg .setph h2 { margin: 0; font: 600 22px var(--sans); color: var(--fg-hi); }
+.setdlg .setph p { margin: 5px 0 0; font: 13px var(--sans); color: var(--fg4); }
 .setdlg .setx { flex: none; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--fg3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .setdlg .setx:hover { background: var(--line); color: var(--fg-hi); }
 /* overflow-anchor off: a tab switch swaps the whole content and the tab's scroll resets to the
    top — anchoring would drag the pane back down while the new section's async sections settle. */
-.setdlg .setpane { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overflow-anchor: none; padding: 4px 12px 22px 22px; }
+.setdlg .setpane { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overflow-anchor: none; padding: 0 var(--inset) 28px; }
 .setdlg .setpane::-webkit-scrollbar-thumb { background: var(--fg5); }
 .setdlg .setpane:focus-visible { outline: 1px solid var(--blue); outline-offset: -1px; }
-.setdlg .setpane > .form:first-child { margin-top: 18px; }
-.setdlg .sechd { margin: 18px 0 8px; padding: 0 2px; border: 0; font: 600 10.5px var(--sans); letter-spacing: .09em; color: var(--fg4); text-transform: uppercase; }
-/* each .form is a card; rows are label | control, separated by hairlines */
-.setdlg .setpane .form { grid-template-columns: minmax(170px, 40%) minmax(0, 1fr); gap: 0; padding: 2px 16px; background: var(--bg4); border: 1px solid var(--line); border-radius: 10px; }
-.setdlg .setpane .form > * { padding: 11px 0; min-width: 0; }
+.setdlg .sechd { text-transform: none; letter-spacing: normal; margin: 22px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font: 600 14px var(--sans); color: var(--fg-hi); }
+.setdlg .setpane .form { grid-template-columns: minmax(0, 1fr) minmax(0, 44%); gap: 0; }
+@media (min-width: 641px) { .setdlg .form:has(> .lab):has(.setswitch):not(:has(.seg2)) { grid-template-columns: minmax(0, 1fr) 64px; } }
+.setdlg .setpane .form > * { padding: 10px 0; min-width: 0; }
 .setdlg .setpane .form > :nth-child(odd) { padding-right: 18px; }
 .setdlg .setpane .form > :nth-child(n+3) { border-top: 1px solid var(--line); }
-.setdlg .setpane .form > label, .setdlg .setpane .form .lab > span { font: 500 12.5px var(--sans); color: var(--fg); }
+.setdlg .setpane .form > label, .setdlg .setpane .form .lab > span { font: 500 13px var(--sans); color: var(--fg-hi); }
 .setdlg .setpane .form .lab { display: flex; flex-direction: column; gap: 3px; }
-.setdlg .setpane .form .lab small { font: 11px/1.4 var(--sans); color: var(--fg4); }
-.setdlg .setpane .form .ctl { display: flex; align-items: center; }
+.setdlg .setpane .form .lab small { font: 12px/1.45 var(--sans); color: var(--fg3); }
+.setdlg .setpane .form .ctl { display: flex; align-items: center; justify-content: flex-end; }
+.setdlg .seg2 { max-width: 100%; flex-wrap: wrap; }
+.setswitch { width: 32px; height: 18px; padding: 2px; border: 0; border-radius: 10px; background: var(--fg5); cursor: pointer; }
+.setswitch::before { content: ''; display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--bg1); }
+.setswitch[aria-checked="true"] { background: var(--blue); }
+.setswitch[aria-checked="true"]::before { transform: translateX(14px); background: var(--on-accent); }
+.setswitch:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .setdlg .setpane .form .sel { height: 30px; max-width: 360px; background: var(--bg1); border-color: var(--line2); border-radius: 6px; font-size: 12px; padding: 0 8px; }
 .setdlg .setpane .form .sel:hover:not(:disabled) { border-color: var(--line3); }
 .setdlg .setpane .form .sel:focus { outline: none; border-color: var(--blue); }
@@ -1162,7 +1164,7 @@ select option { background: var(--bg4); color: var(--fg); }
 .themesys .systx { flex: 1; min-width: 0; }
 .themesys b { display: block; font: 600 12.5px var(--sans); color: var(--fg-hi); }
 .themesys small { display: block; margin-top: 2px; font: 11px var(--sans); color: var(--fg4); }
-@media (max-width: 640px) { .setdlg .settabs { width: 64px; } .setdlg .settabs button span:last-child, .setdlg .settitle { display: none; } .setdlg .setpane .form { grid-template-columns: 1fr; } .setdlg .setpane .form > :nth-child(n+2) { border-top: 0; } }
+@media (max-width: 640px) { .setdlg .settabs { width: 64px; } .setdlg .settabs button > span, .setdlg .settitle { display: none; } .setdlg .setpane .form { grid-template-columns: 1fr; } .setdlg .setpane .form > :nth-child(even) { padding-top: 0; border-top: 0; } .setdlg .setpane .form .ctl { justify-content: flex-start; } }
 
 /* channel settings window (views/ChannelWindow) */
 .chanwin .chicon { display: inline-flex; margin-right: 2px; }
@@ -2047,9 +2049,6 @@ button.chip { color: var(--fg); }
 .cmdfind, .fxp-ft, .fxcl-ft { background: color-mix(in srgb, var(--bg0) 25%, transparent); }
 .misslist > li:nth-child(even), .midilist > li:nth-child(even) { background: var(--tone1); }
 .chanwin .smpgrp + .smpgrp { margin-left: 10px; }
-/* settings: each group is a tone card; its rows need no rules */
-.setdlg .setpane .form { border: 0; background: var(--tone1); }
-.setdlg .setpane .form > :nth-child(n+3) { border-top-color: transparent; }
 /* graphs and wells are darker than the panel already */
 .smpwin .smpwave, .smpwin .envgraph, .syn-plot { border-color: transparent; }
 /* synth: cards keep their coloured top line and lose the box */

@@ -51,6 +51,7 @@ sha2.workspace = true
 libc = "0.2"
 base64.workspace = true
 tempfile = "3"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2.5"

@@ -1,0 +1,99 @@
+.setdlg .setsection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setsection svg {
+  color: var(--fg3);
+  flex-shrink: 0;
+}
+
+.setdlg .setpane .form .setchoice {
+  width: 128px;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+@media (min-width: 641px) {
+  .setdlg .setpane .form:has(> .lab):has(.setchoice) {
+    grid-template-columns: minmax(0, 1fr) 144px;
+  }
+}
+
+.setdlg .setpane .form select.sel {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='%238a93a3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+}
+
+.setdlg .setmain .setph h2 {
+  font-size: 25px;
+  letter-spacing: -.025em;
+}
+
+.setdlg .setmain .sechd {
+  font-size: 16px;
+  letter-spacing: -.015em;
+}
+
+.setdlg .setsection svg {
+  color: var(--blue-hi);
+  width: 18px;
+  height: 18px;
+}
+
+@font-face {
+  font-family: "Language flags";
+  src: url("../assets/flags/language-flags.ttf") format("truetype");
+  unicode-range: U+1F1E6-1F1FF;
+}
+
+.language-field { position: relative; max-width: 100%; }
+.language-field::before, .language-flag {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 16px;
+  font: 14px/1 "Language flags", sans-serif;
+  pointer-events: none;
+}
+.language-field::before {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+[data-flag="en"]::before { content: '🇬🇧' / ''; }
+[data-flag="pl"]::before { content: '🇵🇱' / ''; }
+.setdlg .setpane .form select.setlanguage { padding-left: 35px; }
+
+.menu.settings-menu { padding: 3px; }
+.menu.settings-menu .mi { padding: 0 5px; height: 28px; }
+.menu.settings-menu .mi > .row { width: 100%; }
+.menu.settings-menu .mico { order: 1; margin-left: auto; }
+
+.plugin-scan-actions, .plugin-inventory li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.plugin-scan-actions { flex-wrap: wrap; margin: 12px 0 18px; }
+.plugin-folders summary { cursor: pointer; color: var(--fg); padding: 8px 0; }
+.plugin-inventory { list-style: none; padding: 0; margin: 0; }
+.plugin-inventory li { padding: 9px 0; border-bottom: 1px solid var(--line); font: 13px var(--sans); overflow-wrap: anywhere; }
+.plugin-inventory small { display: block; color: var(--fg3); margin-top: 2px; }
+.plugin-folders .smallbtn { flex: none; }
+.plugin-folders > button { margin-top: 8px; }
+
+.plugin-search { display: flex; align-items: center; gap: 8px; flex: 1 1 170px; min-width: 0; height: 32px; padding: 0 10px; color: var(--fg3); background: var(--bg1); border: 1px solid var(--line2); border-radius: 6px; }
+.plugin-search:focus-within { border-color: var(--blue); }
+.plugin-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: 13px var(--sans); }
+.setdlg .plugin-scan-actions { margin-bottom: 4px; gap: 8px; }
+.setdlg .plugin-scan-actions button { display: inline-flex; align-items: center; gap: 6px; height: 32px; }
+.setdlg .plugin-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; }
+.plugin-heading small, .plugin-heading span { font: 12px var(--sans); color: var(--fg3); }
+.plugin-heading span { margin-left: auto; }
+.plugin-results li { justify-content: flex-start; min-height: 48px; }
+.plugin-art { display: inline-grid; place-items: center; flex: none; width: 44px; height: 30px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+.plugin-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.plugin-name { min-width: 0; }
+.plugin-format { margin-left: auto; font: 11px var(--mono); color: var(--fg3); }

@@ -137,7 +137,7 @@ export function SelectPopup() {
       return (
         <PopupBoundary name={t('d.ui.pn.list')} x={o().x} y={o().y} close={close} class="selpop">
           <div class="backdrop selpop-veil" onPointerDown={e => { e.preventDefault(); closeSelectPopup(); }} onContextMenu={e => e.preventDefault()} />
-          <div ref={el => { listEl = el; }} class="menu selpop" role="listbox" style={{
+          <div ref={el => { listEl = el; }} class={['menu selpop', { 'settings-menu': !!o().el.closest('.setdlg') }]} role="listbox" style={{
             left: Math.max(4, Math.min(o().x, window.innerWidth - Math.max(o().w, 120) - 4)) + 'px',
             ...(o().up ? { bottom: window.innerHeight - o().y + 'px' } : { top: o().y + 'px' }),
             'min-width': o().w + 'px', 'max-height': o().maxH + 'px',
@@ -151,6 +151,7 @@ export function SelectPopup() {
                   onClick={() => pick(i())}>
                   <span class="row" style={{ gap: '8px' }}>
                     <span class="mico"><Show when={r.value === o().el.value}><svg viewBox={CHECK_GLYPH.vb} width="12" height="12" fill="currentColor"><path d={CHECK_GLYPH.d} /></svg></Show></span>
+                    <Show when={o().el.classList.contains('setlanguage')}><span class="language-flag" aria-hidden="true" data-flag={r.value} /></Show>
                     <span class="ell">{r.label}</span>
                   </span>
                 </button>

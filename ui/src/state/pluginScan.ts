@@ -11,19 +11,29 @@ let scanning: Promise<PluginScan> | null = null;
 /** The last scan, or null while none has finished. */
 export const pluginScan = scan;
 
-/** Scans (`rescan`: also opens new or changed modules); resolves with the result. One at a time. */
-export function runPluginScan(rescan: boolean): Promise<PluginScan> {
-  if (scanning) return scanning;
+let probing = false;
+export function requestPluginScan(rescan: boolean, foldersChanged = false): Promise<PluginScan> {
+  if (scanning) {
+    if (!rescan || (probing && !foldersChanged)) return scanning;
+    return scanning.catch(() => undefined).then(() => requestPluginScan(true));
+  }
+  const previous = scan();
+  probing = rescan;
   if (rescan) setScan(null);
-  scanning = be().pluginScan(rescan)
-    .catch(e => { say(String(e)); return { plugins: [], instruments: [], unavailable: {} } as PluginScan; })
-    .then(r => { setScan(r); return r; })
+  scanning = be().pluginScan(rescan).then(r => { setScan(r); return r; })
+    .catch(e => { setScan(previous); throw e; })
     .finally(() => { scanning = null; });
   return scanning;
 }
 
-/** Starts the cached scan (opens nothing) if none has run yet. */
-export const ensurePluginScan = () => { if (!scan()) void runPluginScan(false); };
+/** Legacy menus report failures through the status bar and stay usable for a retry. */
+export function runPluginScan(rescan: boolean): Promise<PluginScan> {
+  return requestPluginScan(rescan).catch(e => {
+    say(String(e));
+    const fallback = scan() ?? { plugins: [], instruments: [], unavailable: {} };
+    setScan(fallback);
+    return fallback;
+  });
+}
 
-/** Shares a scan made elsewhere (Settings' rescan) with every list. */
-export const setPluginScan = (s: PluginScan) => setScan(s);
+export const ensurePluginScan = () => { if (!scan()) void runPluginScan(false); };
