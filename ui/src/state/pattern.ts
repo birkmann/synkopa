@@ -263,16 +263,20 @@ export function toggleRoll() {
 export function toggleRollShown() { if (leaveMixView()) return openRoll(); if (docked('roll')) { if (U.rollWin) closeRoll(); else openRoll(); } else toggleRoll(); }
 /** Escape: close the top floating pattern window when it is above every effect window (never a docked panel). True when one closed. */
 /**
- * Open a pattern from the playlist / browser: make it current and show the Channel Rack. Always
- * the rack: it used to open the Piano roll instead when one channel played the pattern, so the
- * same double-click showed different windows (the roll is one click away on the row's mini roll, or F7).
+ * Open a pattern (make it current, show the Channel Rack). `dbl`: the Playlist's double-click (the
+ * grid, or its "Edit pattern" menu item): with the setting on (FL's "Edit patterns in > Piano
+ * roll"), a pattern that plays through exactly one channel opens the Piano roll on that channel
+ * instead; several channels (or none) always open the rack, which shows every row. Every other
+ * caller (a Browser click, the pattern panel's Open) keeps the rack — a click on a browser row
+ * must not throw a full-screen roll, and its tooltip says so.
  */
-export function openPattern(id: Id) {
+export function openPattern(id: Id, dbl = false) {
   setCurPattern(id, true);
   const pt = patById(id); if (!pt) return;
   const used = [...new Set(pt.notes.map(n => n.ch))];
-  if (used.length === 1) selectChannel(used[0]);
-  openRack();
+  if (used.length !== 1 || !chanById(used[0])) return openRack();
+  selectChannel(used[0]);
+  if (dbl && prefs().dblPatternRoll) openRoll(used[0]); else openRack();
 }
 /** Select a channel; the mixer follows to the insert it plays through (FL), so mixing it needs no hunt for the strip. */
 export function selectChannel(id: Id) {

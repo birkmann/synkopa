@@ -278,6 +278,7 @@ function GeneralSection() {
       <SettingsHeading icon="edit" label={t('d.set.sec.edit')} />
       <div class="form">
         <Row label={t('d.set.audition')} desc={t('d.set.audition.tip')}><OnOff label={t('d.set.audition')} on={() => prefs().noteAudition} set={v => setPref('noteAudition', v)} /></Row>
+        <Row label={t('d.set.dblRoll')} desc={t('d.set.dblRoll.tip')}><OnOff label={t('d.set.dblRoll')} on={() => prefs().dblPatternRoll} set={v => setPref('dblPatternRoll', v)} /></Row>
         <Row label={t('d.set.mixAssist')} desc={t('d.set.mixAssist.tip')}><OnOff label={t('d.set.mixAssist')} on={() => prefs().mixAssistant} set={v => setPref('mixAssistant', v)} /></Row>
         <Row label={t('d.set.hints')} desc={t('d.set.hints.tip')}><OnOff label={t('d.set.hints')} on={() => prefs().hints} set={v => setPref('hints', v)} /></Row>
         <Row label={t('d.set.askBtn')} desc={t('d.set.askBtn.tip')}><OnOff label={t('d.set.askBtn')} on={() => prefs().askButton} set={v => setPref('askButton', v)} /></Row>

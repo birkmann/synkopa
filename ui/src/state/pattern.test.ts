@@ -19,6 +19,7 @@ let A: typeof import('./actions');
 let store: typeof import('./store');
 let ui: typeof import('./ui');
 let edit: typeof import('./edit');
+let prefsM: typeof import('./prefs');
 const sync = () => syncEngine(mock, store, edit);
 
 beforeEach(async () => {
@@ -30,6 +31,7 @@ beforeEach(async () => {
   A = await import('./actions');
   store = await import('./store');
   ui = await import('./ui');
+  prefsM = await import('./prefs');
   await sync();
   ui.setU({ rackWin: null, rollWin: null, mixView: false });
 });
@@ -62,6 +64,63 @@ describe('switching patterns shows them', () => {
   it('a pick that does not exist opens nothing', () => {
     P.pickPatternNum(9);
     expect(ui.U.rackWin).toBeNull();
+  });
+});
+
+describe('double-click on a pattern clip (the Piano roll setting)', () => {
+  const last = () => store.S.project.patterns[store.S.project.patterns.length - 1];
+  /** A pattern at the end of the list with a note on each of `chs` (a fresh one when the last has notes). */
+  const patWithNotes = async (chs: number[]) => {
+    P.setCurPattern(last().id, true);
+    if (last().notes.length) { P.newPattern(); await sync(); }
+    edit.commit([P.putNotes(last(), chs.map(ch => ({ ch, step: 0, len: 1 })))], 'test');
+    await sync();
+    return last().id;
+  };
+  /** A fresh pattern with no notes (a fresh one when the last has notes). */
+  const blankPat = async () => {
+    P.setCurPattern(last().id, true);
+    if (last().notes.length) { P.newPattern(); await sync(); }
+    return last().id;
+  };
+  it('default off: even a one-channel pattern opens the Channel Rack', async () => {
+    expect(prefsM.prefs().dblPatternRoll).toBe(false);
+    const id = await patWithNotes([P.channels()[0].id]);
+    P.openPattern(id);
+    expect(ui.U.rackWin).not.toBeNull();
+    expect(ui.U.rollWin).toBeNull();
+  });
+  it('on: a one-channel pattern opens the Piano roll on that channel', async () => {
+    prefsM.setPref('dblPatternRoll', true);
+    const ch = P.channels()[0].id;
+    const id = await patWithNotes([ch]);
+    P.openPattern(id, true);
+    expect(ui.U.rollWin).not.toBeNull();
+    expect(ui.U.rackWin).toBeNull();
+    expect(ui.U.pat).toBe(id);
+    expect(ui.U.selCh).toBe(ch);
+  });
+  it('on: a plain openPattern (a Browser click, the pattern panel) still opens the Channel Rack', async () => {
+    prefsM.setPref('dblPatternRoll', true);
+    const id = await patWithNotes([P.channels()[0].id]);
+    P.openPattern(id); // no `dbl`: the Browser click / pattern-panel Open path
+    expect(ui.U.rackWin).not.toBeNull();
+    expect(ui.U.rollWin).toBeNull();
+  });
+  it('on: a pattern on several channels still opens the Channel Rack', async () => {
+    prefsM.setPref('dblPatternRoll', true);
+    const [a, b] = P.channels();
+    const id = await patWithNotes([a.id, b.id]);
+    P.openPattern(id);
+    expect(ui.U.rackWin).not.toBeNull();
+    expect(ui.U.rollWin).toBeNull();
+  });
+  it('on: an empty pattern still opens the Channel Rack', async () => {
+    prefsM.setPref('dblPatternRoll', true);
+    const id = await blankPat();
+    P.openPattern(id);
+    expect(ui.U.rackWin).not.toBeNull();
+    expect(ui.U.rollWin).toBeNull();
   });
 });
 

@@ -8,6 +8,11 @@ shown in the app after an update and is published as the release notes (see
 
 ### Added
 
+- **Piano roll on double-click (option).** Turn on **Settings → Editing → Piano roll on
+  double-click** and double-clicking a pattern clip in the Playlist opens the **Piano roll**
+  on its channel — when the pattern plays through a single channel, as with a melody or a
+  bassline. Patterns on several channels (or empty ones) still open the Channel Rack. Off by
+  default; the Channel Rack stays the double-click result everywhere otherwise.
 - **MIDI learn.** Right-click any automatable parameter — a mixer fader, an effect knob, a
   hosted plugin parameter — and pick **Learn MIDI CC…**, then move a knob or slider on your
   MIDI controller: the binding is saved with the project. A bound control takes over only

@@ -1184,7 +1184,7 @@ export function Playlist() {
       }
       A.openEditor(h.c.id);
     }
-    if (h.c.kind === 'pat') openPattern(h.c.ref);
+    if (h.c.kind === 'pat') openPattern(h.c.ref, true);
   };
 
   // ---------- automation envelope editing (inline, after a double-click on an automation clip) ----------
@@ -1436,7 +1436,7 @@ export function Playlist() {
       ] },
       ...(isPat ? [
         { t: 'sec', label: 'Pattern' } as MenuItem,
-        { t: 'item', label: tl('a.pl.editPattern'), kbd: tl('a.pl.dblClick'), act: () => openPattern(c.ref) } as MenuItem,
+        { t: 'item', label: tl('a.pl.editPattern'), kbd: tl('a.pl.dblClick'), act: () => openPattern(c.ref, true) } as MenuItem,
         { t: 'item', label: tl('a.pl.makeUnique'), act: () => A.makeUnique(c) } as MenuItem,
       ] : [
         // the audio clip's own menu holds what is done to the clip from here; its volume, stretch method
