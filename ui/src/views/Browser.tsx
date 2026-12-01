@@ -19,7 +19,7 @@ import { dropClipAt, dropPatternsAt, gridPoint } from './Playlist';
 import { rangeSelect, toggleSelect } from '../lib/mixer';
 import { patternPreview } from './playlistDraw';
 import { setPreviewWave } from '../state/previewWave';
-import { addSampler, addSamplerFiles, chanById, channels, newPattern, openPattern, replaceWithFile, replaceWithSource, showPatternWindow, type SampleFile } from '../state/pattern';
+import { addSampler, addSamplerFiles, chanById, channels, loadIntoOpenSampler, newPattern, openPattern, replaceWithFile, replaceWithSource, showPatternWindow, type SampleFile, type SamplerLoad } from '../state/pattern';
 import { libGroup, STD_KIT } from '../state/library';
 import { browserSources, FACTORY_FILES } from '../lib/factory';
 import { flatten, groupFiles, groupOpen, GHEAD_H, matches, ROW_H, searchTerms, stepIndex, windowRange, type FlatItem } from '../lib/libraryView';
@@ -28,6 +28,19 @@ import { libFileGlyph, libGroupGlyph, type MenuGlyph } from '../ui/menuIcons';
 import { patternItemMenu } from './patternShared';
 import { InstIcon, patternIcon, sampleIcon } from '../ui/instIcons';
 import { PanelBoundary } from '../ui/PanelBoundary';
+
+/**
+ * A sample row's middle button (FL): load the sample into the open sampler window; with none open it
+ * does nothing. The press never starts the browser's autoscroll or a (Linux) primary-selection paste.
+ */
+const middleLoad = (item: () => SamplerLoad) => ({
+  onMouseDown: (e: MouseEvent) => {
+    if (e.button !== 1) return;
+    e.preventDefault(); e.stopPropagation();
+    void loadIntoOpenSampler(item());
+  },
+  onAuxClick: (e: MouseEvent) => { if (e.button === 1) e.preventDefault(); },
+});
 
 /**
  * Drag something from the browser with a ghost label; `onDrop` gets the release point. `over`
@@ -244,6 +257,7 @@ function AudioTab() {
           <For each={list()}>
             {s => (
               <div class={['sitem', { on: U.cur?.kind === 'audio' && U.cur.ref === s.id, playing: U.previewing && U.previewPath === srcKey(s.id) }]} title={t('d.br.src.tip')}
+                {...middleLoad(() => ({ source: s.id }))}
                 onPointerDown={e => {
                   pick('audio', s.id, s.name, s.color, e);
                   if (e.button === 0) previewSource(s);
@@ -510,6 +524,7 @@ function FileRow(props: { f: LibFile; k: string; sub: boolean }) {
   const f = props.f, color = GROUP_COLOR.get(f.group);
   return (
     <div class={['fitem', { playing: U.previewing && U.previewPath === f.path, sel: rowSelected(props.k, f.path), sub: props.sub }]} data-path={f.path} title={t('d.br.file.tip')}
+      {...middleLoad(() => ({ file: f }))}
       onContextMenu={e => {
         e.preventDefault(); setLib('sel', { key: props.k, path: f.path });
         openMenu(e.clientX, e.clientY, fileRowMenu(f), 90);

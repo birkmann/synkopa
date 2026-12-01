@@ -199,6 +199,124 @@ describe('sampler channels from project audio', () => {
   });
 });
 
+describe('Browser middle-click loads into the open sampler (FL)', () => {
+  const sampler = async (root = 48) => {
+    const src = store.S.project.sources[0];
+    P.addSampler(src.id, root);
+    await sync();
+    return P.channels()[P.channels().length - 1];
+  };
+  const openOn = (id: number) => ui.setU('editor', { kind: 'channel', id, x: 0, y: 0, w: 620, z: 1 });
+
+  it('replaces the open sampler\'s sample, keeping its root key and settings, as one undo step', async () => {
+    const ch = await sampler(48);
+    const b = store.S.project.sources[1];
+    const was = store.plain(ch);
+    if (was.kind !== 'sample') throw new Error('kind');
+    openOn(ch.id);
+    expect(await P.loadIntoOpenSampler({ source: b.id })).toBe(true);
+    await sync();
+    const now = P.chanById(ch.id)!;
+    if (now.kind !== 'sample') throw new Error('kind');
+    expect(now.source).toBe(b.id);
+    expect(now.root).toBe(48);
+    expect(now.sampler).toEqual(was.sampler);
+    expect({ vol: now.vol, pan: now.pan, insert: now.insert, color: now.color }).toEqual({ vol: was.vol, pan: was.pan, insert: was.insert, color: was.color });
+    await A.undo(); await sync();
+    const back = P.chanById(ch.id)!;
+    expect(back.kind === 'sample' && back.source).toBe(was.source);
+  });
+  it('a library file keeps the sampler\'s root key, not the file\'s own', async () => {
+    const ch = await sampler(48);
+    openOn(ch.id);
+    const n = P.channels().length;
+    const loading = P.loadIntoOpenSampler({ file: { path: 'C:/samples/Kick 2.wav', name: 'Kick 2.wav', root: 62 } });
+    await new Promise(r => setTimeout(r, 60)); // the import answers, then its state reaches the store
+    await sync();
+    expect(await loading).toBe(true);
+    await sync();
+    const now = P.chanById(ch.id)!;
+    expect(now.kind === 'sample' && now.root).toBe(48);
+    expect(now.name).toBe('Kick 2');
+    expect(P.channels().length).toBe(n);
+  });
+  it('does nothing without a sampler window: no new channel, no change, no message', async () => {
+    const ch = await sampler();
+    const before = store.plain(store.S.project.channels);
+    ui.setU('editor', null);
+    ui.setU('readout', 'idle');
+    expect(await P.loadIntoOpenSampler({ source: store.S.project.sources[1].id })).toBe(false);
+    expect(await P.loadIntoOpenSampler({ file: { path: 'C:/x/Snare.wav' } })).toBe(false);
+    await sync();
+    expect(store.plain(store.S.project.channels)).toEqual(before);
+    expect(ui.U.readout).toBe('idle');
+    // the sample editor of an audio clip is not a sampler
+    ui.setU('editor', { kind: 'clip', id: store.S.project.clips[0]?.id ?? 1, x: 0, y: 0, w: 620, z: 1 });
+    expect(P.openSampler()).toBeNull();
+    // nor is a channel window of another instrument, or one tucked behind the workspace
+    P.addKeys(); await sync();
+    openOn(P.channels().find(c => c.kind === 'keys')!.id);
+    expect(P.openSampler()).toBeNull();
+    openOn(ch.id);
+    expect(P.openSampler()?.id).toBe(ch.id);
+    ui.setU({ plugsHidden: true, tuckZ: 5 });
+    expect(P.openSampler()).toBeNull();
+  });
+  it('auditioning leaves no trail: a sample it imported goes when the next one replaces it (same undo step)', async () => {
+    const ch = await sampler();
+    openOn(ch.id);
+    const load = async (path: string) => {
+      const p = P.loadIntoOpenSampler({ file: { path } });
+      await new Promise(r => setTimeout(r, 60)); await sync();
+      expect(await p).toBe(true); await sync();
+      const c = P.chanById(ch.id)!;
+      return c.kind === 'sample' ? c.source : -1;
+    };
+    const n0 = store.S.project.sources.length;
+    const a = await load('C:/x/Kick A.wav');
+    expect(store.S.project.sources.length).toBe(n0 + 1);
+    const b = await load('C:/x/Kick B.wav');
+    // A went with the swap; the starter sample the channel had before (not auditioned) stays
+    expect(store.S.project.sources.map(s => s.id)).not.toContain(a);
+    expect(store.S.project.sources.map(s => s.id)).toContain(b);
+    expect(store.S.project.sources.length).toBe(n0 + 1);
+    await A.undo(); await sync();
+    // one Ctrl+Z: the channel plays A again, and A is back
+    const back = P.chanById(ch.id)!;
+    expect(back.kind === 'sample' && back.source).toBe(a);
+    expect(store.S.project.sources.map(s => s.id)).toContain(a);
+  });
+  it('keeps an auditioned sample that something else now plays', async () => {
+    const ch = await sampler();
+    openOn(ch.id);
+    const p = P.loadIntoOpenSampler({ file: { path: 'C:/x/Kick A.wav' } });
+    await new Promise(r => setTimeout(r, 60)); await sync(); await p; await sync();
+    const c = P.chanById(ch.id)!;
+    const a = c.kind === 'sample' ? c.source : -1;
+    P.addSampler(a); await sync(); // a second channel plays it too
+    expect(P.sourceInUse(store.S.project, a)).toBe(true);
+    expect(await P.loadIntoOpenSampler({ source: store.S.project.sources[1].id })).toBe(true);
+    await sync();
+    expect(store.S.project.sources.map(s => s.id)).toContain(a);
+  });
+  it('ignores MIDI files', async () => {
+    const ch = await sampler();
+    openOn(ch.id);
+    expect(await P.loadIntoOpenSampler({ file: { path: 'C:/x/Groove.mid' } })).toBe(false);
+  });
+  it('quick clicks in a row: the last one wins', async () => {
+    const ch = await sampler();
+    openOn(ch.id);
+    const a = P.loadIntoOpenSampler({ file: { path: 'C:/x/Kick A.wav' } });
+    const b = P.loadIntoOpenSampler({ source: store.S.project.sources[1].id });
+    expect(await b).toBe(true);
+    expect(await a).toBe(false);
+    await sync();
+    const now = P.chanById(ch.id)!;
+    expect(now.kind === 'sample' && now.source).toBe(store.S.project.sources[1].id);
+  });
+});
+
 describe('Synkopa Instruments instruments', () => {
   const keysChan = () => P.channels().find(c => c.kind === 'keys') as Extract<ReturnType<typeof P.channels>[number], { kind: 'keys' }>;
   it('switches the instrument, renames a channel still named after it and drops the old articulation', async () => {
