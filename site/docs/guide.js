@@ -10,7 +10,7 @@ compact.addEventListener("change", syncMenu);
 
 const searchButton = document.querySelector("[data-search]");
 const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
-document.querySelector("[data-search-key]").textContent = shortcut;
+document.querySelectorAll("[data-search-key]").forEach(key => { key.textContent = shortcut; });
 
 function addDialog(className, label, markup) {
   const dialog = document.createElement("dialog");
@@ -154,6 +154,7 @@ function setupSearch() {
   });
   searchButton.hidden = false;
   searchButton.addEventListener("click", show);
+  document.querySelectorAll("[data-search-open]").forEach(button => { button.hidden = false; button.addEventListener("click", show); });
   document.addEventListener("keydown", event => {
     if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
     if (document.querySelector("dialog[open]") && !panel.open) return;

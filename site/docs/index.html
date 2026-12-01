@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="guide.css">
   <script defer src="guide.js"></script>
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="index.html"><img src="images/icon.png" width="24" height="24" alt="">Synkopa <span>Docs</span></a>
@@ -68,55 +68,99 @@
         </nav>
       </details>
     </aside>
-    <main id="main" tabindex="-1">
-      <header class="intro">
-        <h1>Synkopa user guide</h1>
-        <p class="lede">Synkopa is a free music-making app that works the FL Studio way: you build <strong>patterns</strong> in the Channel Rack, arrange them on the <strong>Playlist</strong> and mix them on the <strong>Mixer</strong>. This guide takes you from the first launch to an exported song.</p>
-        <p>This guide covers <a href="https://github.com/miskibin/synkopa/releases/tag/v0.9.40">Synkopa 0.9.40</a>. Find your installed version under <a href="setup.html#updates">File → Settings… → Updates</a>.</p>
-      </header>
+    <main id="main" tabindex="-1" class="home-main">
+      <section class="hero">
+        <div class="hero-text">
+          <p class="eyebrow">Synkopa Docs</p>
+          <h1>Make music<br>with Synkopa</h1>
+          <p class="hero-lede">A free music-making app that works the FL Studio way: build patterns in the Channel Rack, arrange them on the Playlist and mix them on the Mixer. Everything from first launch to an exported song.</p>
+          <button type="button" class="hero-search" data-search-open hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>Search the guide<kbd data-search-key>Ctrl K</kbd></button>
+          <nav class="hero-links" aria-label="Quick links">
+            <a href="first-song.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#start"/></svg>First song</a>
+            <a href="setup.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#download"/></svg>Install</a>
+            <a href="reference.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#keyboard"/></svg>Shortcuts</a>
+          </nav>
+        </div>
+        <figure class="hero-shot">
+          <img src="images/overview.webp" width="1600" height="900" alt="Synkopa with the Browser on the left, the Playlist in the center and the Mixer docked below.">
+          <figcaption>This guide covers <a href="https://github.com/miskibin/synkopa/releases/tag/v0.9.40">Synkopa 0.9.40</a>. Check yours under <a href="setup.html#updates">File → Settings… → Updates</a>.</figcaption>
+        </figure>
+      </section>
 
-      <ol class="path" aria-label="Start here">
-        <li><a href="setup.html">Install and set up</a><span>Install Synkopa and make sure you hear sound. 5 minutes.</span></li>
-        <li><a href="basics.html">How Synkopa works</a><span>Channels, patterns, the Playlist and the Mixer, and which window does what. 5 minutes.</span></li>
-        <li><a href="first-song.html">Make your first song</a><span>Drums, a melody, a short arrangement and an exported file. 10 minutes.</span></li>
-      </ol>
-      <h2 class="index-title">I want to…</h2>
-      <div class="workflow-index">
-        <section>
-          <h2><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#setup"/></svg></span>Set up</h2>
-          <ul>
-            <li><a href="setup.html#audio">Choose audio devices</a></li>
-            <li><a href="midi.html">Connect a MIDI keyboard</a></li>
-            <li><a href="projects.html#backup">Save or recover a project</a></li>
-          </ul>
-        </section>
-        <section>
-          <h2><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#edit"/></svg></span>Write and edit</h2>
-          <ul>
-            <li><a href="patterns.html">Write drums and notes</a></li>
-            <li><a href="arrangement.html">Turn patterns into a song</a></li>
-            <li><a href="audio-editing.html">Trim, stretch, or chop audio</a></li>
-            <li><a href="audio-analysis.html">Find the key, chords, and stems</a></li>
-          </ul>
-        </section>
-        <section>
-          <h2><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#record"/></svg></span>Record and finish</h2>
-          <ul>
-            <li><a href="record.html#comp">Record and comp takes</a></li>
-            <li><a href="vocal-production.html">Tune and process vocals</a></li>
-            <li><a href="mix.html">Route and mix tracks</a></li>
-            <li><a href="automation.html">Automate a control</a></li>
-            <li><a href="export.html">Export audio or share a project</a></li>
-          </ul>
-        </section>
-      </div>
-      <div class="link-cards">
-        <a href="plugins.html"><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#plug"/></svg></span><b>Choose a plugin</b><span>Find the right effect by describing what you hear.</span></a>
-        <a href="cli.html"><span class="tile"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#terminal"/></svg></span><b>Work from the command line</b><span>Script projects and connect a coding agent.</span></a>
-      </div>
-      <figure class="overview">
-        <a class="shot" href="images/overview.webp"><img src="images/overview.webp" width="1600" height="900" alt="Synkopa with the Browser on the left, the Playlist in the center, and the Mixer docked below."></a>
-      </figure>
+      <section class="home-block" aria-labelledby="start-title">
+        <p class="eyebrow">Start here</p>
+        <h2 id="start-title">Your first twenty minutes</h2>
+        <p class="block-lede">Three short guides, in order. After them you know every window and have a finished loop.</p>
+        <ol class="start-cards">
+          <li><a href="setup.html">
+            <span class="card-art"><img src="images/settings-audio.webp" alt="" loading="lazy"></span>
+            <span class="card-body"><span class="card-step">Step 1 · 5 min</span><b>Install and set up</b><span>Install Synkopa, pick your audio device and make sure you hear sound.</span></span>
+          </a></li>
+          <li><a href="basics.html">
+            <span class="card-art"><img src="images/overview.webp" alt="" loading="lazy"></span>
+            <span class="card-body"><span class="card-step">Step 2 · 5 min</span><b>How Synkopa works</b><span>Channels, patterns, the Playlist and the Mixer, and which window does what.</span></span>
+          </a></li>
+          <li><a href="first-song.html">
+            <span class="card-art"><img src="images/compose-arrange-after.webp" alt="" loading="lazy"></span>
+            <span class="card-body"><span class="card-step">Step 3 · 10 min</span><b>Make your first song</b><span>Program drums, add a melody, arrange a few bars and export the file.</span></span>
+          </a></li>
+        </ol>
+      </section>
+
+      <section class="home-block" aria-labelledby="journey-title">
+        <p class="eyebrow">Guides</p>
+        <h2 id="journey-title">From first beat to finished track</h2>
+        <p class="block-lede">Follow the path or jump to what you need.</p>
+        <ol class="journey">
+          <li>
+            <h3>Get set up</h3>
+            <p>Install, connect your gear and keep your work safe.</p>
+            <ul>
+              <li><a href="setup.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#start"/></svg>Install Synkopa</a></li>
+              <li><a href="setup.html#audio"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#headphones"/></svg>Choose audio devices</a></li>
+              <li><a href="midi.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#piano"/></svg>Connect a MIDI keyboard</a></li>
+              <li><a href="projects.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#save"/></svg>Save and recover projects</a></li>
+            </ul>
+          </li>
+          <li>
+            <h3>Write and arrange</h3>
+            <p>Turn ideas into patterns and patterns into a song.</p>
+            <ul>
+              <li><a href="patterns.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#pattern"/></svg>Write drums and notes</a></li>
+              <li><a href="instruments.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#build"/></svg>Play instruments</a></li>
+              <li><a href="midi.html#record-notes"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#record"/></svg>Record MIDI</a></li>
+              <li><a href="arrangement.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#clip"/></svg>Arrange a song</a></li>
+              <li><a href="audio-editing.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#scissors"/></svg>Trim, stretch or chop audio</a></li>
+              <li><a href="audio-analysis.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#chord"/></svg>Find key, chords and stems</a></li>
+            </ul>
+          </li>
+          <li>
+            <h3>Record, mix and finish</h3>
+            <p>Capture takes, balance the mix and deliver the track.</p>
+            <ul>
+              <li><a href="record.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#record"/></svg>Record and comp takes</a></li>
+              <li><a href="vocal-production.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#voice"/></svg>Tune and process vocals</a></li>
+              <li><a href="mix.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#mixer"/></svg>Route and mix tracks</a></li>
+              <li><a href="automation.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#curve"/></svg>Automate a control</a></li>
+              <li><a href="mastering.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#gauge"/></svg>Master and measure loudness</a></li>
+              <li><a href="export.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#share"/></svg>Export or share</a></li>
+            </ul>
+          </li>
+        </ol>
+      </section>
+
+      <section class="home-block" aria-labelledby="ref-title">
+        <p class="eyebrow">Reference</p>
+        <h2 id="ref-title">Look things up</h2>
+        <ul class="resource-cards">
+          <li><a href="plugins.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#plug"/></svg><b>Plugin guide</b><span>Pick an effect by describing what you hear.</span></a></li>
+          <li><a href="dynamics.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#eq"/></svg><b>EQ and dynamics</b><span>Every control of the EQ, compressors and limiter.</span></a></li>
+          <li><a href="creative-effects.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#sparkle"/></svg><b>Creative and repair effects</b><span>Delay, reverb, modulation, pitch and cleanup.</span></a></li>
+          <li><a href="reference.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#keyboard"/></svg><b>Shortcuts and help</b><span>Every keyboard shortcut and where to get help.</span></a></li>
+          <li><a href="cli.html"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#terminal"/></svg><b>CLI and coding agents</b><span>Script projects and let an agent edit your song.</span></a></li>
+          <li><a href="https://github.com/miskibin/synkopa/issues"><svg class="i" aria-hidden="true"><use href="images/ui-icons.svg#bug"/></svg><b>Report a problem<svg class="i sm" aria-hidden="true"><use href="images/ui-icons.svg#external"/></svg></b><span>Open an issue on GitHub.</span></a></li>
+        </ul>
+      </section>
     </main>
   </div>
 </body>
