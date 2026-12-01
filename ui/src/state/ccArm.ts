@@ -1,7 +1,12 @@
 import { be } from '../api/backend';
-import type { MidiMap } from '../api/types';
+import type { AutoTarget, MidiMap } from '../api/types';
+import { createSignal } from '../lib/reactive';
 import { normalize, readTarget, targetKey } from '../lib/automation';
 import { S } from './store';
+
+export type ArmedCcLearn = { target: AutoTarget; label: string; anchor?: number };
+export const [ccLearning, setCcLearning] = createSignal<ArmedCcLearn | null>(null);
+export const cancelCcLearn = () => setCcLearning(null);
 
 /**
  * Pickup anchors of the learned CC bindings. A binding is INERT on the audio thread until

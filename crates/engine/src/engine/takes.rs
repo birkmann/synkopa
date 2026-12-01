@@ -293,7 +293,7 @@ impl Engine {
             return;
         };
         let value = anchor.clamp(0.0, 1.0);
-        c.cc_anchors[cc as usize] = Some(CcAnchor { target: m.target.clone(), min: m.min, max: m.max, value });
+        c.cc_anchors[cc as usize] = Some(CcAnchor { id: m.id, target: m.target.clone(), min: m.min, max: m.max, value });
         send(&mut c, Cmd::CcArm { cc, anchor: value });
     }
 

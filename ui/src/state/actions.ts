@@ -24,7 +24,6 @@ import { say, setU, tucked, U, type SampleTarget } from './ui';
 import { notify } from './notice';
 import { warnIfNoAudio } from './audioWatch';
 import { midiStatus } from './midi';
-import { afterProjectChange } from './ccLearn';
 import { typingOn } from './typingKeys';
 import { recTarget, recUntil } from '../lib/recTarget';
 import { curBeat, markPlayCmd } from './telemetry';
@@ -434,7 +433,6 @@ function afterProjectLoad() {
   // an armed learn belonged to the previous project. Its bindings got their pickup anchors
   // when the state landed (the engine's `replacedAt` moved, so `install` armed every one —
   // they are inert on the audio thread until then)
-  afterProjectChange();
   batch(() => {
     // back where this project was last saved (FL): its pattern, channel and start marker; else the first ones
     const v = viewFor(loadProjViews(), S.path, S.project, TOTAL);

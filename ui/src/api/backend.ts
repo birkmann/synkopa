@@ -42,7 +42,7 @@ export interface EventMap {
 export interface Backend {
   readonly isMock: boolean;
   getState(): Promise<StateDto>;
-  applyOps(ops: Op[], opts?: { label?: string; transient?: boolean }): Promise<{ revision: number }>;
+  applyOps(ops: Op[], opts?: { label?: string; transient?: boolean; ifRevision?: number }): Promise<{ revision: number }>;
   beginGesture(label?: string): Promise<void>;
   endGesture(label?: string): Promise<void>;
   undo(): Promise<StateDto>;
@@ -410,7 +410,7 @@ export function tauriBackend(): Backend {
     isMock: false,
     win: tauriWindow(),
     getState: () => invoke('get_state'),
-    applyOps: (ops, opts) => invoke('apply_ops', { ops, label: opts?.label ?? null, transient: opts?.transient ?? false }),
+    applyOps: (ops, opts) => invoke('apply_ops', { ops, label: opts?.label ?? null, transient: opts?.transient ?? false, ifRevision: opts?.ifRevision ?? null }),
     beginGesture: label => invoke('begin_gesture', { label: label ?? null }),
     endGesture: label => invoke('end_gesture', { label: label ?? null }),
     undo: () => invoke('undo'),

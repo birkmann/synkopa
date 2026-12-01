@@ -282,7 +282,7 @@ export class MockBackend implements Backend {
     this.undoStack.push({ p: prev, label }); if (this.undoStack.length > 200) this.undoStack.shift(); this.redoStack = []; }
 
   async getState() { return this.dto(); }
-  async applyOps(ops: Op[], opts?: { label?: string; transient?: boolean }) {
+  async applyOps(ops: Op[], opts?: { label?: string; transient?: boolean; ifRevision?: number }) {
     await delay();
     // like the engine: a plugin automation target must name a parameter the hosted
     // plugin lists, else it would be a dead envelope
@@ -295,6 +295,7 @@ export class MockBackend implements Backend {
       }
     }
     const prev = this.p;
+    if (opts?.ifRevision != null && opts.ifRevision !== this.revision) throw new Error(`${ERR_REVISION_CONFLICT} project changed`);
     const next = applyAll(prev, ops); // throws (rejects) on an invalid batch
     if (projectEq(prev as unknown as Json, next as unknown as Json)) {
       // like the engine (engine.rs apply): an unchanged batch is not an edit — no undo

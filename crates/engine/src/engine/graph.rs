@@ -121,7 +121,9 @@ impl Engine {
                 c.sent_maps.insert(id, m);
             }
         }
-        if d.timeline {
+        // A mixer rebuild can shift insert indices without changing the song timeline.
+        // Refresh MIDI addresses with that graph before a held controller writes again.
+        if d.timeline || (d.mixer && !defer && !c.project.cc_maps.is_empty()) {
             let gesture_open = c.gesture.is_some();
             let audition = live_audition(c);
             let Core { project, sources, keys, auto_overrides, .. } = c;
@@ -131,6 +133,9 @@ impl Engine {
             let bpm = project.bpm;
             let tl = build_timeline(project, &mut |clip| sources.clip_play(clip, stale, bpm), &takes, &audition, keys, &*auto_overrides);
             send(c, Cmd::Timeline(Box::new(tl)));
+        }
+        if d.timeline || d.mixer || d.params {
+            super::midi_cc::sync_manual_values(c);
         }
     }
 
@@ -745,20 +750,21 @@ pub(crate) fn build_timeline(
             None => drives.push(Drive { target, clips: vec![ci] }),
         }
     }
-    // learned MIDI CC bindings: only enabled maps whose target still exists resolve —
-    // a missing one stays inert (like an automation whose target was deleted). Clip
-    // targets carry the clip id here like the autos' do: retarget to the sorted index
-    let ccs: Vec<CcMapRt> = p
+    // Keep an unresolved binding in the timeline so its pickup survives a target
+    // disappearing temporarily (e.g. deleting a clip and undoing the deletion).
+    let ccs = p
         .cc_maps
         .iter()
-        .filter(|m| m.enabled && m.cc <= 127)
-        .filter_map(|m| {
-            let mut target = resolve_target(p, &m.target)?;
-            if let TargetRt::ClipGain(k) | TargetRt::ClipPan(k) = &mut target {
-                let id = *k as Id;
-                *k = clips.iter().position(|c| c.id == id && matches!(c.src, ClipSrc::Audio(_))).unwrap_or(usize::MAX);
-            }
-            Some(CcMapRt { cc: m.cc, target, min: m.min, max: m.max })
+        .filter(|m| m.enabled && m.cc < 128)
+        .map(|m| {
+            let clip_index = |id| clips.iter().position(|c| c.id == id && matches!(c.src, ClipSrc::Audio(_)));
+            let target = match m.target {
+                AutoTarget::ClipGain { id } => clip_index(id).map(TargetRt::ClipGain),
+                AutoTarget::ClipPan { id } => clip_index(id).map(TargetRt::ClipPan),
+                _ => resolve_target(p, &m.target),
+            };
+            let drive = target.and_then(|t| drives.iter().position(|d| d.target == t));
+            CcMapRt { binding: m.clone(), target, drive }
         })
         .collect();
     Timeline {
@@ -777,7 +783,7 @@ pub(crate) fn build_timeline(
 }
 
 /// Turns an automation target into graph indices; `None` if it no longer exists.
-fn resolve_target(p: &Project, t: &AutoTarget) -> Option<TargetRt> {
+pub(super) fn resolve_target(p: &Project, t: &AutoTarget) -> Option<TargetRt> {
     Some(match t {
         AutoTarget::Fx { fx_id, param } => {
             let (_, f) = p.find_fx(*fx_id)?;

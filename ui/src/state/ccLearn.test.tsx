@@ -151,7 +151,6 @@ describe('MIDI learn', () => {
     // the engine's replacedAt moved with it: that is what says "another project landed"
     const landed: Parameters<typeof A.acceptReply>[0] = { ...s, replacedAt: (s.replacedAt ?? 0) + 1, project: { ...s.project, ccMaps: [{ id: 77, cc: 7, target: { kind: 'insertVol', id: 1 }, min: 0, max: 1, enabled: true }] } };
     A.acceptReply(landed);
-    learn.afterProjectChange(); // what the UI's own load path runs right after the reply
     await settle();
     expect(learn.ccLearning()).toBeNull();
     // the binding the state brought was armed at the parameter's true position (the Drums
@@ -442,6 +441,31 @@ describe('MIDI learn', () => {
     expect((await mock.getState()).project.ccMaps ?? []).toEqual([]);
     expect(store.S.project.ccMaps ?? []).toEqual([]);
     expect(mock.midiCcAnchors()[7]).toBeUndefined();
+  });
+
+  it('cancels the armed learn when a CLI open arrives as a state event', async () => {
+    const A = await import('./edit');
+    A.install(await mock.getState());
+    learn.armCcLearn({ kind: 'insertVol', id: 1 }, 'Drums volume');
+    const opened = await mock.projectOpen();
+    if (opened.cancelled) throw new Error("project open cancelled");
+    A.onStateEvent(opened.state);
+    mock.sendMidiCc(7, 100);
+    await tick();
+    expect(learn.ccLearning()).toBeNull();
+    expect((await mock.getState()).project.ccMaps ?? []).toEqual([]);
+  });
+
+  it('rejects a learn if the CLI has switched projects before the UI hears about it', async () => {
+    const A = await import('./edit');
+    A.install(await mock.getState());
+    learn.armCcLearn({ kind: 'insertVol', id: 1 }, 'Drums volume');
+    await mock.projectOpen();
+    mock.sendMidiCc(7, 100);
+    await tick();
+    expect((await mock.getState()).project.ccMaps ?? []).toEqual([]);
+    expect(store.S.project.ccMaps ?? []).toEqual([]);
+    expect(armSpy).not.toHaveBeenCalled();
   });
 
   it('the menu finds the map, and its remove item clears it', async () => {

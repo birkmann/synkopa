@@ -727,14 +727,11 @@ pub struct AutoRt {
     pub env: crate::model::Automation,
 }
 
-/// One learned MIDI controller binding, resolved against the graph (an enabled map whose
-/// target still exists; values arrive in the same normalized envelope domain automation uses).
-#[derive(Clone, Copy)]
+/// One enabled MIDI controller binding and its current address in the graph.
 pub struct CcMapRt {
-    pub cc: u8,
-    pub target: TargetRt,
-    pub min: f32,
-    pub max: f32,
+    pub binding: crate::model::MidiMap,
+    pub target: Option<TargetRt>,
+    pub drive: Option<usize>,
 }
 
 /// Every automation clip that drives one target (indices into `Timeline::clips`, by start).
@@ -1141,6 +1138,11 @@ pub enum Cmd {
     /// pending anchor of the old one survives; all wait for a new anchor), whatever CC it
     /// rides on — the same number may drive another parameter now.
     CcReset,
+    /// A manual edit superseded the controller. Pick up again at the edited value.
+    CcManual {
+        cc: u8,
+        value: f32,
+    },
     /// A synth channel's instance, made off the audio thread (replaces one of the same channel).
     SynthAdd(Box<SynthInst>),
     /// New parameter values of a synth channel.
@@ -1267,16 +1269,11 @@ struct CcState {
     /// starts here (a learn, a project load, a rebuilt stream, a replacement) and its
     /// anchor's arrival — the UI's `CcArm` — is what makes it pick up.
     inert: bool,
-    /// The binding this state serves, WITH its CC number: a swap that keeps it (same CC,
-    /// target and range) keeps the glide running; anything else is a replacement and
-    /// re-arms the pickup (a target that merely moved between CCs must not revive an old
-    /// state).
-    served: Option<(u8, TargetRt, f32, f32)>,
 }
 
 impl Default for CcState {
     fn default() -> Self {
-        Self { seen: false, picked: false, last_raw: 0, glide: 0.5, target: 0.5, active: false, inert: true, served: None }
+        Self { seen: false, picked: false, last_raw: 0, glide: 0.5, target: 0.5, active: false, inert: true }
     }
 }
 
@@ -1412,7 +1409,7 @@ impl Rt {
     /// controller only takes the parameter over once its own position crosses the value the
     /// parameter sits at, so linking never jumps the mix. Allocation-free.
     fn cc_event(&mut self, cc: u8, val: u8) {
-        let Some(m) = self.timeline.ccs.iter().find(|m| m.cc == cc) else {
+        let Some(m) = self.timeline.ccs.iter().find(|m| m.binding.cc == cc && m.target.is_some()).map(|m| &m.binding) else {
             return;
         };
         let pos = m.min + (m.max - m.min) * (val as f32 / 127.0);
@@ -1462,35 +1459,14 @@ impl Rt {
         st.active = true;
     }
 
-    /// Re-anchors the learned bindings after a timeline swap: bindings keep the value they
-    /// last drove (their glide), but pickup re-arms — the controller must cross the value
-    /// again after anything that could have moved the parameter underneath it. A binding
-    /// that changed or disappeared takes its pending anchor with it: an anchor is the
-    /// position of ONE binding, never of the CC number it happened to ride on.
-    fn seed_cc(&mut self) {
-        // a binding that disappeared (removed, or its CC re-learned elsewhere) loses its
-        // state: a later learn of the same CC on the same target must start fresh, with
-        // its own anchor and pickup — not the removed binding's glide
-        let still_bound = |served: Option<(u8, TargetRt, f32, f32)>, ccs: &[CcMapRt]| {
-            served
-                .is_some_and(|(cc, target, min, max)| ccs.iter().any(|m| m.cc == cc && m.target == target && m.min == min && m.max == max))
-        };
-        for (cc, st) in self.cc_state.iter_mut().enumerate() {
-            if !still_bound(st.served, &self.timeline.ccs) {
-                *st = CcState::default();
+    /// Keep pickup and glide for the same project binding even when its graph index moves.
+    fn retain_cc_state(&mut self, next: &Timeline) {
+        for old in &self.timeline.ccs {
+            if !next.ccs.iter().any(|new| new.binding == old.binding) {
+                let cc = old.binding.cc as usize;
+                self.cc_state[cc] = CcState::default();
                 self.cc_arms[cc] = None;
             }
-        }
-        for m in self.timeline.ccs.iter() {
-            let st = &mut self.cc_state[m.cc as usize];
-            // an unchanged binding (same CC, target and range) keeps its whole state — an
-            // unrelated edit in the project must not cut a glide that is mid-flight
-            if st.served == Some((m.cc, m.target, m.min, m.max)) {
-                continue;
-            }
-            rearm(st);
-            st.served = Some((m.cc, m.target, m.min, m.max));
-            self.cc_arms[m.cc as usize] = None;
         }
     }
 
@@ -1666,11 +1642,9 @@ impl Rt {
                 Cmd::Timeline(mut t) => {
                     self.voices.remap(&t.chans);
                     carry_automated(&mut t, &self.timeline);
+                    self.retain_cc_state(&t);
                     let old = std::mem::replace(&mut self.timeline, t);
                     self.trash(Garbage::Timeline(old));
-                    // the learned bindings changed: re-anchor their pickup NOW (not at the
-                    // next CC event) — a stale glide must not write into a replaced target
-                    self.seed_cc();
                 }
                 Cmd::Mix(m) => {
                     for (id, gain, pan, width, on) in m.inserts.iter().copied() {
@@ -1861,6 +1835,17 @@ impl Rt {
                 }
                 Cmd::MidiCc { cc, val } => self.cc_event(cc, val),
                 Cmd::CcArm { cc, anchor } => self.cc_arms[cc as usize] = Some(anchor),
+                Cmd::CcManual { cc, value } => {
+                    let st = &mut self.cc_state[cc as usize];
+                    st.glide = value;
+                    // Keep the controller's last physical position so its next movement
+                    // can pick up immediately if it actually crosses the manual value.
+                    st.target = value;
+                    st.picked = false;
+                    st.active = false;
+                    st.inert = false;
+                    self.cc_arms[cc as usize] = None;
+                }
                 Cmd::CcReset => {
                     // nothing of the replaced project's pickups survives it — not a glide
                     // still writing its value, not a pending anchor: every binding of the
@@ -2304,11 +2289,9 @@ impl Rt {
                 c.pan0 = c.pan;
             }
         }
-        // learned CC bindings glide whether or not the transport plays (a knob drives the
-        // mix while stopped; envelopes only exist while it does). Before the envelopes, so
-        // while playing an automation clip is the last writer for a target it drives — the
-        // envelope wins over the controller, and the glide holds once playback stops.
-        apply_cc(&mut self.timeline, &mut self.graph, &mut self.synths, &mut self.cc_state, n, self.sr);
+        // MIDI keeps gliding while an envelope owns the target, but only the envelope writes
+        // to it. The controller's held value is available when playback stops.
+        apply_cc(&mut self.timeline, &mut self.graph, &mut self.synths, &mut self.cc_state, n, self.sr, self.playing.then_some(block_beat));
         if self.playing {
             apply_automation(&mut self.timeline, &mut self.graph, &mut self.synths, block_beat);
         }
@@ -3474,12 +3457,24 @@ fn write_target(tl: &mut Timeline, g: &mut Graph, synths: &mut crate::poly::Synt
 /// Smooths a learned CC's value into its target (FL Studio's smoothing): a one-pole glide
 /// toward the mapped position, written through the same seam automation uses. Runs every
 /// block whether or not the transport plays; allocation-free.
-fn apply_cc(tl: &mut Timeline, g: &mut Graph, synths: &mut crate::poly::SynthBank, state: &mut [CcState], n: usize, sr: f32) {
+fn apply_cc(
+    tl: &mut Timeline,
+    g: &mut Graph,
+    synths: &mut crate::poly::SynthBank,
+    state: &mut [CcState],
+    n: usize,
+    sr: f32,
+    beat: Option<f64>,
+) {
+    if tl.ccs.is_empty() {
+        return;
+    }
     // one-pole coefficient for a ~30 ms glide over this block
     let k = 1.0 - (-(n as f32) / (sr * CC_GLIDE_S)).exp();
     for i in 0..tl.ccs.len() {
-        let m = tl.ccs[i];
-        let st = &mut state[m.cc as usize];
+        let m = &tl.ccs[i];
+        let Some(target) = m.target else { continue };
+        let st = &mut state[m.binding.cc as usize];
         if !st.active {
             continue;
         }
@@ -3490,7 +3485,10 @@ fn apply_cc(tl: &mut Timeline, g: &mut Graph, synths: &mut crate::poly::SynthBan
             // and reasserts the parameter the moment playback stops
             st.glide = st.target;
         }
-        write_target(tl, g, synths, m.target, st.glide);
+        let automated = beat.zip(m.drive).is_some_and(|(beat, i)| drive_value(tl, &tl.drives[i], beat).is_some());
+        if !automated {
+            write_target(tl, g, synths, target, st.glide);
+        }
     }
 }
 

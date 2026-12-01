@@ -23,6 +23,7 @@ use crate::ops::{self, Dirty, Op};
 mod analysis;
 mod graph;
 mod import;
+mod midi_cc;
 mod preview;
 pub(crate) mod tempo;
 pub use preview::{PreviewWave, PREVIEW_WAVE_PAIRS};
@@ -376,6 +377,7 @@ enum Travel {
 /// and range on its CC) whose parameter position it is.
 #[derive(Clone)]
 pub(crate) struct CcAnchor {
+    id: Id,
     target: AutoTarget,
     min: f32,
     max: f32,
@@ -385,7 +387,9 @@ pub(crate) struct CcAnchor {
 impl CcAnchor {
     /// True while `cc` still carries the enabled binding this anchor was armed for.
     fn still_bound(&self, p: &Project, cc: u8) -> bool {
-        p.cc_maps.iter().any(|m| m.enabled && m.cc == cc && m.target == self.target && m.min == self.min && m.max == self.max)
+        p.cc_maps
+            .iter()
+            .any(|m| m.enabled && m.cc == cc && m.id == self.id && m.target == self.target && m.min == self.min && m.max == self.max)
     }
 }
 
@@ -419,6 +423,8 @@ pub(crate) struct Core {
     /// binding has since changed (the CC re-learned, the binding undone away) is dropped at
     /// that hand-over, never given to what rides the CC now.
     cc_anchors: Vec<Option<CcAnchor>>,
+    /// Last static value of each enabled CC target, before any realtime MIDI or automation.
+    cc_manual_values: Vec<Option<(MidiMap, f32)>>,
     transport: TransportDto,
     /// Effect ids the audio thread currently holds a processor for, with their kind: a kind
     /// change under the same id is a different effect, and its processor must be rebuilt.
@@ -595,6 +601,7 @@ impl Engine {
                 saved_revision: 1,
                 replaced_at: 1,
                 cc_anchors: vec![None; 128],
+                cc_manual_values: vec![None; 128],
                 transport: TransportDto {
                     playing: false,
                     rec: false,

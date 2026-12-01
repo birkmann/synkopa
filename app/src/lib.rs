@@ -156,8 +156,8 @@ async fn get_state(app: St<'_>) -> R<StateDto> {
 }
 
 #[tauri::command]
-async fn apply_ops(app: St<'_>, ops: Vec<Op>, transient: Option<bool>, label: Option<String>) -> R<Value> {
-    let rev = app.engine.apply_labeled(&ops, transient.unwrap_or(false), None, label.as_deref()).map_err(es)?;
+async fn apply_ops(app: St<'_>, ops: Vec<Op>, transient: Option<bool>, label: Option<String>, if_revision: Option<u64>) -> R<Value> {
+    let rev = app.engine.apply_labeled(&ops, transient.unwrap_or(false), if_revision, label.as_deref()).map_err(es)?;
     Ok(json!({ "revision": rev }))
 }
 

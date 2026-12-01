@@ -7,7 +7,7 @@ import { t as tl } from '../lib/i18n';
 import { be } from '../api/backend';
 import type { Clip, Op, StateDto } from '../api/types';
 import { setGestureProbe } from './peaks';
-import { armArrivedCcBindings, ccBindings } from './ccArm';
+import { armArrivedCcBindings, cancelCcLearn, ccBindings } from './ccArm';
 import { applyLocal, replaceMeta, replaceState, S } from './store';
 import { say } from './ui';
 
@@ -49,6 +49,7 @@ export function install(dto: StateDto) {
   const cc = ccBindings();
   const landed = dto.replacedAt !== undefined && dto.replacedAt !== replacedAt;
   replacedAt = dto.replacedAt;
+  if (landed) cancelCcLearn();
   replaceState(dto);
   armArrivedCcBindings(cc, landed);
 }
@@ -153,11 +154,14 @@ export function settled(): Promise<void> {
  * accepted the edit (a refusal already resynced and said so). `guard` may watch for a
  * project replacement while the op sits queued: when it turns false the op is dropped —
  * the project it was built for is gone, and the optimistic copy went with it. */
-export function commit(ops: Op[], label: string, guard?: () => boolean): Promise<boolean> {
+export function commit(ops: Op[], label: string, options?: { guard: () => boolean; ifRevision: number }): Promise<boolean> {
   if (!ops.length) return Promise.resolve(true);
   endWheelGestures();
   applyLocal(ops);
-  return enqueue(() => (guard && !guard() ? Promise.resolve(null) : be().applyOps(ops, { label }))).then(
+  return enqueue(() => {
+    if (options && !options.guard()) return Promise.resolve(null);
+    return be().applyOps(ops, options ? { label, ifRevision: options.ifRevision } : { label });
+  }).then(
     r => {
       if (r != null) noteRev(r);
       return r != null;

@@ -1003,3 +1003,89 @@ fn bindings_survive_a_save_and_load_and_migrate_dedupes_a_hand_edited_file() {
     assert!(p.cc_maps.iter().all(|m| m.cc <= 127), "no out-of-range CC survives migrate");
     assert_eq!(p.version, PROJECT_VERSION, "the loaded file carries the current format");
 }
+
+#[test]
+fn a_manual_master_fader_edit_releases_midi_until_it_crosses_the_new_value() {
+    let (e, mut rt) = tone_with_master_cc7(0.8);
+    let base = peak_of(&mut rt, 20);
+    assert!(base > 0.05);
+    cc(&e, 40);
+    let _ = peak_of(&mut rt, 6);
+    cc(&e, 110);
+    let _ = peak_of(&mut rt, 60);
+    assert!(peak_of(&mut rt, 8) > base * 1.15, "MIDI took over");
+
+    let mut master = e.project().inserts[0].clone();
+    master.vol = 0.0;
+    e.apply(&[Op::PutInsert { insert: master }], false, None).unwrap();
+    let muted = level_past_ramp(&mut rt, 8);
+    assert!(muted < 1e-4, "a Master fader set to zero still outputs {muted}");
+    cc(&e, 100);
+    assert!(level_past_ramp(&mut rt, 8) < 1e-4, "the knob has not reached zero");
+    cc(&e, 0);
+    cc(&e, 120);
+    let _ = peak_of(&mut rt, 40);
+    assert!(peak_of(&mut rt, 8) > base * 1.15, "MIDI can pick up again");
+}
+
+#[test]
+fn clip_midi_pickup_survives_inserting_an_earlier_clip() {
+    let dir = tempdir().unwrap();
+    let wav = a440_wav(dir.path());
+    let e = Engine::new(Project::routed(), Arc::new(NoPlugins));
+    let channel = routed_tone(&e, &wav);
+    let p = e.project();
+    let ChannelSrc::Sample { source, .. } = p.channels.iter().find(|c| c.id == channel).unwrap().src else {
+        panic!("expected sample channel");
+    };
+    let original = &p.clips[0];
+    let earlier = Clip { id: 61, start: 0.0, len: 1.0, ..original.clone() };
+    let clip = Clip { kind: ClipKind::Audio, source, start: 4.0, len: 2.0, ..original.clone() };
+    let map = MidiMap { target: AutoTarget::ClipGain { id: clip.id }, ..master_cc7(62) };
+    e.apply(&[Op::PutClips { clips: vec![clip] }, Op::SetCcMaps { maps: vec![map] }], false, None).unwrap();
+    let mut rt = e.create_rt(SR, BLOCK);
+    e.midi_configure(None, true);
+    e.cc_learn_arm(CC, 2.0 / 3.0, None);
+    e.play(4.1);
+    let base = peak_of(&mut rt, 20);
+    assert!(base > 0.05);
+    e.apply(&[Op::PutClips { clips: vec![earlier] }], false, None).unwrap();
+    e.play(4.1);
+    assert!((peak_of(&mut rt, 20) - base).abs() < base * 0.1);
+    cc(&e, 40);
+    let _ = peak_of(&mut rt, 6);
+    cc(&e, 110);
+    let _ = peak_of(&mut rt, 20);
+    let moved = peak_of(&mut rt, 8);
+    assert!(moved > base * 1.30, "the CC should still control clip gain: {moved} vs {base}");
+}
+
+#[test]
+fn removing_an_insert_before_the_linked_fader_keeps_midi_on_the_same_insert() {
+    let dir = tempdir().unwrap();
+    let wav = a440_wav(dir.path());
+    let e = Engine::new(Project::routed(), Arc::new(NoPlugins));
+    let channel = routed_tone(&e, &wav);
+    let p = e.project();
+    let preceding = p.inserts[1].id;
+    let linked = p.inserts[2].id;
+    let mut ch = p.channels.iter().find(|c| c.id == channel).unwrap().clone();
+    ch.insert = Some(linked);
+    let map = MidiMap { target: AutoTarget::InsertVol { id: linked }, ..master_cc7(101) };
+    e.apply(&[Op::PutChannel { channel: ch, index: None }, Op::SetCcMaps { maps: vec![map] }], false, None).unwrap();
+    let mut rt = e.create_rt(SR, BLOCK);
+    e.midi_configure(None, true);
+    e.cc_learn_arm(CC, p.inserts[2].vol, None);
+    e.play(0.0);
+    let base = peak_of(&mut rt, 20);
+    assert!(base > 0.05);
+    e.apply(&[Op::RemoveInsert { id: preceding }], false, None).unwrap();
+    e.play(0.0);
+    let _ = peak_of(&mut rt, 20);
+    cc(&e, 10);
+    let _ = peak_of(&mut rt, 6);
+    cc(&e, 126);
+    let _ = peak_of(&mut rt, 40);
+    let moved = peak_of(&mut rt, 8);
+    assert!(moved > base * 1.15, "the linked insert should still respond: {moved} vs {base}");
+}
