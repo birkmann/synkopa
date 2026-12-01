@@ -151,14 +151,14 @@
             </figcaption>
           </figure>
 
-          <h3 id="sampler-audition">Try other samples in an open Sampler</h3>
-          <p>Swap the sound of a Sampler without dragging each candidate onto the Rack.</p>
+          <h3 id="sampler-audition">Try other samples in a Sampler</h3>
+          <p>Swap the sound of a Sampler without dragging each candidate onto the Rack, even while the pattern plays.</p>
           <ol>
-            <li>Click the channel's name in the Rack to open its Sampler window.</li>
-            <li>In the Browser, <strong>middle-click</strong> a sample. This works in the <strong>Library</strong> tab (including <strong>Favourites</strong> and <strong>Recent</strong>) and in the <strong>Audio</strong> tab.<span class="result">The Sampler now plays that sample. The channel takes the sample's name; its root key, envelope, trim, cut group, level, pan and mixer routing stay as they were.</span></li>
+            <li>In the Channel Rack, click the <strong>selection arrow</strong> at the right end of the Sampler's row. You can also click the channel's name to open its Sampler window.</li>
+            <li>In the Browser, <strong>middle-click</strong> a sample, or right-click it and choose <strong>Send to selected sampler</strong>. Middle-click works in the <strong>Library</strong> tab (including <strong>Favourites</strong> and <strong>Recent</strong>) and in the <strong>Audio</strong> tab.<span class="result">The Sampler now plays that sample. The channel takes the sample's name; its root key, envelope, trim, cut group, level, pan and mixer routing stay as they were.</span></li>
             <li>Play the pattern, then middle-click the next sample to compare. Each load is one undo step: <kbd>Ctrl</kbd> + <kbd>Z</kbd> returns to the previous sample.</li>
           </ol>
-          <p>With no Sampler window open (or with the window of another instrument open), a middle-click does nothing. MIDI files are ignored. If you middle-click several samples quickly, the last one you clicked is loaded.</p>
+          <p>Which Sampler gets the sample: the one whose window is open, if any; otherwise the selected channel in the Channel Rack. No new channel is made. If the selected channel is not a Sampler (a synth or a plugin), or several channels are selected, nothing changes: the status line says why, and <strong>Send to selected sampler</strong> is greyed out with the reason in its tooltip. MIDI files are ignored. If you middle-click several samples quickly, the last one you clicked is loaded.</p>
           <p>Auditioning does not fill your project with the samples you passed over: a sample that a middle-click brought in leaves the project as soon as you load the next one, unless something else plays it (another channel or an audio clip in the Playlist). The Browser's <strong>Audio</strong> tab therefore lists only the sample you kept. <kbd>Ctrl</kbd> + <kbd>Z</kbd> brings the previous sample back.</p>
 
           <h3>Stop an open hi-hat when the closed one hits</h3>

@@ -43,6 +43,13 @@ export function toggleMixView() { if (!leaveMixView()) enterMixView(); }
 const [revealed, setRevealed] = createSignal<{ id: Id; n: number } | null>(null);
 export { revealed };
 /**
+ * The mixer follows an insert picked elsewhere (a mixer box's wheel, drag or list): its strip is
+ * scrolled into view where the mixer shows. Unlike `showInsert` the mixer is not opened.
+ */
+export function followInsert(id: Id) {
+  if (S.project.inserts.some(m => m.id === id)) setRevealed({ id, n: (revealed()?.n ?? 0) + 1 });
+}
+/**
  * Double-click on something that plays through a mixer insert (a sample or channel window's
  * header, a track's number): the mixer shows that insert — expanded when it was collapsed, the
  * strip selected and scrolled into view, its effects in the chain panel (FL).

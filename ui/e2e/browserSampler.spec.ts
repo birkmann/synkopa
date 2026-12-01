@@ -1,7 +1,7 @@
 import { engine, expect, MOD, pollEngine, test } from './fixtures';
 
-// FL: a middle-click on a Browser sample loads it into the open Sampler window (#230).
-test('middle-clicking Browser samples loads each into the open Sampler, keeping its settings; one Ctrl+Z goes back', async ({ app }, testInfo) => {
+// FL: a middle-click on a Browser sample loads it into the open Sampler window (#230), else into the selected sampler channel.
+test('middle-clicking Browser samples loads each into the selected or open Sampler, keeping its settings; one Ctrl+Z goes back', async ({ app }, testInfo) => {
   const browser = app.locator('.browser');
   await browser.getByRole('button', { name: 'LIBRARY', exact: true }).click();
   const search = browser.getByRole('textbox', { name: 'Search samples' });
@@ -13,16 +13,22 @@ test('middle-clicking Browser samples loads each into the open Sampler, keeping 
   const kickId = kick0.id;
   const kickOf = async () => (await engine(app)).project.channels!.find(c => c.id === kickId)!;
   const count = (await engine(app)).project.channels!.length;
-  const had = (await engine(app)).project.sources.map(s => s.id);
 
-  // no Sampler window open: nothing happens
+  // no Sampler window open: the sample goes to the selected channel (the select light), here the Clap
+  await app.getByRole('button', { name: 'Channel rack' }).click();
+  await app.locator('.rackwin').getByRole('button', { name: 'Select Clap' }).click();
+  const clap0 = (await engine(app)).project.channels!.find(c => c.name === 'Clap')!;
+  const firstName = (await rows.nth(0).locator('.nm').textContent())!;
   await rows.nth(0).click({ button: 'middle' });
-  await app.waitForTimeout(300); // a no-op leaves nothing to wait for
+  await pollEngine(app, s => s.project.channels!.find(c => c.id === clap0.id)!.name).toBe(firstName);
+  const clap1 = (await engine(app)).project.channels!.find(c => c.id === clap0.id)!;
+  if (clap1.kind !== 'sample' || clap0.kind !== 'sample') throw new Error('kind');
+  expect([clap1.root, clap1.sampler, clap1.vol, clap1.insert]).toEqual([clap0.root, clap0.sampler, clap0.vol, clap0.insert]);
   expect((await engine(app)).project.channels!.length).toBe(count);
   expect(await kickOf()).toEqual(kick0);
+  const had = (await engine(app)).project.sources.map(s => s.id);
 
-  // open the Kick's Sampler
-  await app.getByRole('button', { name: 'Channel rack' }).click();
+  // an open Sampler window wins over the selection: open the Kick's Sampler
   await app.locator('.rackwin').getByRole('button', { name: 'Drums Kick' }).click();
   await expect(app.locator('.smpwin')).toBeVisible();
 
@@ -61,4 +67,43 @@ test('middle-clicking Browser samples loads each into the open Sampler, keeping 
   await expect(app.locator('.smpwin')).toBeVisible();
   await src.click({ button: 'middle' });
   await pollEngine(app, s => s.project.channels!.find(c => c.id === kickId)!.name).toBe(srcName);
+});
+
+// FL's Browser file menu: "Send to selected channel". Disabled, with the reason, when there is no single sampler to send to.
+test('right-click a library sample: Send to selected sampler replaces the selected sampler\'s sample; several selected disables it', async ({ app }) => {
+  const browser = app.locator('.browser');
+  await browser.getByRole('button', { name: 'LIBRARY', exact: true }).click();
+  await browser.getByRole('textbox', { name: 'Search samples' }).fill('snare');
+  const row = browser.locator('.fitem').nth(1);
+  await expect(row).toBeVisible();
+  const name = (await row.locator('.nm').textContent())!;
+
+  await app.getByRole('button', { name: 'Channel rack' }).click();
+  const rack = app.locator('.rackwin');
+  await rack.getByRole('button', { name: 'Select Hat' }).click();
+  const hat0 = (await engine(app)).project.channels!.find(c => c.name === 'Hat')!;
+  const count = (await engine(app)).project.channels!.length;
+
+  await row.click({ button: 'right' });
+  const send = app.getByRole('menuitem', { name: /^Send to selected sampler/ });
+  await expect(send).toHaveAttribute('aria-disabled', 'false');
+  await expect(send).toHaveAttribute('title', /Hat/);
+  await send.click();
+  await pollEngine(app, s => s.project.channels!.find(c => c.id === hat0.id)!.name).toBe(name);
+  const hat1 = (await engine(app)).project.channels!.find(c => c.id === hat0.id)!;
+  if (hat1.kind !== 'sample' || hat0.kind !== 'sample') throw new Error('kind');
+  expect([hat1.root, hat1.sampler, hat1.insert]).toEqual([hat0.root, hat0.sampler, hat0.insert]);
+  expect((await engine(app)).project.channels!.length).toBe(count);
+
+  // Shift+click another name: two channels selected, so no guess which one gets the sample
+  await rack.locator('.cname', { hasText: 'Bass' }).click({ modifiers: ['Shift'] });
+  await row.click({ button: 'right' });
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await expect(send).toHaveAttribute('title', /Several channels are selected/);
+  await app.keyboard.press('Escape');
+  // a middle-click changes nothing either (the status line says why)
+  const before = (await engine(app)).project.channels;
+  await browser.locator('.fitem').nth(0).click({ button: 'middle' });
+  await app.waitForTimeout(300); // a no-op leaves nothing to wait for
+  expect((await engine(app)).project.channels).toEqual(before);
 });

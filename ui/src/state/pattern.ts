@@ -623,7 +623,22 @@ export function openSampler(): Extract<Channel, { kind: 'sample' }> | null {
   const c = chanById(ed.id);
   return c?.kind === 'sample' ? c : null;
 }
-/** What a Browser row offers to the open sampler: a library / disk file, or a project source (Audio tab). */
+/**
+ * Where a Browser sample goes on a middle-click or "Send to selected sampler" (FL: "Send to selected
+ * channel or focused plugin"): the sampler whose window is showing, else the selected Channel Rack
+ * channel when it is a sampler. Otherwise `why` says what to do (nothing is created or replaced).
+ */
+export type SamplerTarget = { ch: Extract<Channel, { kind: 'sample' }>; via: 'window' | 'selected' } | { ch: null; why: string };
+export function samplerTarget(): SamplerTarget {
+  const open = openSampler();
+  if (open) return { ch: open, via: 'window' };
+  if (U.chSel.length > 1) return { ch: null, why: t('b.st.sendSeveral') };
+  const c = selChan();
+  if (!c) return { ch: null, why: t('b.st.sendNone') };
+  if (c.kind !== 'sample') return { ch: null, why: t('b.st.sendNotSampler', { name: c.name }) };
+  return { ch: c, via: 'selected' };
+}
+/** What a Browser row offers to a sampler: a library / disk file, or a project source (Audio tab). */
 export type SamplerLoad = { file: SampleFile } | { source: Id };
 let loadSeq = 0;
 /**
@@ -639,16 +654,18 @@ export function sourceInUse(p: Pick<Project, 'clips' | 'channels' | 'comps'>, id
     || (p.comps ?? []).some(c => c.takes.some(x => x.ref === id));
 }
 /**
- * FL: a middle-click on a sample in the Browser loads it into the open sampler window. The sampler
- * keeps its root key and every other setting; only the sample (and the channel's name) change, as
- * one undo step. Without a sampler window open nothing happens. Clicks in quick succession: the last
- * one wins (an earlier file that finishes importing later does not overwrite it).
+ * FL: a middle-click on a sample in the Browser loads it into the sampler `samplerTarget` names (the
+ * open sampler window, else the selected sampler channel). The sampler keeps its root key and every
+ * other setting; only the sample (and the channel's name) change, as one undo step. Without a target
+ * nothing changes and the status line says why. Clicks in quick succession: the last one wins (an
+ * earlier file that finishes importing later does not overwrite it).
  * Resolves whether the sample was loaded.
  */
-export async function loadIntoOpenSampler(item: SamplerLoad): Promise<boolean> {
-  const target = openSampler();
-  if (!target) return false;
+export async function loadIntoSampler(item: SamplerLoad): Promise<boolean> {
   if ('file' in item && /\.midi?$/i.test(item.file.path)) return false; // a MIDI file is never a sample
+  const to = samplerTarget();
+  if (!to.ch) { say(to.why); return false; }
+  const target = to.ch;
   const seq = ++loadSeq, chId = target.id;
   try {
     let id: Id | undefined;

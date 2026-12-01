@@ -8,7 +8,7 @@ import { routeToFreeInsert } from '../lib/mixer';
 import { commit, Gesture, wheelEdit } from '../state/edit';
 import { track } from './drag';
 import { allocId, insName, rawOf, S } from '../state/store';
-import { showInsert } from '../state/mixView';
+import { followInsert, showInsert } from '../state/mixView';
 import { openMenu, say, setU, type MenuItem } from '../state/ui';
 
 /** What an insert choice is made of: shared by the picker and the Channel Rack's mixer box. */
@@ -31,7 +31,8 @@ export interface InsertChoice {
 
 const choiceIds = (p: InsertChoice): (Id | null)[] => [...(p.nullLabel != null ? [null] : []), ...S.project.inserts.filter(m => p.master || m.id !== 0).map(m => m.id)];
 const choiceName = (p: InsertChoice, id: Id | null) => { const m = id == null ? undefined : S.project.inserts.find(x => x.id === id); return m ? insName(m) : p.nullLabel ?? ''; };
-const select = (id: Id | null) => { if (id != null) setU('mixSel', id); };
+/** The mixer selects the insert picked and scrolls its strip into view (where it shows), so the box's wheel walks the mixer. */
+const select = (id: Id | null) => { if (id != null) { setU('mixSel', id); followInsert(id); } };
 
 /** Routes to `id` (one undo step) and selects that insert in the mixer. */
 export function pickInsert(p: InsertChoice, id: Id | null) {

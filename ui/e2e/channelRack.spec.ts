@@ -111,3 +111,27 @@ test('Channel rack lights (FL): a click turns a channel off, a right-click solos
   // no context menu came up on the way
   await expect(app.locator('.ctxmenu')).toHaveCount(0);
 });
+
+// FL's mixer track selector: the wheel over a row's mixer box steps its insert (up = higher), the mixer
+// follows, one undo step per wheel burst.
+test('Channel rack: the mouse wheel over a row\'s mixer box steps its insert; one Ctrl+Z undoes the burst', async ({ app }) => {
+  await app.getByRole('button', { name: 'Channel rack' }).click();
+  const rack = app.locator('.rackwin');
+  const box = rack.locator('.cins').first();
+  await expect(box).toHaveText('—');
+  const kick = (await engine(app)).project.channels![0];
+  const p = await centre(box);
+  await app.mouse.move(p.x, p.y);
+  for (let k = 0; k < 3; k++) await app.mouse.wheel(0, -100);
+  await expect(box).toHaveText('3');
+  const ins = (await engine(app)).project.inserts;
+  await pollEngine(app, s => s.project.channels!.find(c => c.id === kick.id)!.insert).toBe(ins[3].id);
+  await app.mouse.wheel(0, 100);
+  await expect(box).toHaveText('2');
+  // the mixer selects the insert the box walked to
+  await expect(app.locator('.strip.on').first()).toContainText(ins[2].name);
+  // the burst is one undo step (the wheel gesture closes after a short quiet)
+  await app.waitForTimeout(700);
+  await app.keyboard.press(`${MOD}+z`);
+  await pollEngine(app, s => s.project.channels!.find(c => c.id === kick.id)!.insert).toBe(null);
+});

@@ -794,6 +794,9 @@ export const en = {
   'b.pe.replace': 'Replace',
   'b.st.replaceCh': 'Replace instrument',
   'b.st.replacedCh': '{from} → {to} (notes and routing kept)',
+  'b.st.sendSeveral': 'Several channels are selected: select one sampler channel to send samples to',
+  'b.st.sendNone': 'No sampler to send to: add one by dragging a sample into the Channel Rack',
+  'b.st.sendNotSampler': '{name} is not a sampler: select a sampler channel (or open a Sampler) to send samples to',
 } as const;
 
 export const pl: Record<keyof typeof en, string> = {
@@ -1591,4 +1594,7 @@ export const pl: Record<keyof typeof en, string> = {
   'b.pe.replace': 'Zamień',
   'b.st.replaceCh': 'Zamień instrument',
   'b.st.replacedCh': '{from} → {to} (nuty i routing zostają)',
+  'b.st.sendSeveral': 'Zaznaczono kilka kanałów: zaznacz jeden kanał samplera, do którego wysłać sampel',
+  'b.st.sendNone': 'Brak samplera, do którego wysłać sampel: przeciągnij sampel do Channel Racka',
+  'b.st.sendNotSampler': '{name} to nie sampler: zaznacz kanał samplera (albo otwórz Sampler), aby wysłać do niego sampel',
 };

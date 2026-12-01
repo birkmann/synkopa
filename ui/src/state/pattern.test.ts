@@ -214,7 +214,7 @@ describe('Browser middle-click loads into the open sampler (FL)', () => {
     const was = store.plain(ch);
     if (was.kind !== 'sample') throw new Error('kind');
     openOn(ch.id);
-    expect(await P.loadIntoOpenSampler({ source: b.id })).toBe(true);
+    expect(await P.loadIntoSampler({ source: b.id })).toBe(true);
     await sync();
     const now = P.chanById(ch.id)!;
     if (now.kind !== 'sample') throw new Error('kind');
@@ -230,7 +230,7 @@ describe('Browser middle-click loads into the open sampler (FL)', () => {
     const ch = await sampler(48);
     openOn(ch.id);
     const n = P.channels().length;
-    const loading = P.loadIntoOpenSampler({ file: { path: 'C:/samples/Kick 2.wav', name: 'Kick 2.wav', root: 62 } });
+    const loading = P.loadIntoSampler({ file: { path: 'C:/samples/Kick 2.wav', name: 'Kick 2.wav', root: 62 } });
     await new Promise(r => setTimeout(r, 60)); // the import answers, then its state reaches the store
     await sync();
     expect(await loading).toBe(true);
@@ -240,16 +240,54 @@ describe('Browser middle-click loads into the open sampler (FL)', () => {
     expect(now.name).toBe('Kick 2');
     expect(P.channels().length).toBe(n);
   });
-  it('does nothing without a sampler window: no new channel, no change, no message', async () => {
-    const ch = await sampler();
-    const before = store.plain(store.S.project.channels);
+  it('without a sampler window, loads into the selected sampler channel (FL: send to selected channel)', async () => {
+    const ch = await sampler(48);
     ui.setU('editor', null);
+    P.selectChannel(ch.id);
+    const n = P.channels().length;
+    expect(P.samplerTarget()).toMatchObject({ via: 'selected', ch: { id: ch.id } });
+    const b = store.S.project.sources[1];
+    expect(await P.loadIntoSampler({ source: b.id })).toBe(true);
+    await sync();
+    const now = P.chanById(ch.id)!;
+    expect(now.kind === 'sample' && [now.source, now.root]).toEqual([b.id, 48]);
+    expect(P.channels().length).toBe(n);
+  });
+  it('an open sampler window wins over the selected sampler channel', async () => {
+    const a = await sampler();
+    const b = await sampler(); // selected (the newest channel)
+    expect(P.selChan()?.id).toBe(b.id);
+    openOn(a.id);
+    expect(P.samplerTarget()).toMatchObject({ via: 'window', ch: { id: a.id } });
+    const src = store.S.project.sources[1].id;
+    expect(await P.loadIntoSampler({ source: src })).toBe(true);
+    await sync();
+    expect(P.chanById(a.id)!.kind === 'sample' && (P.chanById(a.id) as { source: number }).source).toBe(src);
+    expect(store.plain(P.chanById(b.id))).toEqual(store.plain(b));
+  });
+  it('a selected channel that is not a sampler, or several selected: nothing changes and the status line says why', async () => {
+    const ch = await sampler();
+    ui.setU('editor', null);
+    P.addKeys(); await sync(); // selects the Keys channel
+    const keys = P.channels().find(c => c.kind === 'keys')!;
+    const before = store.plain(store.S.project.channels);
     ui.setU('readout', 'idle');
-    expect(await P.loadIntoOpenSampler({ source: store.S.project.sources[1].id })).toBe(false);
-    expect(await P.loadIntoOpenSampler({ file: { path: 'C:/x/Snare.wav' } })).toBe(false);
+    expect(await P.loadIntoSampler({ source: store.S.project.sources[1].id })).toBe(false);
+    expect(await P.loadIntoSampler({ file: { path: 'C:/x/Snare.wav' } })).toBe(false);
     await sync();
     expect(store.plain(store.S.project.channels)).toEqual(before);
-    expect(ui.U.readout).toBe('idle');
+    expect(ui.U.readout).toContain(keys.name);
+    // two channels selected: no guess which one
+    P.selectChannel(ch.id); P.selectChannelRange(keys.id);
+    expect(P.samplerTarget().ch).toBeNull();
+    ui.setU('readout', 'idle');
+    expect(await P.loadIntoSampler({ source: store.S.project.sources[1].id })).toBe(false);
+    expect(ui.U.readout).not.toBe('idle');
+    await sync();
+    expect(store.plain(store.S.project.channels)).toEqual(before);
+  });
+  it('only a showing sampler window counts as the open sampler', async () => {
+    const ch = await sampler();
     // the sample editor of an audio clip is not a sampler
     ui.setU('editor', { kind: 'clip', id: store.S.project.clips[0]?.id ?? 1, x: 0, y: 0, w: 620, z: 1 });
     expect(P.openSampler()).toBeNull();
@@ -266,7 +304,7 @@ describe('Browser middle-click loads into the open sampler (FL)', () => {
     const ch = await sampler();
     openOn(ch.id);
     const load = async (path: string) => {
-      const p = P.loadIntoOpenSampler({ file: { path } });
+      const p = P.loadIntoSampler({ file: { path } });
       await new Promise(r => setTimeout(r, 60)); await sync();
       expect(await p).toBe(true); await sync();
       const c = P.chanById(ch.id)!;
@@ -289,26 +327,26 @@ describe('Browser middle-click loads into the open sampler (FL)', () => {
   it('keeps an auditioned sample that something else now plays', async () => {
     const ch = await sampler();
     openOn(ch.id);
-    const p = P.loadIntoOpenSampler({ file: { path: 'C:/x/Kick A.wav' } });
+    const p = P.loadIntoSampler({ file: { path: 'C:/x/Kick A.wav' } });
     await new Promise(r => setTimeout(r, 60)); await sync(); await p; await sync();
     const c = P.chanById(ch.id)!;
     const a = c.kind === 'sample' ? c.source : -1;
     P.addSampler(a); await sync(); // a second channel plays it too
     expect(P.sourceInUse(store.S.project, a)).toBe(true);
-    expect(await P.loadIntoOpenSampler({ source: store.S.project.sources[1].id })).toBe(true);
+    expect(await P.loadIntoSampler({ source: store.S.project.sources[1].id })).toBe(true);
     await sync();
     expect(store.S.project.sources.map(s => s.id)).toContain(a);
   });
   it('ignores MIDI files', async () => {
     const ch = await sampler();
     openOn(ch.id);
-    expect(await P.loadIntoOpenSampler({ file: { path: 'C:/x/Groove.mid' } })).toBe(false);
+    expect(await P.loadIntoSampler({ file: { path: 'C:/x/Groove.mid' } })).toBe(false);
   });
   it('quick clicks in a row: the last one wins', async () => {
     const ch = await sampler();
     openOn(ch.id);
-    const a = P.loadIntoOpenSampler({ file: { path: 'C:/x/Kick A.wav' } });
-    const b = P.loadIntoOpenSampler({ source: store.S.project.sources[1].id });
+    const a = P.loadIntoSampler({ file: { path: 'C:/x/Kick A.wav' } });
+    const b = P.loadIntoSampler({ source: store.S.project.sources[1].id });
     expect(await b).toBe(true);
     expect(await a).toBe(false);
     await sync();
