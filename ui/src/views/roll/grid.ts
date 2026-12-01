@@ -10,7 +10,7 @@ import { notesText } from '../../lib/pattern';
 import { notesOfKey } from '../../lib/rollEdit';
 import { noteName } from '../../lib/pitch';
 import { chordName } from '../../lib/transforms';
-import { moveDrag, drawTool, paintTool } from './draw';
+import { moveDrag, drawTool, paintTool, lenDrawDown } from './draw';
 import { eraseDrag, eraseTool } from './erase';
 import { muteSweep } from './mute';
 import { armMuteSweep, takeMuteSweep } from '../../lib/muteArm';
@@ -90,9 +90,15 @@ export function rollDown(ctx: RollCtx, e: RollPtr): void {
   const arm = e.button === 2 && i < 0 ? () => armMuteSweep('roll', p.x, p.y) : undefined;
   // the stamp tool: a click writes the chord rooted at the clicked key (right-click still erases, below)
   if (tool.id === 'stamp' && e.button === 0 && !e.ctrl && !e.shift) return stampAt(ctx, e);
-  // Shift with any tool: drag on empty space adds a box to the roll's marquee or clones (FL)
+  // Shift with any tool: drag on empty space adds a box to the roll's marquee or clones (FL).
+  // The draw tool is the exception FL makes: Shift+drag there draws a new note to the dragged
+  // length (Shift+click leaves one grid step). The additive box keeps a gesture anyway —
+  // Ctrl+Shift+drag, which the Ctrl branch above already reads (`marqueeDrag`'s add flag).
   if (e.button === 0 && e.shift) {
-    if (i < 0) return marqueeDrag(ctx, e, true);
+    if (i < 0) {
+      if (tool.id === 'draw') return lenDrawDown(ctx, e);
+      return marqueeDrag(ctx, e, true);
+    }
     const toggle = () => {
       const s = new Set(ctx.sel()); if (s.has(i)) s.delete(i); else s.add(i); ctx.setSel(s);
       ctx.say(s.size ? t('b.pe.selCopy', { x: notesText(s.size) }) : t('b.pe.noSel'));

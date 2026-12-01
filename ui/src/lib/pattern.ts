@@ -521,7 +521,7 @@ export function moveNotes(orig: readonly Note[], idx: readonly number[], dStep: 
   return out;
 }
 
-/** Resizes notes `idx` by `dLen` steps (end snapped to the grid); never shorter than one grid unit (1/32 free). */
+/** Resizes notes `idx` by `dLen` steps (end snapped to the grid); never shorter than one grid unit (1/64 free). */
 export function resizeNotes(orig: readonly Note[], idx: readonly number[], dLen: number, unit: number): Note[] {
   const out = orig.slice();
   const min = unit || 0.25;

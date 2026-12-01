@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Note, Op, Pattern } from '../../api/types';
 import { noteAt, noteWidth } from '../../lib/pattern';
+import { MAX_STEP } from '../../lib/rollEdit';
 import { chordPitches } from '../../lib/transforms';
 import { rollDown, rollMove } from './grid';
 import { muteNotes } from './mute';
@@ -284,6 +285,88 @@ describe('draw tool', () => {
   });
 });
 
+describe('Shift-draw on empty grid (Draw tool, FL)', () => {
+  it('Shift+drag draws a note whose length follows the drag, snapped, pinned to its row', () => {
+    const c = makeCtx([]);
+    down(c, 0, at(4.4, 60), { shift: true });
+    const g = c.rec.gestures[0];
+    expect(g.label).toBe('New note');
+    expect(notesOf(g)).toEqual([{ ch: CH.id, step: 4, len: 1, p: 60, trig: false }]); // starts one grid step
+    c.drag()?.move(mv(c, at(9.4, 72))); // lengthening; crossing rows never changes the pitch
+    expect(notesOf(g).at(-1)).toEqual({ ch: CH.id, step: 4, len: 5, p: 60, trig: false }); // end snapped to 9
+    c.drag()?.up(mv(c, at(9.4, 72)));
+    expect(g.ended).toBe(1); // click + drag close as one undo step
+    expect(c.rec.held).toBeNull(); // the held audition ends with it
+    expect(c.live).toHaveLength(1);
+    // the drawn length becomes the default: the next plain click writes it (FL)
+    down(c, 0, at(20.4, 64));
+    c.drag()?.up(mv(c, at(20.4, 64)));
+    expect(c.live[1]).toMatchObject({ step: 20, len: 5, p: 64 });
+  });
+
+  it('Shift+click (no drag) leaves a one-step note and leaves the last length alone', () => {
+    const c = makeCtx([]); // the fake's last length is 2
+    down(c, 0, at(16.4, 62), { shift: true });
+    c.drag()?.up(mv(c, at(16.4, 62)));
+    expect(c.rec.gestures).toHaveLength(1);
+    expect(c.rec.gestures[0].ended).toBe(1);
+    expect(c.live[0]).toEqual({ ch: CH.id, step: 16, len: 1, p: 62, trig: false });
+    down(c, 0, at(24.4, 64)); // a plain click still writes the last touched length
+    c.drag()?.up(mv(c, at(24.4, 64)));
+    expect(c.live[1]).toMatchObject({ len: 2, p: 64 });
+  });
+
+  it('dragging left of the start never shrinks the note below one grid step', () => {
+    const c = makeCtx([]);
+    down(c, 0, at(8.4, 60), { shift: true });
+    c.drag()?.move(mv(c, at(2, 60)));
+    expect(c.live[0]).toMatchObject({ step: 8, len: 1 });
+    c.drag()?.up(mv(c, at(2, 60)));
+    expect(c.live).toHaveLength(1);
+  });
+
+  it('Alt draws the length free of the grid, floored at a 1/64', () => {
+    const c = makeCtx([]);
+    down(c, 0, at(4.4, 60), { shift: true, alt: true });
+    expect(c.live[0].step).toBeCloseTo(4.40625, 6); // the free start, like a plain Alt create
+    c.drag()?.move(mv(c, at(6.7, 60), { alt: true }));
+    expect(c.live[0].len).toBeCloseTo(2.28125, 6); // snapStep(6.7, 0) − snapStep(4.4, 0)
+    c.drag()?.move(mv(c, at(4.1, 60), { alt: true }));
+    expect(c.live[0].len).toBeCloseTo(0.25, 6); // never below a 1/64, the free floor
+    c.drag()?.up(mv(c, at(4.1, 60), { alt: true }));
+  });
+
+  it('the gesture is decided at pointer-down: dropping Shift mid-drag keeps lengthening', () => {
+    const c = makeCtx([note(4, 60)]);
+    down(c, 0, at(20.4, 70), { shift: true }); // empty grid, off the existing note's row
+    c.drag()?.move(mv(c, at(24.4, 70)));
+    expect(c.live[1]).toMatchObject({ step: 20, len: 4 });
+    c.fireMods({ alt: false, shift: false, ctrl: false }); // Shift released mid-drag
+    c.drag()?.move(mv(c, at(28.4, 70)));
+    expect(c.live[1]).toMatchObject({ step: 20, len: 8 }); // still the length drag — no clone, no box
+    c.drag()?.up(mv(c, at(28.4, 70)));
+    expect(c.rec.gestures).toHaveLength(1);
+  });
+
+  it('in slide mode (S) the Shift-draw keeps the slide flag and drags its glide length', () => {
+    const c = makeCtx([]);
+    c.setSlide(true);
+    down(c, 0, at(4.4, 60), { shift: true });
+    c.drag()?.move(mv(c, at(8.4, 60)));
+    c.drag()?.up(mv(c, at(8.4, 60)));
+    expect(c.live[0]).toEqual({ ch: CH.id, step: 4, len: 4, p: 60, trig: false, slide: true });
+  });
+
+  it('the drag cannot push the note past the roll\'s last step', () => {
+    const c = makeCtx([]);
+    down(c, 0, at(MAX_STEP - 8.6, 60), { shift: true }); // starts at MAX_STEP − 8
+    c.drag()?.move(mv(c, at(MAX_STEP + 100, 60)));
+    expect(c.live[0].step + c.live[0].len).toBe(MAX_STEP);
+    c.drag()?.up(mv(c, at(MAX_STEP + 100, 60)));
+    expect(c.live).toHaveLength(1);
+  });
+});
+
 describe('erase', () => {
   it('right-click deletes the note under the pointer, one undo step, selection cleared', () => {
     const c = makeCtx([note(4, 60), note(10, 62)]);
@@ -403,12 +486,30 @@ describe('modifiers and the shared chain', () => {
     expect(c.rec.sels.at(-1)).toEqual([]); // the clone had selected the copy; the click toggles it off
   });
 
-  it('Shift+drag on empty adds a marquee to the selection', () => {
-    const c = makeCtx([note(4, 60), note(8, 62)]);
+  it('Shift+drag on empty adds a marquee to the selection — every tool but Draw keeps it', () => {
+    const c = makeCtx([note(4, 60), note(8, 62)], 'select');
     down(c, 0, at(1, 40), { shift: true });
     c.drag()?.move(mv(c, at(15, 70)));
     c.drag()?.up(mv(c, at(15, 70)));
     expect(c.rec.sels.at(-1)).toEqual([0, 1]); // both notes in the box, added
+    for (const tool of ['erase', 'paint', 'stamp'] as Tool[]) {
+      const t = makeCtx([note(4, 60), note(8, 62)], tool);
+      down(t, 0, at(1, 40), { shift: true });
+      expect(t.drag()).toBeTruthy();
+      expect(t.rec.gestures).toHaveLength(0); // a marquee is not an edit
+    }
+  });
+
+  it('Ctrl+Shift+drag on empty extends the selection with the box (FL)', () => {
+    const c = makeCtx([note(4, 60), note(8, 62)]);
+    down(c, 0, at(5, 60), { ctrl: true }); // Ctrl+click selects the first note
+    expect(c.rec.sels.at(-1)).toEqual([0]);
+    // the box covers only the second note (x 8.5..15 vs the notes' spans 4..8 and 8..12):
+    // a replacing marquee would answer [1], so the additive flag is what this test pins
+    down(c, 0, at(8.5, 40), { ctrl: true, shift: true });
+    c.drag()?.move(mv(c, at(15, 70)));
+    c.drag()?.up(mv(c, at(15, 70)));
+    expect(c.rec.sels.at(-1)).toEqual([0, 1]);
   });
 
   it('a double-click opens the note properties with the clicked note last', () => {

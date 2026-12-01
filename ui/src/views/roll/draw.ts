@@ -90,9 +90,10 @@ const dragIdx = (ctx: RollCtx, i: number, ownChannelToo: boolean) =>
     ? [...ctx.sel()].filter(k => k !== i && (!ownChannelToo || ctx.notes()[k]?.ch === ctx.ch().id)).concat(i)
     : [i];
 
-const noteToolDown = (ctx: RollCtx, e: RollPtr, i: number, paint: boolean) => {
-  // just past a note's end (empty grid): its length handle, not a new note
-  if (i < 0) i = ctx.edgeAfter(e.p.key, e.p.x);
+const noteToolDown = (ctx: RollCtx, e: RollPtr, i: number, paint: boolean, lenDraw = false) => {
+  // just past a note's end (empty grid): its length handle, not a new note — unless Shift
+  // asked for the length-draw, which FL answers with a new note on any empty grid
+  if (i < 0 && !lenDraw) i = ctx.edgeAfter(e.p.key, e.p.x);
   if (i >= 0) {
     const n = ctx.notes()[i];
     ctx.setLastLen(n.len, !!n.trig);
@@ -103,9 +104,13 @@ const noteToolDown = (ctx: RollCtx, e: RollPtr, i: number, paint: boolean) => {
     ctx.hold(keyOf(n, ctx.ch()), n.v ?? 1);
     return moveDrag(ctx, e, idx, 'move');
   }
-  // a new note: grid start, last touched length, the row's key
+  // a new note: grid start, the row's key. The length is the last touched one's — or one grid
+  // step for the Shift-draw, where the drag sets it (FL); slide mode still draws slide notes.
   const s = snapStep(e.p.step, unitOf(ctx, e), true);
-  const shape = noteShape(ctx);
+  const u = ctx.snap() || 1;
+  const shape = lenDraw
+    ? (ctx.slideMode() ? { len: u, trig: false, slide: true as const } : { len: u, trig: false })
+    : noteShape(ctx);
   if (s < 0 || s + shape.len > MAX_STEP) return;
   const n: Note = { ch: ctx.ch().id, step: s, ...shape, p: e.p.key, ...velProp(ctx) };
   const notes = [...ctx.notes(), n];
@@ -116,9 +121,40 @@ const noteToolDown = (ctx: RollCtx, e: RollPtr, i: number, paint: boolean) => {
   ctx.setSel(new Set([notes.length - 1]));
   // heard at the velocity it is written with, for as long as the button is held
   if (paint) ctx.audition(e.p.key, ctx.lastVel()); else ctx.hold(e.p.key, ctx.lastVel());
+  if (lenDraw) return lenFollowDrag(ctx, e, g, notes.length - 1, notes);
   if (paint) return paintDrag(ctx, e, g, notes);
   moveDrag(ctx, e, [notes.length - 1], 'move', g);
 };
+
+/** The length drag of a note drawn with Shift+drag (FL): its end follows the pointer, snapped
+ * to the grid (Alt = free), never shorter than one grid unit — a 1/64 with Alt, like every
+ * resize (`resizeNotes`). The start and the row stay put. It shares the create's gesture, so
+ * click and drag close as one undo step, and the drawn length becomes the last touched one
+ * (a Shift+click without a drag leaves the previous default, as any create does). */
+function lenFollowDrag(ctx: RollCtx, e: RollPtr, g: RollGesture, i: number, startNotes: Note[]) {
+  let notes = startNotes;
+  const p0 = e.p, start = notes[i].step;
+  let moved = false;
+  const run = (m: RollMove) => {
+    const q = m.p;
+    if (!moved && Math.hypot(q.x - p0.x, q.y - p0.y) < 3) return;
+    if (!moved) { moved = true; ctx.setDragCursor('ew-resize'); }
+    const u = unitOf(ctx, m), min = u || 0.25;
+    const end = Math.max(snapStep(q.step, u), start + min);
+    const len = Math.min(end - start, MAX_STEP - start);
+    notes = notes.slice();
+    notes[i] = { ...notes[i], len };
+    g.update([ctx.notesOp(notes)]);
+    ctx.setLastLen(len, false);
+  };
+  const es = ctx.autoScroll(run, { x: true });
+  ctx.beginDrag({ frame: true }, m => { run(m); if (moved) es.move(m); }, () => {
+    if (moved) ctx.setDragCursor(null);
+    es.stop();
+    ctx.hold(null); // the held audition ends with the button
+    g.end();
+  });
+}
 
 /** Over a note: grab, on its right edge resize; empty grid: the copy cursor (a click writes). */
 const noteToolCursor = (ctx: RollCtx, p: Pt, _m: Mods, i: number) =>
@@ -137,3 +173,7 @@ export const paintTool: RollTool = {
   cursor: noteToolCursor,
   down(ctx, e, i) { noteToolDown(ctx, e, i, true); },
 };
+
+/** FL Draw: Shift+drag on empty grid draws a new note whose length follows the drag
+ * (Shift+click leaves one grid step). The dispatch sends only the draw tool here. */
+export const lenDrawDown = (ctx: RollCtx, e: RollPtr) => noteToolDown(ctx, e, -1, false, true);
