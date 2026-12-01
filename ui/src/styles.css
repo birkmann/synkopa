@@ -268,6 +268,9 @@ a { color: var(--blue); }
 .dialog.faildlg .panelerr { padding: 4px 0 0; }
 .panelerr.apperr { position: fixed; inset: 0; z-index: 1000; background: var(--bg1); }
 .strips { flex: 1; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; }
+/* the Master stays in view while the inserts scroll under it (docked row; the routed Mix view keeps
+   it in place, where its cables are drawn) */
+.strips:not(.routed) > .strip:first-child { position: sticky; left: 0; z-index: 2; }
 .strip { width: 86px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 8px; background: var(--bg4); border-right: 1px solid var(--sep); min-height: 0; }
 .strip.on { background: var(--sel-bg2); box-shadow: inset 0 0 0 1px var(--sel-ring); }
 /* also selected (Ctrl+Shift+click): part of the group, without being the strip whose effects are shown */
@@ -592,7 +595,7 @@ select option { background: var(--bg4); color: var(--fg); }
 .pstatus { height: 22px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px; font-size: 11px; color: var(--fg4); border-top: 1px solid var(--sep); white-space: nowrap; overflow: hidden; }
 /* an editor's status line is a sentence of hints: sans reads faster than mono and fits more before it is cut */
 .pstatus.mono { font-family: var(--sans); }
-.patwin.compact .pstatus { display: none; }
+.patwin.compact .pstatus, .nohints .patwin .pstatus { display: none; }
 .resizer { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--fg6) 50%, var(--fg6) 60%, transparent 60%, transparent 70%, var(--fg6) 70%, var(--fg6) 80%, transparent 80%); }
 .resizer.ew { cursor: ew-resize; }
 

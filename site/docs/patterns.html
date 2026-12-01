@@ -122,6 +122,7 @@
             <li><strong>Add groove:</strong> drag <strong>SWING</strong> in the Rack's title bar. <dfn>Swing</dfn> delays every second sixteenth, so straight hats start to bounce.</li>
           </ul>
 
+          <p>The line at the bottom of the Rack counts channels, notes and bars and repeats the basic clicks. To hide it (and the Piano roll's), turn off <strong>File → Settings… → Hints</strong>.</p>
           <h3>Make the pattern longer, or start the next one</h3>
           <p>A pattern is as long as its last note, rounded up to a whole bar. Next to the bar count in the Rack's title bar, <strong>+</strong> adds an empty bar at the end and <strong>−</strong> removes the last bar together with its notes.</p>
           <p>For the next part of the song (a fill, a chorus beat), start a new pattern instead: press <kbd>F4</kbd>, or click <strong>New</strong> in the Browser's <strong>PATTERNS</strong> tab. The new pattern uses the same channels. Right-click a pattern in that tab to <strong>Rename…</strong>, <strong>Clone</strong> or delete it.</p>
@@ -224,7 +225,7 @@
             <tbody>
               <tr><td>Move a note</td><td>Drag its body</td></tr>
               <tr><td>Lengthen or shorten it</td><td>Drag its right edge</td></tr>
-              <tr><td>Delete it</td><td>Right-click it</td></tr>
+              <tr><td>Delete it</td><td>Right-click it; right-drag deletes every note the stroke crosses</td></tr>
               <tr><td>Select several</td><td>Switch to <strong>Select</strong> (<kbd>E</kbd>) and drag a box, or <kbd>Ctrl</kbd>-drag in any tool</td></tr>
               <tr><td>Select all notes in the current channel</td><td><kbd>Ctrl</kbd> + <kbd>A</kbd> on Windows and Linux, <kbd>Cmd</kbd> + <kbd>A</kbd> on macOS</td></tr>
               <tr><td>Repeat the selection to the right</td><td><kbd>Ctrl</kbd> + <kbd>B</kbd></td></tr>
@@ -233,6 +234,15 @@
             </tbody>
           </table>
           <div class="note"><p>With nothing selected, <kbd>Ctrl</kbd> + <kbd>B</kbd>, <kbd>Ctrl</kbd> + <kbd>Q</kbd> and the arrow-key moves act on every note of the channel in this pattern. If quantize moved too much, undo, select only the notes to fix and try again.</p></div>
+          <h3 id="slide-notes">Glide between notes with slide notes</h3>
+          <p>A <dfn>slide note</dfn> makes no sound of its own: when it starts, the notes already playing on that channel glide to its key, and its length sets how long the glide takes (FL Studio's slide notes). Use it for 808 slides, bass glides and lead bends.</p>
+          <ol>
+            <li>Draw the note that should bend, for example a long 808 note.</li>
+            <li>Press <kbd>S</kbd> (or click the slide button in the roll's toolbar).<span class="result">The status line says that new notes are slide notes.</span></li>
+            <li>Draw a short note at the key to glide to, starting where the bend should begin.<span class="result">It is drawn with a small ramp triangle. Play the pattern: the long note bends to the new key.</span></li>
+            <li>Press <kbd>S</kbd> again to draw normal notes.</li>
+          </ol>
+          <p>To turn existing notes into slide notes (or back), double-click a note to open its properties and use <strong>Slide</strong>. Slide notes bend Synkopa's sampler, Synth and Synkopa Instruments; a VST3 instrument ignores them, as in FL Studio. For a synth that slides whenever notes overlap, see <a href="instruments.html#glide">808 and bass slides</a>.</p>
           <p>The roll is empty but the pattern plays? You are looking at another channel: pick the right one in the channel selector at the top of the roll. Other channels' notes show as faint ghost notes. More tools (chords, arpeggios, strum, humanize) are in the roll's <strong>Tools</strong> menu.</p>
         </section>
 

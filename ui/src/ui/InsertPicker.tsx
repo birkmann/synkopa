@@ -54,13 +54,13 @@ export function pickFreeInsert(p: InsertChoice) {
   say(t(plan.created ? 'd.smp.freeNew' : 'd.smp.freeTo', { name: p.free.name, n }));
 }
 
-/** The mouse wheel over an insert choice: down = the next insert, up = the previous (FL's FX-track box). */
+/** The mouse wheel over an insert choice: up = the next (higher) insert, down = the previous, like dragging up / down (FL's FX-track box). */
 export function wheelInsert(p: InsertChoice, e: WheelEvent) {
   e.preventDefault();
   e.stopPropagation();
   const d = e.deltaY || e.deltaX;
   if (!d) return;
-  const l = choiceIds(p), i = l.indexOf(p.value), j = Math.min(l.length - 1, Math.max(0, i + (d > 0 ? 1 : -1)));
+  const l = choiceIds(p), i = l.indexOf(p.value), j = Math.min(l.length - 1, Math.max(0, i + (d < 0 ? 1 : -1)));
   if (i < 0 || j === i) return;
   wheelEdit(p.wheelKey, p.label, p.ops(l[j]));
   select(l[j]);

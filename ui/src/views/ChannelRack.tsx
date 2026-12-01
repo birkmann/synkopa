@@ -280,7 +280,7 @@ function Rack(props: { z: number; docked?: boolean }) {
     if (Math.abs(h - U.paneSize.rack.h) > 1) setU('paneSize', 'rack', 'h', h);
   };
   effect(() => {
-    void chans().length; void graph(); void prefs().rackAutoH; void props.docked;
+    void chans().length; void graph(); void prefs().rackAutoH; void prefs().hints; void props.docked; void U.mixView; // hints: the status line comes or goes; Mix view: fit on return
     if (!fitRaf) fitRaf = requestAnimationFrame(fitHeight);
   });
   // The window's width follows the pattern's length: the pattern and its greyed bar at the

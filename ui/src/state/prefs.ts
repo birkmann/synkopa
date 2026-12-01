@@ -70,6 +70,9 @@ let timer: ReturnType<typeof setInterval> | null = null;
 
 function applyPref(k: keyof Prefs, p: Prefs) {
   if (k === 'lang') setLang(p.lang);
+  // off: no hint line under the menus, and no status / hint line at the bottom of the Channel
+  // rack and the Piano roll either (styles.css `.nohints`)
+  if (k === 'hints' && typeof document !== 'undefined') document.documentElement.classList.toggle('nohints', !p.hints);
   if (k === 'uiScale') void applyScale(p.uiScale);
   // switching it on (or off) in Settings shows what it does now, not only at the next start
   if (k === 'startFullscreen') void setFullscreen(p.startFullscreen);

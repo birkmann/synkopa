@@ -1,4 +1,5 @@
 import { prefs } from '../state/prefs';
+import { segmentHitsBox } from '../lib/segment';
 import { t as tl } from '../lib/i18n';
 import { createMemo, For, Show } from 'solid-js';
 import { createSignal, effect, onCleanup, onMount, watch } from '../lib/reactive';
@@ -707,6 +708,17 @@ export function Playlist() {
     return null;
   }
 
+  /** Every clip whose box (the one `hit` tests) the segment a–b crosses: a fast right-drag's stroke. */
+  function clipsOnSegment(a: { x: number; y: number }, b: { x: number; y: number }): Id[] {
+    const P = rawOf(S.project), t = tops(), bw = U.bw, out: Id[] = [];
+    for (const c of P.clips) {
+      const tr = P.tracks[c.track]; if (!tr || t[c.track] == null) continue;
+      const cx = c.start * bw, cy = t[c.track] + 1;
+      if (segmentHitsBox(a.x, a.y, b.x, b.y, cx, cy, cx + Math.max(3, c.len * bw - 1), cy + tr.h - 2)) out.push(c.id);
+    }
+    return out;
+  }
+
   /**
    * Empty space just outside a clip's start or end (EDGE_OUT px): that edge, so a trim needs no
    * pixel aim. Only a trim (and an automation point drawn there) uses it; a click, right-click or
@@ -1134,9 +1146,15 @@ export function Playlist() {
     // (one undo step). Its name bar opens the menu (handled before this); a comp boundary keeps its menu.
     const start = () => { g = new Gesture(tl('a.pl.deleteClips')); dragCursor('not-allowed'); del(h?.c.id); };
     if (h && h.edge !== 'cb') start();
+    // a fast stroke reports far-apart points: every clip the path between them crosses goes (FL),
+    // narrow ones too, not only the ones under the reported points
+    let last = pt(e);
     track(ev => {
       if (!g && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) start();
-      if (g) { const q = pt(ev); del(hit(q.x, q.y)?.c.id); }
+      if (!g) return;
+      const q = pt(ev);
+      for (const id of clipsOnSegment(last, q)) del(id);
+      last = q;
     }, () => {
       dragCursor(null);
       if (g) { g.end(); return; }
